@@ -1,3 +1,10 @@
+---
+load_code: check-state
+load_when: ต้องการ state machine / วิถีจิต 15-17 / scheduler / simulation engine
+status: draft
+scope: reference-only (design intent, not enforced spec)
+---
+
 # 05 — วิถีจิต 15 / 17 ขณะ ในฐานะพื้นฐานของ OS (Vīthi as OS Fundamentals)
 
 > **สถานะ: Draft** — เอกสารนี้เสนอ "เลนส์ OS" สำหรับอ่านวิถีจิต ไม่ได้อ้างว่าเป็นคำอธิบายตามพระไตรปิฎก

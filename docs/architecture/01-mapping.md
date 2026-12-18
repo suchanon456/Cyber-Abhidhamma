@@ -1,3 +1,10 @@
+---
+load_code: diagnose-mapping
+load_when: ต้องการแมปนามธรรม↔โค้ด (จิต↔runtime, เจตสิก↔state, รูป↔hardware, กรรม↔algorithm)
+status: draft
+scope: reference-only (design intent, not enforced spec)
+---
+
 # 01 — Core Mapping: จิต ↔ Runtime, เจตสิก ↔ State, รูป ↔ Hardware, กรรม ↔ Algorithm
 
 > **สถานะ: Draft** — เรียบเรียงจาก [Core-Logic-v1 (raw)](../conversations/Core-Logic-v1.md)

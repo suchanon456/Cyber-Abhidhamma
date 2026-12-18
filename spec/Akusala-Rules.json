@@ -1,0 +1,124 @@
+{
+  "_meta": {
+    "name": "Akusala-Rules",
+    "version": "1.0.0",
+    "role": "Detection rules ของ scan_akusala_php — แยกออกจากโค้ดเพื่อแก้ pattern ได้โดยไม่ต้อง recompile",
+    "author": "suchanon456 / Cyber-Abhidhamma",
+    "license": "Apache-2.0",
+    "related": {
+      "spec/Paramattha-Cetasika.json": "นิยามเจตสิก 52 + chain_role / detection (ใช้ enrich ผลลัพธ์)",
+      "spec/Vattapada-7.json": "ทะเบียนเจตสิก 52 ที่ engine ใช้ให้คะแนน"
+    },
+    "validation_state": {
+      "mapping_is_analogy": true,
+      "usable_for_enforcement": false,
+      "note": "pattern เป็น heuristic ไม่ใช่การพิสูจน์ช่องโหว่ ต้องมี PoC ด้วยมือก่อนรายงาน"
+    },
+    "how_to_edit": [
+      "เพิ่ม/ลบ string ใน patterns ของเจตสิกที่ต้องการ แล้วรันใหม่ — ไม่ต้อง build",
+      "id ต้องตรงกับ id ใน spec/Paramattha-Cetasika.json",
+      "moha_chain ใช้กับฟังก์ชันสืบโมหะ (M1..M4) เท่านั้น",
+      "patterns ที่ขึ้นต้นด้วย 're:' ถือเป็น regex (ยังไม่รองรับใน v1.0.0 — ใช้ literal เท่านั้น)"
+    ]
+  },
+
+  "moha_chain": [
+    {
+      "id": "M1",
+      "label": "อวิชชา — รับ input ดิบโดยไม่ตรวจ (taint source)",
+      "evidence": ["$_GET", "$_POST", "$_REQUEST", "$_COOKIE", "$_FILES", "php://input"]
+    },
+    {
+      "id": "M2",
+      "label": "สังขาร — แปรรูป/ประกอบค่า (transform โดยไม่กรอง)",
+      "evidence": ["str_replace(", "preg_replace(", "sprintf(", "base64_decode(", "urldecode(", "json_decode(", "unserialize("]
+    },
+    {
+      "id": "M3",
+      "label": "หลงปล่อยผล — echo/print/query/include (sink)",
+      "evidence": ["echo ", "print ", "printf(", "eval(", "include", "require", "shell_exec(", "system(", "exec(", "unlink(", "file_put_contents(", "move_uploaded_file(", "$wpdb->query"]
+    },
+    {
+      "id": "M4",
+      "label": "ชรามรณะ — ผลเสียหายที่เกิดแล้ว (damage marker)",
+      "evidence": ["DROP TABLE", "TRUNCATE", "chmod(", "chown(", "rmdir("]
+    }
+  ],
+
+  "cetasika": {
+    "moha": {
+      "class": "Missing input validation / sanitization",
+      "patterns": ["$_GET", "$_POST", "$_REQUEST", "$_COOKIE", "$_FILES", "file_get_contents(\"php://input\"", "php://input"]
+    },
+    "ahirika": {
+      "class": "Hardcoded secret / leftover debug",
+      "patterns": ["password", "secret", "api_key", "apikey", "token", "var_dump", "print_r", "debug"]
+    },
+    "anottappa": {
+      "class": "Missing authentication / authorization",
+      "patterns": ["current_user_can(", "is_user_logged_in(", "check_admin_referer(", "wp_nonce", "nonce"]
+    },
+    "uddhacca": {
+      "class": "Open redirect / broken flow control",
+      "patterns": ["wp_redirect(", "header(\"Location", "header('Location", "wp_safe_redirect(", "location:"]
+    },
+    "lobha": {
+      "class": "Arbitrary file upload/download / SSRF",
+      "patterns": ["move_uploaded_file(", "file_put_contents(", "fwrite(", "fopen(", "curl_exec(", "wp_remote_get(", "wp_remote_post(", "file_get_contents(", "readfile(", "unserialize("]
+    },
+    "ditthi": {
+      "class": "XSS / code injection (eval) / unsafe unserialize",
+      "patterns": ["eval(", "assert(", "create_function(", "unserialize(", "echo $", "print $", "<?=", "preg_replace(\"/e"]
+    },
+    "mana": {
+      "class": "Auth bypass / over-trust of internal code",
+      "patterns": ["is_admin(", "// bypass", "/* bypass"]
+    },
+    "dosa": {
+      "class": "DoS / destructive file operation",
+      "patterns": ["unlink(", "rmdir(", "exec(\"rm", "shell_exec(\"rm", "DROP TABLE", "TRUNCATE", "while(true)", "for(;;)"]
+    },
+    "issa": {
+      "class": "Information disclosure",
+      "patterns": ["phpinfo(", "mysqli_report", "error_reporting(E_ALL", "display_errors", "print_r($", "var_export("]
+    },
+    "macchariya": {
+      "class": "Broken access control",
+      "patterns": ["wp_nonce_field(", "capability_type", "admin_init", "current_user_can", "manage_options"]
+    },
+    "kukkucca": {
+      "class": "Race condition / TOCTOU",
+      "patterns": ["file_exists(", "is_file(", "tempnam(", "tmpfile(", "flock(", "file_put_contents(", "rename("]
+    },
+    "thina": {
+      "class": "Missing rate limit / weak crypto",
+      "patterns": ["md5(", "sha1(", "crypt(", "base64_encode(", "rand(", "mt_rand(", "sleep("]
+    },
+    "middha": {
+      "class": "Unhandled error / silent fail",
+      "patterns": ["error_reporting(0", "set_error_handler", "trigger_error(", "@include", "@require", "@file_get_contents", "@unlink"]
+    },
+    "vicikiccha": {
+      "class": "Insecure default / ambiguous validation",
+      "patterns": ["allow_url_fopen", "display_errors", "register_globals", "magic_quotes", "default:"]
+    }
+  },
+
+  "severity": {
+    "_note": "ใช้จัดลำดับความสำคัญในรายงาน",
+    "ditthi": "high",
+    "lobha": "high",
+    "dosa": "high",
+    "moha": "high",
+    "ahirika": "medium",
+    "anottappa": "medium",
+    "macchariya": "medium",
+    "uddhacca": "medium",
+    "issa": "medium",
+    "kukkucca": "low",
+    "mana": "low",
+    "thina": "low",
+    "middha": "low",
+    "vicikiccha": "low"
+  }
+}

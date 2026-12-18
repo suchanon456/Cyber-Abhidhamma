@@ -1,3 +1,10 @@
+---
+load_code: diagnose-vuln
+load_when: วินิจฉัยช่องโหว่ / ตรวจ authz / ออกแบบ security layer / เช็ค Policy-Governance
+status: draft
+scope: reference-only (design intent, not enforced spec)
+---
+
 # 02 — Security Architecture: มรรค 8 ↔ Firewall, วัตรบท 7 ↔ Policy, วิถีจิต ↔ Scheduler
 
 > **สถานะ: Draft** — เรียบเรียงจาก [Core-Logic-v2 (raw)](../conversations/Core-Logic-v2.md)

@@ -1,3 +1,10 @@
+---
+load_code: start
+load_when: เริ่มงานใด ๆ ในโปรเจกต์นี้ครั้งแรก / ต้องการภาพรวมสถาปัตยกรรมและชั้นของระบบ
+status: stable
+scope: reference-only (design intent, not enforced spec)
+---
+
 # 00 — แผนที่สถาปัตยกรรม (Architecture Map)
 
 > **สถานะ: Stable** — เอกสารนี้ทำหน้าที่เป็น "ดัชนีเชิงชั้น" ของโปรเจกต์

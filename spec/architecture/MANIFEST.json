@@ -1,0 +1,144 @@
+{
+  "_meta": {
+    "file": "spec/architecture/MANIFEST.json",
+    "role": "ดัชนีสำหรับ System Prompt / AI อ่าน architecture docs ตามงาน (load-on-demand)",
+    "author": "suchanon456 / Cyber-Abhidhamma",
+    "schema_version": "1.2.0",
+    "license": "Apache-2.0",
+    "status": "draft",
+    "docs_dir": "docs/architecture",
+    "warning": "ไฟล์ .md เป็น design intent + อ้างอิงความรู้ ไม่ใช่ spec ที่ tool บังคับใช้ (usable_for_enforcement=false)",
+    "how_to_use": "อ่านไฟล์นี้ก่อน แล้วโหลดเฉพาะ .md ที่ load_code ตรงกับงาน อย่าโหลดทั้งโฟลเดอร์พร้อมกัน",
+    "schema_version_note": "1.2.0: .md อยู่ใน docs/architecture (ตำแหน่งจริงของ repo นี้) — ไม่ก๊อปซ้ำใน spec/architecture เพื่อกัน drift; link count วัดใหม่จาก repo ทั้งชุด",
+    "history_note": "ค่าเดิมใน schema 1.1.0 (external_links_total=83, external_links_unresolved_total=69) วัดจาก C:\\spec ซึ่งไม่มี core/, legacy-php/, docs/ อยู่จริง ใน repo นี้ไฟล์เหล่านั้นมีจริง ลิงก์ทั้ง 111 จึง resolve ครบ — ตัวเลข 69 จึงไม่ใช่ค่าของ repo นี้",
+    "validated_against_canonical_texts": false,
+    "mapping_is_analogy": true,
+    "usable_for_enforcement": false
+  },
+  "status_vocabulary": {
+    "_note": "ค่าที่อนุญาตเท่านั้น — front-matter ของ .md ต้องใช้ค่าเดียวกัน คำอื่นถือว่าไม่ผ่าน rule10",
+    "allowed": ["stable", "draft", "draft_has_code", "planned"],
+    "meaning": {
+      "stable": "เนื้อหานิ่งแล้ว อ่านอ้างอิงได้",
+      "draft": "ยังร่าง อาจแก้ ยังไม่ validated",
+      "draft_has_code": "ร่าง + มี code block/implementation อยู่ข้างใน ต้องระวัง",
+      "planned": "ยังไม่มีไฟล์/ยังไม่ได้เขียน"
+    }
+  },
+  "load_code_vocabulary": {
+    "_note": "รหัสสั้น ascii สำหรับ routing — front-matter ต้องตรงกับตารางนี้เป๊ะ (rule10 บังคับ)",
+    "allowed": [
+      "start",
+      "diagnose-mapping",
+      "diagnose-vuln",
+      "diagnose-hardware",
+      "check-policy",
+      "check-state"
+    ]
+  },
+  "link_authority": {
+    "_note": "ลิงก์ใน .md เป็น relative ต่อ docs/architecture — วัดด้วย spec/verify_integrity.py rule11",
+    "local": {
+      "prefix": "./",
+      "meaning": "ไฟล์ที่อยู่ใน docs/architecture/ เอง"
+    },
+    "cross_repo": {
+      "prefixes": ["../", "../../", "core/", "legacy-php/", "examples/", "experiments/", "tests/", "spec/"],
+      "meaning": "ไฟล์อื่นใน repo เดียวกัน — resolve ได้จริง ตรวจด้วย rule11 (unresolved=0 ณ commit นี้)",
+      "must_not": "ห้ามสรุปว่าโค้ดที่ลิงก์นี้ทำงานตามที่เอกสารกล่าวอ้าง จนกว่าจะเปิดไฟล์นั้นอ่าน"
+    },
+    "external_github": {
+      "prefixes": ["conversations/", "GLOSSARY.md", "INDEX.md"],
+      "meaning": "alias ที่อ้างถึงเอกสารบน GitHub ของผู้เขียน ไม่มีไฟล์ใน repo นี้"
+    }
+  },
+  "files": {
+    "00-overview.md": {
+      "load_code": "start",
+      "load_when": "เริ่มงานใด ๆ ในโปรเจกต์นี้ครั้งแรก / ต้องการภาพรวมสถาปัตยกรรมและชั้นของระบบ",
+      "status": "stable",
+      "size_bytes": 7436,
+      "relative_links": 22,
+      "external_links": 0,
+      "local_links": 22,
+      "external_links_unresolved": 0,
+      "summary": "แผนที่สถาปัตยกรรม: หลักการเดียว ชั้นของระบบ เส้นทางอ่านเอกสาร และสิ่งที่ยังไม่เสร็จ",
+      "depends_on": []
+    },
+    "01-mapping.md": {
+      "load_code": "diagnose-mapping",
+      "load_when": "ต้องการแมปนามธรรม↔โค้ด (จิต↔runtime, เจตสิก↔state, รูป↔hardware, กรรม↔algorithm)",
+      "status": "draft",
+      "size_bytes": 7235,
+      "relative_links": 17,
+      "external_links": 0,
+      "local_links": 17,
+      "external_links_unresolved": 0,
+      "summary": "ตารางแมปหลัก + เหตุผลว่าทำไม fn=จิต, struct=เจตสิก, กรรม=algorithm",
+      "depends_on": ["00-overview.md"]
+    },
+    "02-security.md": {
+      "load_code": "diagnose-vuln",
+      "load_when": "วินิจฉัยช่องโหว่ / ตรวจ authz / ออกแบบ security layer / เช็ค Policy-Governance",
+      "status": "draft",
+      "size_bytes": 10443,
+      "relative_links": 11,
+      "external_links": 0,
+      "local_links": 11,
+      "external_links_unresolved": 0,
+      "summary": "มรรค 8 ↔ firewall, วัตรบท 7 ↔ policy, วิถีจิต ↔ scheduler",
+      "depends_on": ["01-mapping.md"]
+    },
+    "03-firmware.md": {
+      "load_code": "diagnose-hardware",
+      "load_when": "วินิจฉัยเรื่อง Hardware/Silicon/รูป หรือ implement ฝั่ง firmware",
+      "status": "draft_has_code",
+      "size_bytes": 6920,
+      "relative_links": 11,
+      "external_links": 0,
+      "local_links": 11,
+      "external_links_unresolved": 0,
+      "summary": "รูป 28 ในฐานะ on-board firmware + trait MahabhutaRupa",
+      "depends_on": ["01-mapping.md"]
+    },
+    "04-vattapada7.md": {
+      "load_code": "check-policy",
+      "load_when": "เช็ค Policy/Governance/คะแนน/สิทธิ์ หรือออกแบบ AI alignment rule",
+      "status": "draft",
+      "size_bytes": 12940,
+      "relative_links": 11,
+      "external_links": 0,
+      "local_links": 11,
+      "external_links_unresolved": 0,
+      "summary": "วัตรบท 7 ในฐานะ policy-as-code / AI governance",
+      "depends_on": ["01-mapping.md", "02-security.md"]
+    },
+    "05-vithi-os.md": {
+      "load_code": "check-state",
+      "load_when": "ต้องการ state machine / วิถีจิต 15-17 / scheduler / simulation engine",
+      "status": "draft",
+      "size_bytes": 25955,
+      "relative_links": 39,
+      "external_links": 0,
+      "local_links": 39,
+      "external_links_unresolved": 0,
+      "summary": "วิถีจิต 15/17 ในฐานะพื้นฐาน OS + ชวนะ 7 + vipaka loop",
+      "depends_on": ["01-mapping.md", "02-security.md"]
+    }
+  },
+  "counts": {
+    "docs": 6,
+    "relative_links_total": 111,
+    "external_links_total": 0,
+    "external_links_unresolved_total": 0
+  },
+  "totals": {
+    "external_links_unresolved_total": 0
+  },
+  "loading_protocol": {
+    "step_1": "อ่าน MANIFEST.json นี้ (ตัวเดียวเสมอ)",
+    "step_2": "เลือกไฟล์ที่ load_code ตรงกับงาน เท่านั้น",
+    "step_3": "ถ้าต้องการรายละเอียด cross-file ให้ตาม depends_on ไล่ไป",
+    "step_4": "ลิงก์ในเนื้อหาเป็น relative ต่อ docs/architecture — เปิดไฟล์จริงก่อนอ้างว่า implementation ตรงกับเอกสาร"
+  }
+}

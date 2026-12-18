@@ -1,3 +1,10 @@
+---
+load_code: check-policy
+load_when: เช็ค Policy/Governance/คะแนน/สิทธิ์ หรือออกแบบ AI alignment rule
+status: draft
+scope: reference-only (design intent, not enforced spec)
+---
+
 # 04 — วัตรบท 7 (Vattapada 7) ในฐานะ Policy-as-Code / AI Governance
 
 > **สถานะ: Draft** — เรียบเรียงจาก [The-Seven-Practices-Vattapada (raw transcript)](../conversations/The-Seven-Practices-Vattapada.md)

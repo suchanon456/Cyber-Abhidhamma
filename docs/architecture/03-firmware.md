@@ -1,3 +1,10 @@
+---
+load_code: diagnose-hardware
+load_when: วินิจฉัยเรื่อง Hardware/Silicon/รูป หรือ implement ฝั่ง firmware
+status: draft_has_code
+scope: reference-only (design intent, not enforced spec)
+---
+
 # 03 — Rūpa-Paramattha: รูป 28 ในฐานะ On-board Dhamma Firmware
 
 > **สถานะ: Draft (มีโค้ดบางส่วน)** — เรียบเรียงจาก [Core-Logic-v3 (raw)](../conversations/Core-Logic-v3.md)
