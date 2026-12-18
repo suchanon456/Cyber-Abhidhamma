@@ -1,0 +1,35 @@
+# ไฟล์ที่ไม่ต้องเก็บใน Git (สร้างโดย Kob AI แก้ได้ตามต้องการ)
+
+# รหัสผ่านและ API key
+.env
+.env.*
+!.env.example
+!.env.sample
+.dev.vars*
+*.pem
+*.p12
+*.pfx
+
+# ติดตั้งหรือสร้างใหม่ได้ด้วยคำสั่ง
+node_modules/
+.next/
+.nuxt/
+.svelte-kit/
+.open-next/
+.wrangler/
+.vercel/
+.turbo/
+.cache/
+dist/
+coverage/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ไฟล์ของเครื่องและโปรแกรม
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.log
