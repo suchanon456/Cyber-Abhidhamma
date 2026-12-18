@@ -137,6 +137,10 @@ jobs:
           test -f spec/Paramattha-Citta.json     && echo "✓ spec/Paramattha-Citta.json"
           test -f spec/Paramattha-Nibbana.json   && echo "✓ spec/Paramattha-Nibbana.json"
           test -f spec/Paramattha-Index.json     && echo "✓ spec/Paramattha-Index.json"
+          test -f spec/Akusala-Rules.json         && echo "✓ spec/Akusala-Rules.json"
+          test -f spec/Rupa-Structure-Silicon.json && echo "✓ spec/Rupa-Structure-Silicon.json"
+          test -f spec/architecture/MANIFEST.json && echo "✓ spec/architecture/MANIFEST.json"
+          test -f spec/verify_integrity.py        && echo "✓ spec/verify_integrity.py"
           test -f legacy-php/CetasikaVector.php  && echo "✓ legacy-php/CetasikaVector.php"
           test -f legacy-php/VattapadaEngine.php && echo "✓ legacy-php/VattapadaEngine.php"
           test -f examples/vattapada_demo.php    && echo "✓ examples/vattapada_demo.php"
@@ -156,3 +160,8 @@ jobs:
             php -r "json_decode(file_get_contents('$file'), true, 512, JSON_THROW_ON_ERROR); echo '$file: valid' . PHP_EOL;"
           done
           echo "=== All JSON valid ==="
+
+      # Integrity gate — ตรวจว่าดัชนี spec ไม่โกหก (path/count/id/group/manifest)
+      # ต้องผ่านทุกข้อ exit 0 — ถ้าไม่ผ่าน ห้าม merge
+      - name: Spec Integrity Gate
+        run: python3 spec/verify_integrity.py

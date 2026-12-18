@@ -41,5 +41,5 @@ desktop.ini
 .vscode/
 *.swp
 
-# หมายเหตุ: spec/ ต้องถูก track ใน git เพราะ core ใช้ include_str!("../../spec/*.json")
-# และ CI ตรวจ spec/Paramattha-Index.json — ห้ามใส่ spec/ ลงในไฟล์นี้
+# Kob AI scratch pad (แผนงานชั่วคราว ไม่ใช่ source)
+scratch_paper/
