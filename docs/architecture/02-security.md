@@ -77,9 +77,9 @@ scope: reference-only (design intent, not enforced spec)
 |---|---|---|
 | การจับ log | `log.contains("Out of memory")` — case-sensitive, จับแบบตายตัว | ต้องมี pattern set + test ทุกสาขา + case-insensitive |
 | จำนวนขณะ | 15 ขณะ (ไม่รวมอตีตภวังค์/ภวังคจลนะเป็น "เหตุ") | ต้องมี test ยืนยันจำนวนตรงตามอภิธรรม |
-| `CetasikaVector` | 6 มิติ | 52 มิติ ตาม [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) `cetasika_index` |
-| วิถี 17 | ไม่มี | ต้องเพิ่ม `Vithi17` สำหรับภัยภายนอก |
-| `Default` impl | ไม่มี (`new()` เปล่า) | เพิ่ม `impl Default` เพื่อให้ clippy ผ่าน |
+| `CetasikaVector` | ✅ ครบ 52 มิติแล้ว (`CETASIKA_COUNT = 52`) ตรง [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) `cetasika_registry.canonical_52` — เหลือแค่ named accessor 6 ตัวที่โค้ดใช้บ่อย | เพิ่ม accessor ให้ครอบคลุมเจตสิกที่ใช้ใน policy จริง |
+| วิถี 17 | ✅ มีแล้ว (`Vithi17` ใน [`vithi17.rs`](../../core/src/paramattha/vithi17.rs) — 17 ขณะ, บล็อกที่โวฏฐัพพนะเหลือ 8) | เชื่อมเข้า firewall ให้เป็นด่านจริง (ตอนนี้ `firewall/vithi_gate.rs` เป็น analogy) |
+| `Default` impl | ✅ มีแล้ว (`impl Default for CetasikaVector`) | — |
 
 ---
 
@@ -107,7 +107,7 @@ Event (log / API request / intent)
 [ วิถีจิต Scheduler ]  ← vithi.rs  (มีแล้วสำหรับมโนทวาร)
    │  โวฏฐัพพนะ = PDP
    ▼
-[ วัตรบท 7 Scoring ]   ← spec/Vattapada-7.json (ยังไม่มี engine ใน Rust)
+[ วัตรบท 7 Scoring ]   ← core/src/vattapada.rs (engine มีแล้ว; ยังไม่ถูกเรียกจาก firewall)
    │  indra_score = harmonic_mean(vatta_1..7)
    ▼
 [ Ring Transition ]    ← Ring 0 → 1 / 2 / 3 ตาม threshold

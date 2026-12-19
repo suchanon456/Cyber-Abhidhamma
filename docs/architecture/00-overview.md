@@ -27,8 +27,8 @@ scope: reference-only (design intent, not enforced spec)
 |---|---|---|---|---|
 | 1 | **Hardware / Firmware** | รูปปรมัตถ์ 28 — มหาภูตรูป 4 | [`core/src/paramattha/mahabhuta.rs`](../../core/src/paramattha/mahabhuta.rs), [`spec/Rupa-Structure-Silicon.json`](../../spec/Rupa-Structure-Silicon.json) | มีโค้ด (`sila_check` ทำงาน) |
 | 2 | **Execution unit** | จิต 121 | [`core/src/citta.rs`](../../core/src/citta.rs) | มีโครง (`fn` = จิต) ยังไม่ครบ 121 |
-| 3 | **State / Feature vector** | เจตสิก 52 | [`core/src/paramattha/vithi.rs`](../../core/src/paramattha/vithi.rs) (`CetasikaVector` 6 มิติ), [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) (`cetasika_index` 52 มิติ) | 6/52 มิติใน Rust |
-| 4 | **Scheduler / Clock** | วิถีจิต 15 / 17 | [`core/src/paramattha/vithi.rs`](../../core/src/paramattha/vithi.rs), [05-vithi-os.md](./05-vithi-os.md) | วิถี 15 มีโค้ด, วิถี 17 ยังไม่มี |
+| 3 | **State / Feature vector** | เจตสิก 52 | [`core/src/paramattha/vithi.rs`](../../core/src/paramattha/vithi.rs) (`CetasikaVector` = `[f32; CETASIKA_COUNT]`, `CETASIKA_COUNT = 52`), [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) (`cetasika_registry.canonical_52`) | 52/52 มิติใน Rust |
+| 4 | **Scheduler / Clock** | วิถีจิต 15 / 17 | [`core/src/paramattha/vithi.rs`](../../core/src/paramattha/vithi.rs), [`core/src/paramattha/vithi17.rs`](../../core/src/paramattha/vithi17.rs), [05-vithi-os.md](./05-vithi-os.md) | วิถี 15 และวิถี 17 มีโค้ดทั้งคู่ |
 | 5 | **Behavior monitor** | โลภเจตสิก | [`core/src/monitor/lobha.rs`](../../core/src/monitor/lobha.rs) | มีโค้ด |
 | 6 | **Policy / Governance** | วัตรบท 7 | [`core/src/vattapada.rs`](../../core/src/vattapada.rs), [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json), [04-vattapada7.md](./04-vattapada7.md) | Engine ใน Rust มีแล้ว (generic ตาม spec); ยังไม่เชื่อมเข้า firewall |
 | 7 | **Security architecture** | มรรค 8 | [`core/src/firewall/`](../../core/src/firewall/), [`core/src/interceptor.rs`](../../core/src/interceptor.rs), [02-security.md](./02-security.md) | 4 ด่าน (payload/route/rate/normalize) + Ring gate มีโค้ด; ส่วนอื่นยังเป็นข้อกำหนด |
@@ -68,9 +68,9 @@ README.md  (ทำไมต้องมีโปรเจกต์นี้)
 ## 5. สิ่งที่ยังไม่เสร็จ (ตามจริง)
 
 - **Citta 121** — `citta.rs` มีเพียง demonstrator (`fn` 4 ลักษณะ) ไม่ใช่ state machine 121 ดวง
-- **Cetasika 52 มิติ** — Rust มี 6 มิติ (`lobha`, `dosa`, `moha`, `mana`, `sati`, `metta`) ขณะที่ `spec/Vattapada-7.json` ใช้ดัชนี 52 มิติ
-- **วิถีจิต 17** (ปัญจทวาร) — ยังไม่มี (ดู [05-vithi-os.md](./05-vithi-os.md) § 2 สำหรับเส้นทางที่เสนอ)
+- **Cetasika 52 มิติ** — Rust มีครบ 52 มิติแล้ว (`CETASIKA_COUNT = 52` ใน [`core/src/paramattha/cetasika.rs`](../../core/src/paramattha/cetasika.rs)) แต่มี named accessor แค่ 6 ตัว (`lobha`, `dosa`, `moha`, `mana`, `sati`, `metta`) ที่เหลือเรียกผ่าน `get(index)` / `get_by_id(id)`; `metta()` อ่านจาก `adosa` เพราะทะเบียน 52 ไม่มี id `metta`
 - **Vattapada Engine ใน Rust** — มีแล้วที่ [`core/src/vattapada.rs`](../../core/src/vattapada.rs) (อ่าน `spec/Vattapada-7.json` แบบ generic; PHP legacy ยังอยู่ที่ [`legacy-php/VattapadaEngine.php`](../../legacy-php/VattapadaEngine.php))
+- **Vattapada ยังไม่เชื่อมเข้า firewall** — engine มีแล้ว แต่ยังไม่ถูกเรียกจากชั้น firewall
 - **ตัวรัน `eval/test-cases.json`** — ยังไม่มี harness ที่รันได้จริง
 
 ---

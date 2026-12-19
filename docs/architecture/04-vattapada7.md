@@ -9,7 +9,7 @@ scope: reference-only (design intent, not enforced spec)
 
 > **สถานะ: Draft** — เรียบเรียงจาก [The-Seven-Practices-Vattapada (raw transcript)](../conversations/The-Seven-Practices-Vattapada.md)
 > **Spec ที่ใช้จริง:** [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) · **โค้ดเก่า:** [`legacy-php/VattapadaEngine.php`](../../legacy-php/VattapadaEngine.php)
-> **ยังไม่มี engine ใน Rust** — เอกสารนี้จึงเป็นข้อกำหนด ไม่ใช่คำอธิบายของสิ่งที่รันอยู่
+> **Engine ใน Rust มีแล้ว** ที่ [`core/src/vattapada.rs`](../../core/src/vattapada.rs) (`VattapadaEngine::canonical()`, `from_json()`, `evaluate()`, `tier_for()`, `weighted_harmonic_mean()`) — แต่ยังไม่ถูกเรียกจาก firewall เอกสารนี้จึงเป็นทั้งข้อกำหนดและคำอธิบายของ engine ส่วนแรก
 
 ---
 
@@ -138,7 +138,7 @@ ring_transition → Ring 0 / 1 / 2 / 3  (สิทธิ์ของ agent)
 
 ## 9. ข้อจำกัดของเอกสารนี้
 
-1. **ยังไม่มี engine ใน Rust** — `legacy-php/VattapadaEngine.php` เป็นฉบับอ้างอิงเท่านั้น
+1. **Engine ใน Rust มีแล้วแต่ยังไม่เชื่อมเข้า firewall** — [`core/src/vattapada.rs`](../../core/src/vattapada.rs) อ่าน spec แบบ generic (`canonical()` ฝังสเปกด้วย `include_str!`, `evaluate()` รับ metric เป็น `HashMap<String, f64>`) ส่วน `legacy-php/VattapadaEngine.php` เป็นฉบับอ้างอิงเก่า
 2. **ยังไม่ผ่านการตรวจทานจากผู้เชี่ยวชาญอภิธรรม** — `spec/Vattapada-7.json` ระบุเองว่า `"status": "draft — not yet validated against canonical Abhidhamma texts"` และ `"_warning": "This is a heuristic model, not a canonical Abhidhamma formula"`
 3. **เจตสิกนอก canonical 52** — `pharusa`, `pisunavaca`, `musavada`, `upekkha`, `kodha` ถูกใส่เป็น `extended: true` ต้องแยกให้ชัดเวลาใช้
 4. **จับคู่เจตสิกกับกลไกความปลอดภัยเป็น heuristic** — เช่น `sati` = audit log, `ekaggata` = resource isolation เป็นการเลือกของผู้เขียน ไม่ใช่ความหมายในพระไตรปิฎก
