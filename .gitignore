@@ -27,9 +27,19 @@ __pycache__/
 .venv/
 venv/
 
+# Rust
+/core/target/
+
 # ไฟล์ของเครื่องและโปรแกรม
 .DS_Store
 Thumbs.db
 desktop.ini
 ~$*
 *.log
+
+# Editor
+.vscode/
+*.swp
+
+# Kob AI scratch pad (แผนงานชั่วคราว ไม่ใช่ source)
+scratch_paper/

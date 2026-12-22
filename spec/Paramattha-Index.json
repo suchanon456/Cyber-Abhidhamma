@@ -1,0 +1,193 @@
+{
+  "_meta": {
+    "model_name": "Paramattha-Index",
+    "version": "3.0.2",
+    "revised": "2026-01-02",
+    "supersedes": "3.0.1",
+    "description": "ดัชนีของชุดไฟล์ปรมัตถ์ที่แยกจาก Paramattha-Structure.json v3.0.1 (ดู split_from ในแต่ละไฟล์) — protocol ให้อ่านไฟล์นี้ก่อนเสมอ แล้วเปิดเฉพาะไฟล์ที่งานนั้นต้องใช้",
+    "loading_protocol": [
+      "เริ่มงานทุกครั้ง: อ่าน spec/Paramattha-Index.json ก่อน เพื่อดูว่าไฟล์ไหนอยู่ไหน",
+      "วินิจฉัยอาการ/บั๊ก/พฤติกรรม: เปิด files.cetasika (มี chain_pattern/detection สำหรับตรวจโค้ด)",
+      "Hardware/Silicon/รูป: เปิด files.rupa + files.rupa_silicon",
+      "State/การตัดสินใจ/วิถีจิต: เปิด files.citta",
+      "Policy/Governance/คะแนน: เปิด files.vattapada_7",
+      "จบงาน/หยุด loop: เปิด files.nibbana",
+      "สแกนโค้ด PHP หา pattern: เปิด files.akusala_rules (pattern ที่ scanner ใช้จริง) ไม่ใช่ cetasika โดยตรง",
+      "อ้างอิงสถาปัตยกรรม/design intent: เปิด files.architecture_manifest (spec/architecture/MANIFEST.json) ก่อนเสมอ แล้วโหลดเฉพาะ .md ที่ load_when ตรงกับงาน",
+      "งานนั้นไม่ต้องใช้ไฟล์ไหน ห้ามเปิด"
+    ],
+    "routes": {
+      "diagnose_bug_or_behavior": ["cetasika"],
+      "run_php_scanner": ["akusala_rules"],
+      "diagnose_hardware_or_silicon": ["rupa", "rupa_silicon"],
+      "diagnose_state_or_decision": ["citta"],
+      "check_policy_or_score": ["vattapada_7"],
+      "check_stop_condition": ["nibbana"],
+      "run_verify_integrity": "spec/verify_integrity.py",
+      "validate_cetasika_ids": ["cetasika", "vattapada_7"],
+      "read_architecture": ["architecture_manifest"]
+    }
+  },
+  "_schema": {
+    "conventions": {
+      "path": "relative ต่อ workspace root (ขึ้นต้นด้วย spec/)",
+      "root_key": "key ชั้นบนสุดของไฟล์ที่เก็บเนื้อหาหลัก",
+      "counts_path": "dot-path ไปยังค่าที่นับได้จริง (null = ยังไม่มีจุดนับที่ตรวจอัตโนมัติได้)",
+      "expected_count": "ตัวเลขที่ดัชนีอ้างว่ามี — ต้องตรงกับค่าที่ counts_path ชี้ ถ้า counts_path เป็น null จะระบุไว้ใน counts_note ว่าวัดอย่างไร"
+    },
+    "integrity_rules": [
+      "ทุก path ต้องมีไฟล์จริง",
+      "ทุก root_key ต้องมีอยู่จริงในไฟล์",
+      "ทุก id ใน cetasika ต้องตรงกับ Vattapada-7.json#cetasika_registry.canonical_52 (ทั้ง id ที่มีและไม่มีฝั่งใดฝั่งหนึ่ง)",
+      "หมวด (group) ของแต่ละ item ต้องตรงกับ cetasika_registry.canonical_52[].group หลัง normalize ชื่อ subgroup",
+      "moha_chain ต้องมี 4 ชั้น (M1..M4) และ evidence ไม่ว่าง",
+      "ทุก id ใน akusala_rules.cetasika ต้องเป็นอกุศลจริง (group=akusala) ตาม Vattapada-7",
+      "ห้ามเอา len(root_key) ไปเทียบกับ expected_count ถ้า root เป็นกลุ่มซ้อน — ใช้ counts_note",
+      "architecture: ทุกไฟล์ที่ MANIFEST.json ประกาศต้องมีจริง และ front-matter ของ .md ต้องมี load_when ตรงกับ manifest"
+    ]
+  },
+  "known_gaps": [
+    "Paramattha-Rupa.json: counts.rupa_28 ประกาศ claimed=28/counted=28 แต่ elements ใน categories รวมได้เพียง 11 รายการ — ตัวไฟล์ยังไม่ครบ 28 (อย่าใช้ categories นับแทน)",
+    "Paramattha-Nibbana.json: ไม่มี counts block จึงไม่มีจุดนับที่ตรวจอัตโนมัติได้",
+    "Paramattha-Cetasika.v1.bak.json: ไม่มีอยู่จริงแล้ว — ดัชนีนี้ไม่อ้างถึงไฟล์ดังกล่าวอีก"
+  ],
+  "files": {
+    "rupa": {
+      "path": "spec/Paramattha-Rupa.json",
+      "root_key": "paramattha_rupa_28",
+      "root_shape": "object {domain, description, categories[]}",
+      "categories_path": "paramattha_rupa_28.categories[].elements[]",
+      "counts_path": "counts.rupa_28.counted",
+      "expected_count": 28,
+      "counts_note": "counts.rupa_28.counted = 28 (ค่าที่ไฟล์ประกาศ) แต่ elements จริงรวมได้ 11 — ความไม่ครบนี้บันทึกไว้ใน known_gaps",
+      "version": "3.0.1",
+      "role": "รูป 28 ในฐานะ firmware/hardware",
+      "note": "categories[].elements รวมได้เพียง 11 รายการ (จัดกลุ่มแบบย่อ) — อย่าใช้ categories นับแทนจำนวนรูป 28"
+    },
+    "rupa_silicon": {
+      "path": "spec/Rupa-Structure-Silicon.json",
+      "root_key": "threshold_registry",
+      "root_shape": "object 8 threshold + categories + common_trait",
+      "counts_path": null,
+      "expected_count": 8,
+      "counts_note": "threshold_registry มี 8 key (ตรวจด้วย len())",
+      "version": "3.0.1",
+      "role": "threshold_registry + การแมป silicon (รูป 28 ในฐานะ firmware)",
+      "note": "ไฟล์เสริมของ rupa ใช้เมื่อวินิจฉัยฮาร์ดแวร์เชิงลึกเท่านั้น"
+    },
+    "cetasika": {
+      "path": "spec/Paramattha-Cetasika.json",
+      "root_key": "cetasika_52",
+      "root_shape": "nested: cetasika_52 -> {group 3} -> subgroups -> {subgroup} -> items[]",
+      "counts_path": null,
+      "expected_count": 52,
+      "counts_note": "52 items อยู่ลึก 3 ชั้น: cetasika_52.*.subgroups.*.items รวม = 52 (len(root_key) ได้เพียง 3 คือจำนวนกลุ่ม)",
+      "version": "3.0.1-chain-v2",
+      "role": "เจตสิก 52 พร้อม chain_pattern / code_example / detection / hardware_chain / chain_role ครบทั้ง 52 ตัว",
+      "required_item_fields": [
+        "id",
+        "name",
+        "characteristic",
+        "hardware_impact",
+        "chain_pattern",
+        "code_example",
+        "detection",
+        "hardware_chain",
+        "chain_role"
+      ],
+      "integrity": {
+        "ids_unique": true,
+        "ids_ascii_only": true,
+        "chain_fields_complete": "52/52",
+        "group_rule_present_on": 4
+      },
+      "caveat": "status=draft, validated_against_canonical_texts=false, mapping_is_analogy=true, usable_for_enforcement=false — ห้ามใช้บังคับใช้เป็นมาตรฐาน"
+    },
+    "akusala_rules": {
+      "path": "spec/Akusala-Rules.json",
+      "root_key": "cetasika",
+      "root_shape": "object of 14 entries keyed by cetasika id",
+      "counts_path": null,
+      "expected_count": 14,
+      "counts_note": "top-level cetasika object มี 14 key = อกุศลเจตสิก 14 ดวง (ตรวจด้วย len())",
+      "version": "1.0.0",
+      "role": "pattern ที่ scanner ใช้จริง แยกออกจากโค้ด Rust — แก้ pattern ได้โดยไม่ต้อง rebuild",
+      "consumer": "tools/rust/scan_akusala_php (--rules)",
+      "links_to": "files.cetasika (อกุศล 14 ตัว)",
+      "also_contains": ["_meta", "moha_chain", "severity"],
+      "required_item_fields": [
+        "class",
+        "patterns"
+      ],
+      "label_severity_source": "label มาจาก spec/Paramattha-Cetasika.json (name) และ severity มาจาก top-level severity map ในไฟล์นี้ — ไม่ได้อยู่ต่อ item",
+      "parity": {
+        "patterns_total": 91,
+        "note": "pattern ชุดนี้ย้ายมาจากโค้ด Rust เดิมแบบ 1:1 (ตรวจแล้ว 91/91 ตรงกัน)"
+      }
+    },
+    "citta": {
+      "path": "spec/Paramattha-Citta.json",
+      "root_key": "citta_121",
+      "root_shape": "object 4 หมวด (kamavacara 54, rupavacara 15, arupavacara 12, lokuttara 8/40)",
+      "counts_path": null,
+      "expected_count": 121,
+      "counts_note": "ผลรวม total_variants ทุกหมวด = 54+15+12+40 = 121 (len(root_key) ได้ 4 คือจำนวนหมวด)",
+      "version": "3.0.1",
+      "role": "จิต 121 / วิถีจิต / state การตัดสินใจ"
+    },
+    "vattapada_7": {
+      "path": "spec/Vattapada-7.json",
+      "root_key": "vattapada_7",
+      "root_shape": "array of 7 items",
+      "counts_path": null,
+      "expected_count": 7,
+      "counts_note": "vattapada_7 เป็น list ยาว 7 (ตรวจด้วย len())",
+      "version": "3.0.0",
+      "cetasika_registry": {
+        "canonical_52": 52,
+        "extended_factors": 8,
+        "note": "id ของเจตสิกใน Paramattha-Cetasika.json ต้องตรงกับ canonical_52 ที่นี่"
+      },
+      "role": "สูตรคะแนน + cetasika_registry (ทะเบียน 52 ที่ engine ใช้คำนวณจริง)"
+    },
+    "nibbana": {
+      "path": "spec/Paramattha-Nibbana.json",
+      "root_key": "nibbana_paramattha",
+      "root_shape": "object (ไม่มี counts block)",
+      "counts_path": null,
+      "expected_count": null,
+      "counts_note": "ไม่มีตัวนับ — ตรวจอัตโนมัติไม่ได้ (ดู known_gaps)",
+      "version": "3.0.1",
+      "note": "ส่วนขยายใหม่ ไม่มีใน Paramattha-Structure v3.0.1",
+      "role": "การจบงาน/หยุด loop"
+    },
+    "architecture_manifest": {
+      "path": "spec/architecture/MANIFEST.json",
+      "root_key": "files",
+      "root_shape": "object keyed by filename",
+      "counts_path": null,
+      "expected_count": 6,
+      "counts_note": "documents มี 6 ไฟล์ .md (ตรวจด้วย len())",
+      "version": "1.0.0",
+      "role": "ดัชนีของเอกสารสถาปัตยกรรม (Markdown) — System Prompt ต้องอ่านไฟล์นี้ก่อน แล้วโหลดเฉพาะ .md ที่ load_when ตรงงาน",
+      "kind": "design-intent (เอกสารอ้างอิงความรู้ ไม่ใช่ enforced spec)",
+      "consumer": "System Prompt (ไม่ใช่ scanner)",
+      "caveat": "link ใน .md จำนวนมากชี้ไป core/src/*.rs, legacy-php/, conversations/ ที่ไม่มีในเครื่องนี้ (มีเฉพาะบน GitHub ของผู้เขียน) — อย่าถือว่ามีไฟล์นั้นจริง"
+    }
+  },
+  "total_paramattha_groups": 4,
+  "total_files": 8,
+  "architecture_docs": 6,
+  "changes_in_3_0_2": [
+    "cetasika: ชี้ไปที่ v3.0.1-chain-v2 (มี chain_pattern/detection/chain_role ครบ 52 ตัว) พร้อมระบุ required_item_fields และ integrity",
+    "เพิ่ม akusala_rules → spec/Akusala-Rules.json สำหรับ scanner (pattern 91 ตัว)",
+    "เพิ่ม rupa_silicon และ vattapada_7 เข้า index (เดิมมีไฟล์แต่ไม่มีในดัชนี)",
+    "เพิ่ม loading_protocol ให้ protocol ชัดเจนว่าเปิดไฟล์ไหนตามงานแบบไหน",
+    "ลบการอ้างอิง Paramattha-Cetasika.v1.bak.json ที่ไม่มีอยู่จริงออกจากดัชนี",
+    "เพิ่ม _schema.conventions และ integrity_rules ให้ตรวจสอบได้อัตโนมัติ",
+    "เพิ่ม counts_path/counts_note ต่อไฟล์ เพื่อไม่ให้เอา len(root_key) ไปเทียบกับจำนวน item ผิดชั้น",
+    "เพิ่ม known_gaps ที่บันทึกความไม่ครบของ rupa (11/28) และ nibbana (ไม่มีตัวนับ)",
+    "เพิ่ม _meta.routes ให้ protocol เลือกไฟล์ได้อัตโนมัติ",
+    "เพิ่ม files.architecture_manifest → spec/architecture/MANIFEST.json (ดัชนีเอกสารสถาปัตยกรรม 6 ไฟล์)"
+  ]
+}

@@ -1,0 +1,456 @@
+#!/usr/bin/env python3
+"""verify_integrity.py — ตรวจ integrity ของชุด spec/ ตามที่ Paramattha-Index.json ประกาศไว้เอง
+
+ทำอะไร:
+  อ่าน spec/Paramattha-Index.json แล้วไล่ตรวจ "ทุกคำประกาศ" ในดัชนีเทียบกับไฟล์จริง
+  ถ้าดัชนีโกหก (path ไม่มี, root_key ไม่มี, count ไม่ตรง, id ไม่ตรงข้ามไฟล์) จะ FAIL
+
+หลัก: observe-only — อ่านและรายงานเท่านั้น ไม่แก้ไฟล์ใด ๆ
+Exit code: 0 = ผ่านทุกข้อ, 1 = มีข้อที่ไม่ผ่าน
+
+วิธีรัน (จาก workspace root):
+    python spec/verify_integrity.py
+    python spec/verify_integrity.py --json report.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)  # workspace root
+
+
+class Report:
+    def __init__(self) -> None:
+        self.checks: list[dict] = []
+
+    def add(self, rule: str, ok: bool, detail: str) -> None:
+        self.checks.append({"rule": rule, "ok": ok, "detail": detail})
+
+    @property
+    def failed(self) -> list[dict]:
+        return [c for c in self.checks if not c["ok"]]
+
+
+def load(rel_path: str):
+    """โหลด JSON จาก path ที่ขึ้นต้นด้วย spec/ (relative ต่อ workspace root)"""
+    full = os.path.join(ROOT, rel_path.replace("/", os.sep))
+    with open(full, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def dig(obj, dot_path: str):
+    """เดินตาม dot-path เช่น 'counts.rupa_28.counted'"""
+    cur = obj
+    for part in dot_path.split("."):
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        else:
+            return None
+    return cur
+
+
+def count_nested_items(node) -> int:
+    """นับ items ที่อยู่ลึกในโครงสร้าง cetasika_52:
+    cetasika_52 -> {group} -> subgroups -> {subgroup} -> items[]
+    """
+    total = 0
+    for group in node.values():
+        for sg in group.get("subgroups", {}).values():
+            total += len(sg.get("items", []))
+    return total
+
+
+def count_citta_variants(node) -> int:
+    """นับ total_variants ของทุกหมวดจิต = 121"""
+    return sum(
+        v.get("total_variants", 0) for v in node.values() if isinstance(v, dict)
+    )
+
+
+def collect_cetasika_ids(node) -> list[str]:
+    ids = []
+    for group in node.values():
+        for sg in group.get("subgroups", {}).values():
+            for item in sg.get("items", []):
+                ids.append(item["id"])
+    return ids
+
+
+def collect_cetasika_group_map(node) -> dict[str, str]:
+    """map id -> ชื่อกลุ่มย่อย (subgroup key) เพื่อเทียบกับ registry.group"""
+    out = {}
+    for gkey, group in node.items():
+        for skey, sg in group.get("subgroups", {}).items():
+            for item in sg.get("items", []):
+                out[item["id"]] = (gkey, skey)
+    return out
+
+
+# subgroup key -> registry group name ที่ Vattapada-7 ใช้
+SUBGROUP_TO_REGISTRY_GROUP = {
+    "sabbacittasadhana_cetasika_7": "sabbacittasadharana",
+    "pakinnaka_cetasika_6": "pakinnaka",
+    "moha_catukka_4": "akusala",
+    "thina_middha_2": "akusala",
+    "lobha_tika_3": "akusala",
+    "dosa_catukka_4": "akusala",
+    "vicikiccha_cetasika_1": "akusala",
+    "sobhana_sadhana_19": "sobhana_sadhana",
+    "virati_cetasika_3": "virati",
+    "appamanna_cetasika_2": "appamanna",
+    "panna_cetasika_1": "panna",
+}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="ตรวจ integrity ของ spec/ ตาม Paramattha-Index.json")
+    ap.add_argument("--json", metavar="FILE", help="เขียนผลเป็น JSON ลงไฟล์นี้")
+    args = ap.parse_args()
+
+    rep = Report()
+    index = load("spec/Paramattha-Index.json")
+    files = index["files"]
+
+    # --- rule 1: ทุก path ต้องมีไฟล์จริง -----------------------------------
+    missing = []
+    loaded = {}
+    for key, meta in files.items():
+        full = os.path.join(ROOT, meta["path"].replace("/", os.sep))
+        if not os.path.isfile(full):
+            missing.append(meta["path"])
+            continue
+        loaded[key] = load(meta["path"])
+    rep.add(
+        "rule1: ทุก path ในดัชนีต้องมีไฟล์จริง",
+        not missing,
+        f"ตรวจ {len(files)} path — ไม่พบ: {missing}" if missing else f"พบครบทั้ง {len(files)} ไฟล์",
+    )
+
+    # --- rule 2: ทุก root_key ต้องมีอยู่จริงในไฟล์ --------------------------
+    bad_root = []
+    for key, meta in files.items():
+        if key not in loaded:
+            continue
+        ok = meta["root_key"] in loaded[key]
+        if not ok:
+            bad_root.append(f"{key}:{meta['root_key']}")
+    rep.add(
+        "rule2: ทุก root_key ต้องมีอยู่จริงในไฟล์",
+        not bad_root,
+        f"ไม่พบ root_key: {bad_root}" if bad_root else f"root_key ครบทั้ง {len(loaded)} ไฟล์",
+    )
+
+    # --- rule 3: expected_count ต้องตรงกับความจริง -------------------------
+    # ตัวนับพิเศษสำหรับ root ที่เป็นกลุ่มซ้อน (ตาม counts_note ของดัชนี)
+    special_counters = {
+        "cetasika": count_nested_items,
+        "citta": count_citta_variants,
+    }
+    count_bad = []
+    count_info = []
+    for key, meta in files.items():
+        if key not in loaded:
+            continue
+        expected = meta.get("expected_count")
+        if expected is None:
+            count_info.append(f"{key}: ไม่มีตัวนับ (ข้าม)")
+            continue
+        root = loaded[key][meta["root_key"]]
+        if key in special_counters:
+            actual = special_counters[key](root)
+        elif isinstance(root, dict):
+            if meta.get("root_shape", "").startswith("object") and meta.get("root_shape", "").find(
+                "{domain"
+            ) >= 0:
+                # rupa: root เป็น object ห่อ categories -> ใช้ counts_path แทน
+                cp = meta.get("counts_path")
+                actual = dig(loaded[key], cp) if cp else None
+            else:
+                actual = len(root)
+        elif isinstance(root, list):
+            actual = len(root)
+        else:
+            actual = None
+        ok = actual == expected
+        count_info.append(f"{key}: expected={expected} actual={actual} {'OK' if ok else 'FAIL'}")
+        if not ok:
+            count_bad.append(f"{key} (expected {expected}, got {actual})")
+    rep.add(
+        "rule3: expected_count ต้องตรงกับค่าที่นับได้จริง",
+        not count_bad,
+        "; ".join(count_info),
+    )
+
+    # --- rule 4 (NEW): id ของ cetasika ต้องตรงกับ Vattapada-7 registry -----
+    cet_ids = collect_cetasika_ids(loaded["cetasika"]["cetasika_52"])
+    reg = loaded["vattapada_7"]["cetasika_registry"]["canonical_52"]
+    reg_ids = [entry["id"] for entry in reg]
+
+    only_in_cetasika = sorted(set(cet_ids) - set(reg_ids))
+    only_in_registry = sorted(set(reg_ids) - set(cet_ids))
+    dup_cet = sorted({i for i in cet_ids if cet_ids.count(i) > 1})
+    dup_reg = sorted({i for i in reg_ids if reg_ids.count(i) > 1})
+    cross_ok = not (only_in_cetasika or only_in_registry or dup_cet or dup_reg) and len(cet_ids) == len(
+        reg_ids
+    ) == 52
+    rep.add(
+        "rule4: id เจตสิก 52 ตัวต้องตรงกับ Vattapada-7.cetasika_registry.canonical_52",
+        cross_ok,
+        (
+            f"cetasika={len(cet_ids)} registry={len(reg_ids)} | "
+            f"ขาดใน registry={only_in_cetasika} | เกินใน registry={only_in_registry} | "
+            f"ซ้ำ cetasika={dup_cet} ซ้ำ registry={dup_reg}"
+        ),
+    )
+
+    # --- rule 4b: กลุ่ม (group) ของแต่ละ id ต้องตรงกันด้วย ------------------
+    group_map = collect_cetasika_group_map(loaded["cetasika"]["cetasika_52"])
+    group_bad = []
+    for entry in reg:
+        cid, rgroup = entry["id"], entry["group"]
+        if cid not in group_map:
+            continue
+        _, skey = group_map[cid]
+        expected_group = SUBGROUP_TO_REGISTRY_GROUP.get(skey)
+        if expected_group != rgroup:
+            group_bad.append(f"{cid}: cetasika={skey}->{expected_group} registry={rgroup}")
+    rep.add(
+        "rule4b: กลุ่มของเจตสิกแต่ละตัวต้องตรงกันระหว่างสองไฟล์",
+        not group_bad,
+        f"ไม่ตรง: {group_bad}" if group_bad else "group ตรงกันทุกตัว",
+    )
+
+    # --- rule 5: id ต้อง ascii + ไม่ซ้ำ ------------------------------------
+    non_ascii = [i for i in cet_ids if not i.isascii()]
+    rep.add(
+        "rule5: id เจตสิกต้องเป็น ascii ล้วน",
+        not non_ascii,
+        f"ไม่ใช่ ascii: {non_ascii}" if non_ascii else f"ascii ครบ {len(cet_ids)} ตัว",
+    )
+
+    # --- rule 6: required_item_fields ต้องมีครบทุก item --------------------
+    field_bad = []
+    for key, meta in files.items():
+        req = meta.get("required_item_fields")
+        if not req or key not in loaded:
+            continue
+        if key == "cetasika":
+            items = []
+            for group in loaded[key]["cetasika_52"].values():
+                for sg in group.get("subgroups", {}).values():
+                    items.extend(sg.get("items", []))
+        else:  # akusala_rules: object keyed by id
+            items = list(loaded[key]["cetasika"].values())
+        for it in items:
+            lack = [f for f in req if f not in it]
+            if lack:
+                field_bad.append(f"{key}:{it.get('id')} ขาด {lack}")
+    rep.add(
+        "rule6: required_item_fields ต้องมีครบทุก item",
+        not field_bad,
+        f"ขาด field: {field_bad[:5]}" if field_bad else "field ครบทุก item",
+    )
+
+    # --- rule 7: akusala_rules ต้องครอบอกุศล 14 ตัวครบ --------------------
+    rules_ids = set(loaded["akusala_rules"]["cetasika"].keys())
+    akusala_ids = {
+        i
+        for i, (gkey, _) in group_map.items()
+        if gkey == "akusala_cetasika_14"
+    }
+    rules_ok = rules_ids == akusala_ids and len(rules_ids) == 14
+    rep.add(
+        "rule7: Akusala-Rules ต้องมีครบ 14 อกุศลและไม่เกิน",
+        rules_ok,
+        f"rules={len(rules_ids)} akusala={len(akusala_ids)} | "
+        f"ขาด={sorted(akusala_ids - rules_ids)} เกิน={sorted(rules_ids - akusala_ids)}",
+    )
+
+    # --- rule 8: parity จำนวน pattern ที่ดัชนีประกาศ -----------------------
+    declared = dig(index, "files.akusala_rules.parity.patterns_total")
+    actual_patterns = sum(
+        len(v.get("patterns", [])) for v in loaded["akusala_rules"]["cetasika"].values()
+    )
+    rep.add(
+        "rule8: จำนวน pattern รวมต้องตรงกับ parity.patterns_total ในดัชนี",
+        declared == actual_patterns,
+        f"ดัชนีประกาศ {declared} — นับได้จริง {actual_patterns}",
+    )
+
+    # --- rule 9: known_gaps ต้องสอดคล้อง (rupa 11/28) ---------------------
+    rupa_elements = sum(
+        len(c.get("elements", []))
+        for c in loaded["rupa"]["paramattha_rupa_28"]["categories"]
+    )
+    declared_counted = dig(loaded["rupa"], "counts.rupa_28.counted")
+    gap_ok = rupa_elements == 11 and declared_counted == 28
+    rep.add(
+        "rule9: known_gap ของ rupa (elements=11 แต่ประกาศ 28) ต้องตรงกับที่ดัชนีบันทึก",
+        gap_ok,
+        f"elements={rupa_elements} counts.rupa_28.counted={declared_counted} "
+        f"(ดัชนีบันทึกว่าความไม่ครบนี้เป็นที่รู้อยู่แล้ว)",
+    )
+
+    # --- rule 10: architecture manifest ↔ ไฟล์ .md (load_code + status ต้องตรง) ---
+    arch_bad = []
+    arch_info = []
+    if "architecture_manifest" in files and "architecture_manifest" in loaded:
+        am = loaded["architecture_manifest"]
+        docs = am.get("files", {})
+        allowed_status = set(am.get("status_vocabulary", {}).get("allowed", []))
+        arch_dir = os.path.join(
+            ROOT, (am.get("_meta", {}).get("docs_dir") or "spec/architecture").replace("/", os.sep)
+        )
+        if not os.path.isdir(arch_dir):
+            arch_bad.append(f"ไม่พบโฟลเดอร์เอกสารสถาปัตยกรรม: {arch_dir}")
+
+        declared_md = set(docs)
+        on_disk_md = (
+            {f for f in os.listdir(arch_dir) if f.endswith(".md") and f != "README.md"}
+            if os.path.isdir(arch_dir)
+            else set()
+        )
+        undeclared = sorted(on_disk_md - declared_md)
+        if undeclared:
+            arch_bad.append(f"ไฟล์ .md ที่ manifest ไม่ประกาศ: {undeclared}")
+
+        for fname, fmeta in docs.items():
+            fp = os.path.join(arch_dir, fname)
+            if not os.path.isfile(fp):
+                arch_bad.append(f"{fname} ไม่มีไฟล์จริง")
+                continue
+
+            mc = fmeta.get("load_code")
+            ms = fmeta.get("status")
+            if not mc:
+                arch_bad.append(f"{fname} manifest ขาด load_code")
+            if not ms:
+                arch_bad.append(f"{fname} manifest ขาด status")
+            elif allowed_status and ms not in allowed_status:
+                arch_bad.append(f"{fname} manifest status={ms!r} ไม่อยู่ใน status_vocabulary")
+
+            fc = fs = None
+            with open(fp, encoding="utf-8") as fh:
+                text = fh.read()
+            if text.startswith("---"):
+                end = text.find("\n---", 3)
+                if end != -1:
+                    for line in text[3:end].splitlines():
+                        if line.startswith("load_code:"):
+                            fc = line.split(":", 1)[1].strip()
+                        elif line.startswith("status:"):
+                            fs = line.split(":", 1)[1].strip()
+
+            if not fc:
+                arch_bad.append(f"{fname} front-matter ขาด load_code")
+            if not fs:
+                arch_bad.append(f"{fname} front-matter ขาด status")
+
+            if mc and fc and mc != fc:
+                arch_bad.append(f"{fname} load_code ไม่ตรง: manifest={mc!r} front-matter={fc!r}")
+            if ms and fs and ms != fs:
+                arch_bad.append(f"{fname} status ไม่ตรง: manifest={ms!r} front-matter={fs!r}")
+            if fs and allowed_status and fs not in allowed_status:
+                arch_bad.append(f"{fname} front-matter status={fs!r} ไม่อยู่ใน status_vocabulary")
+
+            arch_info.append(f"{fname}: load_code={fc} status={fs}")
+
+        # ต้องมี load_code ไม่ซ้ำกัน (ใช้เป็น key เลือกโหลด)
+        codes = [m.get("load_code") for m in docs.values() if m.get("load_code")]
+        dup_codes = sorted({c for c in codes if codes.count(c) > 1})
+        if dup_codes:
+            arch_bad.append(f"load_code ซ้ำ: {dup_codes}")
+    rep.add(
+        "rule10: architecture MANIFEST ↔ .md — load_code และ status ต้องตรงกันและอยู่ใน vocabulary",
+        not arch_bad,
+        f"ไม่ผ่าน: {arch_bad}" if arch_bad else f"ตรงกันครบ {len(arch_info)} ไฟล์ — " + "; ".join(arch_info),
+    )
+
+    # --- rule 11: external link ที่ชี้ไฟล์ไม่มีในเครื่อง ต้องถูกบันทึกใน manifest ---
+    ext_bad = []
+    ext_info = []
+    if "architecture_manifest" in files and "architecture_manifest" in loaded:
+        am = loaded["architecture_manifest"]
+        docs = am.get("files", {})
+        arch_dir = os.path.join(
+            ROOT, (am.get("_meta", {}).get("docs_dir") or "spec/architecture").replace("/", os.sep)
+        )
+        import re as _re
+
+        link_re = _re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+        total_unresolved = 0
+        for fname, fmeta in docs.items():
+            fp = os.path.join(arch_dir, fname)
+            if not os.path.isfile(fp):
+                continue
+            with open(fp, encoding="utf-8") as fh:
+                text = fh.read()
+            unresolved = 0
+            for target in link_re.findall(text):
+                t = target.strip()
+                if not t or t.startswith(("http://", "https://", "#", "mailto:")):
+                    continue
+                resolved = os.path.normpath(os.path.join(arch_dir, t))
+                if not os.path.exists(resolved):
+                    unresolved += 1
+            total_unresolved += unresolved
+            declared_ext = fmeta.get("external_links_unresolved")
+            if declared_ext is None:
+                ext_bad.append(f"{fname} manifest ไม่ได้บันทึก external_links_unresolved")
+            elif declared_ext != unresolved:
+                ext_bad.append(
+                    f"{fname} external_links_unresolved ประกาศ {declared_ext} แต่วัดได้ {unresolved}"
+                )
+            ext_info.append(f"{fname}={unresolved}")
+
+        declared_total = dig(am, "totals.external_links_unresolved_total")
+        if declared_total is not None and declared_total != total_unresolved:
+            ext_bad.append(
+                f"totals.external_links_unresolved_total ประกาศ {declared_total} แต่วัดได้ {total_unresolved}"
+            )
+    rep.add(
+        "rule11: external link ที่ชี้ไฟล์ไม่มีในเครื่อง ต้องตรงกับที่ manifest บันทึก",
+        not ext_bad,
+        f"ไม่ผ่าน: {ext_bad}" if ext_bad else "ตรงกันทุกไฟล์ — " + ", ".join(ext_info),
+    )
+
+    # --- report ----------------------------------------------------------
+    passed = len(rep.checks) - len(rep.failed)
+    print("=" * 68)
+    print(f"spec/ integrity — ผ่าน {passed}/{len(rep.checks)} ข้อ")
+    print("=" * 68)
+    for c in rep.checks:
+        mark = "OK  " if c["ok"] else "FAIL"
+        print(f"[{mark}] {c['rule']}")
+        print(f"        {c['detail']}")
+    print("=" * 68)
+    if rep.failed:
+        print(f"ผลลัพธ์: ไม่ผ่าน {len(rep.failed)} ข้อ")
+    else:
+        print("ผลลัพธ์: ผ่านทุกข้อ")
+
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "passed": passed,
+                    "total": len(rep.checks),
+                    "ok": not rep.failed,
+                    "checks": rep.checks,
+                },
+                fh,
+                ensure_ascii=False,
+                indent=2,
+            )
+        print(f"เขียนรายงาน: {args.json}")
+
+    return 0 if not rep.failed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

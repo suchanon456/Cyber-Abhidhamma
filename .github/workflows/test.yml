@@ -1,0 +1,167 @@
+name: Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # ---------------------------------------------------------
+  # Job 1: PHP legacy tests (v1)
+  # ---------------------------------------------------------
+  php-test:
+    name: PHP Legacy Tests
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        php-version: ['8.0', '8.1', '8.2', '8.3']
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup PHP ${{ matrix.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mbstring, json
+          coverage: none
+      
+      - name: Validate JSON specs
+        run: |
+          php -r "json_decode(file_get_contents('spec/Vattapada-7.json'), true, 512, JSON_THROW_ON_ERROR); echo 'Vattapada-7.json: valid' . PHP_EOL;"
+          php -r "json_decode(file_get_contents('spec/Paramattha-Rupa.json'), true, 512, JSON_THROW_ON_ERROR); echo 'Paramattha-Rupa.json: valid' . PHP_EOL;"
+          php -r "json_decode(file_get_contents('spec/Paramattha-Cetasika.json'), true, 512, JSON_THROW_ON_ERROR); echo 'Paramattha-Cetasika.json: valid' . PHP_EOL;"
+          php -r "json_decode(file_get_contents('spec/Paramattha-Citta.json'), true, 512, JSON_THROW_ON_ERROR); echo 'Paramattha-Citta.json: valid' . PHP_EOL;"
+          php -r "json_decode(file_get_contents('spec/Paramattha-Nibbana.json'), true, 512, JSON_THROW_ON_ERROR); echo 'Paramattha-Nibbana.json: valid' . PHP_EOL;"
+          php -r "json_decode(file_get_contents('spec/Paramattha-Index.json'), true, 512, JSON_THROW_ON_ERROR); echo 'Paramattha-Index.json: valid' . PHP_EOL;"
+      
+      - name: Check PHP syntax
+        run: |
+          php -l legacy-php/CetasikaVector.php
+          php -l legacy-php/VattapadaEngine.php
+          php -l examples/vattapada_demo.php
+          php -l tests/VattapadaEngineTest.php
+      
+      - name: Run PHP tests
+        run: php tests/VattapadaEngineTest.php
+      
+      - name: Run PHP demo
+        run: php examples/vattapada_demo.php
+
+  # ---------------------------------------------------------
+  # Job 2: Rust core tests (v2)
+  # ---------------------------------------------------------
+  rust-test:
+    name: Rust Core Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            core/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+      
+      - name: Check Cargo.toml exists
+        id: check-core
+        run: |
+          if [ -f core/Cargo.toml ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "::warning::core/Cargo.toml not found — skipping Rust tests"
+          fi
+      
+      - name: Build
+        if: steps.check-core.outputs.exists == 'true'
+        working-directory: ./core
+        run: cargo build --verbose
+      
+      - name: Run Rust tests
+        if: steps.check-core.outputs.exists == 'true'
+        working-directory: ./core
+        run: cargo test --all-targets --verbose
+
+      - name: Run Lab 7 example
+        if: steps.check-core.outputs.exists == 'true'
+        working-directory: ./core
+        run: cargo run --example lab7_vithi15
+      
+      # Clippy — blocking: โค้ดต้องผ่าน clippy สะอาด
+      - name: Run Clippy
+        if: steps.check-core.outputs.exists == 'true'
+        working-directory: ./core
+        run: cargo clippy --all-targets -- -D warnings
+
+      # fmt — blocking
+      - name: Check formatting
+        if: steps.check-core.outputs.exists == 'true'
+        working-directory: ./core
+        run: cargo fmt --check
+
+  # ---------------------------------------------------------
+  # Job 3: Check spec files (always runs)
+  # ---------------------------------------------------------
+  spec-check:
+    name: Spec Files Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Check required files exist
+        run: |
+          echo "=== Checking required files ==="
+          test -f README.md        && echo "✓ README.md"
+          test -f LICENSE          && echo "✓ LICENSE"
+          test -f spec/Vattapada-7.json          && echo "✓ spec/Vattapada-7.json"
+          test -f spec/Paramattha-Rupa.json      && echo "✓ spec/Paramattha-Rupa.json"
+          test -f spec/Paramattha-Cetasika.json  && echo "✓ spec/Paramattha-Cetasika.json"
+          test -f spec/Paramattha-Citta.json     && echo "✓ spec/Paramattha-Citta.json"
+          test -f spec/Paramattha-Nibbana.json   && echo "✓ spec/Paramattha-Nibbana.json"
+          test -f spec/Paramattha-Index.json     && echo "✓ spec/Paramattha-Index.json"
+          test -f spec/Akusala-Rules.json         && echo "✓ spec/Akusala-Rules.json"
+          test -f spec/Rupa-Structure-Silicon.json && echo "✓ spec/Rupa-Structure-Silicon.json"
+          test -f spec/architecture/MANIFEST.json && echo "✓ spec/architecture/MANIFEST.json"
+          test -f spec/verify_integrity.py        && echo "✓ spec/verify_integrity.py"
+          test -f legacy-php/CetasikaVector.php  && echo "✓ legacy-php/CetasikaVector.php"
+          test -f legacy-php/VattapadaEngine.php && echo "✓ legacy-php/VattapadaEngine.php"
+          test -f examples/vattapada_demo.php    && echo "✓ examples/vattapada_demo.php"
+          test -f tests/VattapadaEngineTest.php  && echo "✓ tests/VattapadaEngineTest.php"
+          echo "=== All required files present ==="
+      
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: json
+      
+      - name: Validate all JSON files
+        run: |
+          echo "=== Validating JSON files ==="
+          find spec -name "*.json" -type f | while read file; do
+            php -r "json_decode(file_get_contents('$file'), true, 512, JSON_THROW_ON_ERROR); echo '$file: valid' . PHP_EOL;"
+          done
+          echo "=== All JSON valid ==="
+
+      # Integrity gate — ตรวจว่าดัชนี spec ไม่โกหก (path/count/id/group/manifest)
+      # ต้องผ่านทุกข้อ exit 0 — ถ้าไม่ผ่าน ห้าม merge
+      - name: Spec Integrity Gate
+        run: python3 spec/verify_integrity.py
