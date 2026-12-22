@@ -6,6 +6,7 @@ pub mod attention;
 pub mod authority;
 pub mod citta;
 pub mod firewall;
+pub mod governor;
 pub mod interceptor;
 pub mod monitor;
 pub mod paramattha;
