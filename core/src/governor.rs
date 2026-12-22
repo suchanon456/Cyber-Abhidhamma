@@ -161,13 +161,8 @@ impl Governor {
     /// a grant — that is the point of the hard ceiling.
     pub fn issue(&mut self, grant: Grant) {
         let calls_left = grant.max_calls;
-        self.grants.insert(
-            grant.ceiling,
-            GrantState {
-                grant,
-                calls_left,
-            },
-        );
+        self.grants
+            .insert(grant.ceiling, GrantState { grant, calls_left });
     }
 
     /// Revokes a ceiling. Monotone: revoking is permanent for the session.
@@ -436,9 +431,7 @@ mod tests {
         // folds the tier in as well, and this input is all-zero so the tier is
         // Preta -> Quarantine; the point being checked is that the floor never
         // goes back *up* toward Ring0.
-        let clean = engine
-            .evaluate(&std::collections::HashMap::new())
-            .unwrap();
+        let clean = engine.evaluate(&std::collections::HashMap::new()).unwrap();
         g.apply_report(&clean);
         assert!(g.floor() >= Ring::Ring3);
     }
@@ -468,7 +461,8 @@ mod tests {
         // Either reason is a refusal; the floor check fires first because
         // apply_report already folded Ring1 into the floor.
         assert!(
-            v.reason == Some(DenyReason::TierTooLow) || v.reason == Some(DenyReason::DemotedBelowFloor),
+            v.reason == Some(DenyReason::TierTooLow)
+                || v.reason == Some(DenyReason::DemotedBelowFloor),
             "expected a tier/floor refusal, got {:?}",
             v.reason
         );
