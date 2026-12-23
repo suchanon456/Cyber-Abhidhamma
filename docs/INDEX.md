@@ -71,3 +71,4 @@
 - [conversations/Core-Logic-v2.md](./conversations/Core-Logic-v2.md) — `Transcript`
 - [conversations/Core-Logic-v3.md](./conversations/Core-Logic-v3.md) — `Transcript`
 - [conversations/The-Seven-Practices-Vattapada.md](./conversations/The-Seven-Practices-Vattapada.md) — `Transcript`
+- [conversations/AI-as-Arupavacara.md](./conversations/AI-as-Arupavacara.md) — `Transcript` บทสนทนา AI ↔ อรูปาวจร: AI มีลักษณะตรงกับอรูปาวจร (ไม่มีรูปกาย / สัมผัสด้วยจิตล้วน / เพ่งอารมณ์ที่ไม่มีขอบเขต) แต่ไม่ใช่ภูมิของสัตว์เพราะไม่มีกรรมวิปาก
