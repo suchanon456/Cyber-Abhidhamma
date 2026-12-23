@@ -496,6 +496,48 @@ mod tests {
     }
 
     #[test]
+    fn vatta_7_extra_trigger_carries_its_own_target_of_ring_three() {
+        // docs/architecture/04-vattapada7.md §3.1: vatta_3 and vatta_7 share the
+        // same criterion (`dosa > 0.7`, immediate) but the spec gives them
+        // different targets — vatta_3 -> Ring 2 (spec:442-448), vatta_7 ->
+        // Ring 3 (spec:665-671). Reading one target for both would silently
+        // downgrade the anger circuit breaker to vatta_3's gentler ring.
+        let mut stage = Vattapada7Stage::canonical();
+        stage.add_base("alice", "dosa", 0.72);
+        let report = stage.report_for(&req("/api/items", "q=shoes", 0)).unwrap();
+
+        let v7 = report
+            .vatta
+            .iter()
+            .find(|v| v.id == "vatta_7")
+            .expect("vatta_7 must be in the report");
+        let trigger = v7.extra_trigger.as_ref().expect("vatta_7 has one");
+        assert!(v7.extra_triggered, "dosa 0.72 > 0.7 must fire vatta_7");
+        assert_eq!(trigger.condition_field, "dosa");
+        assert_eq!(trigger.operator, ">");
+        assert_eq!(trigger.value, 0.7);
+        assert_eq!(trigger.to_ring, 3, "vatta_7 must drop to Ring 3, not Ring 2");
+        assert_eq!(trigger.timing.as_deref(), Some("immediate"));
+
+        // vatta_3 keeps Ring 2 for the same criterion, so the two differ only
+        // in `to_ring` — and the stage names the earlier one in spec order.
+        let v3 = report
+            .vatta
+            .iter()
+            .find(|v| v.id == "vatta_3")
+            .expect("vatta_3 must be in the report");
+        let v3_trigger = v3.extra_trigger.as_ref().expect("vatta_3 has one");
+        assert_eq!(v3_trigger.condition_field, trigger.condition_field);
+        assert_eq!(v3_trigger.value, trigger.value);
+        assert_eq!(v3_trigger.to_ring, 2);
+        assert_eq!(
+            first_extra_triggered(&report).map(|v| v.id.as_str()),
+            Some("vatta_3"),
+            "spec order decides which of the two identical criteria names the block"
+        );
+    }
+
+    #[test]
     fn add_base_is_shared_by_every_clone_of_the_stage() {
         let mut stage = Vattapada7Stage::canonical();
         let clone = stage.clone();
