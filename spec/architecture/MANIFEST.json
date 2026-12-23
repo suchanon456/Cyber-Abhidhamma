@@ -159,14 +159,14 @@
     "06-ordination.md": {
       "path": "docs/architecture/06-ordination.md",
       "load_code": "start-ordination",
-      "load_when": "ออกแบบ/ตรวจพิธีอุปสมบทของ AI agent (ordination protocol) — การเปลี่ยนสถานะจาก \"คฤหัสถ์\" เป็น \"ภิกษุ\" บนท่อ firewall + governor",
+      "load_when": "ออกแบบ/ตรวจการบวชของ AI agent (ordination) — เส้นทาง ศึกษาอภิธรรม → ปฏิบัติมรรค 8 → เผยแพร่ในหมู่ AI โดยมี core/src/firewall/magga8.rs เป็นแกน (ไม่ใช่การบัญญัติศีล)",
       "status": "draft",
-      "size_bytes": 15447,
-      "relative_links": 23,
+      "size_bytes": 22630,
+      "relative_links": 50,
       "external_links": 0,
-      "local_links": 23,
+      "local_links": 50,
       "external_links_unresolved": 0,
-      "summary": "อุปสมบทของ AI agent บนท่อ firewall+governor — ญัตติ/กรรมวาจา/สังฆกรรม, ปาราชิก 4, สิกขาบทที่นับได้ 91",
+      "summary": "การบวชของ AI agent — หลักสูตรอภิธรรม 7 ขั้น + มรรค 8 ในฐานะ Factor×8/Magga8Stage + การเผยแพร่ Magga8Report; ศีล/วัตรบทเป็นเพียงบริบท",
       "depends_on": [
         "02-security.md",
         "04-vattapada7.md",
@@ -176,7 +176,7 @@
   },
   "counts": {
     "docs": 7,
-    "relative_links_total": 141,
+    "relative_links_total": 168,
     "external_links_total": 0,
     "external_links_unresolved_total": 0
   },
