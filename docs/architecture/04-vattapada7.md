@@ -78,7 +78,15 @@ ring_transition → Ring 0 / 1 / 2 / 3  (สิทธิ์ของ agent)
 { "condition_field": "dosa", "operator": ">", "value": 0.7, "to_ring": 2, "timing": "immediate" }
 ```
 
-ความหมาย: ถ้าเจตสิกตัวเดียว (`dosa`) ข้ามค่าที่กำหนด ก็ลด ring ได้ทันที **โดยไม่ต้องรอให้คะแนนสูตรตกต่ำกว่า threshold** — ใน spec ปัจจุบันมีสามข้อ: `vatta_3` และ `vatta_7` (เกณฑ์ `dosa > 0.7 → Ring 2` ตรงกันทั้งสองข้อ) และ `vatta_6` (`musavada > 0.6`)
+ความหมาย: ถ้าเจตสิกตัวเดียว (`dosa`) ข้ามค่าที่กำหนด ก็ลด ring ได้ทันที **โดยไม่ต้องรอให้คะแนนสูตรตกต่ำกว่า threshold** — ใน spec ปัจจุบันมีสามข้อ (เงื่อนไขอ่านจาก `spec/Vattapada-7.json`:442-448, 606-612, 665-671):
+
+| วัตรบท | เงื่อนไข | `to_ring` |
+|---|---|---|
+| `vatta_3` | `dosa > 0.7` | 2 |
+| `vatta_6` | `musavada > 0.6` | 3 |
+| `vatta_7` | `dosa > 0.7` | 3 |
+
+`vatta_3` กับ `vatta_7` จึงใช้ *เงื่อนไข* เดียวกัน แต่ `to_ring` ต่างกัน — เลข ring ที่รายงานมาจาก spec ของข้อที่ยิงก่อน ไม่ใช่ค่าคงที่
 
 `VattapadaEngine::evaluate()` จึงคืนสองธงแยกกันต่อวัตรบท
 
@@ -89,7 +97,7 @@ ring_transition → Ring 0 / 1 / 2 / 3  (สิทธิ์ของ agent)
 
 **ลำดับความสำคัญ:** stage ตรวจ `extra_triggered` **ก่อน** `ring_triggered` เพราะ spec ระบุ `immediate` — และเพราะ `vatta_3` มาก่อน `vatta_7` ใน spec เมื่อ `dosa > 0.7` เหตุผลที่รายงานจึงเป็น `vatta_3 extra_trigger: dosa > 0.7 -> Ring 2 [immediate]` ไม่ใช่ของ `vatta_7`
 
-> ⚠️ `vatta_3` กับ `vatta_7` ใช้เงื่อนไขเดียวกันทุกค่า — แก้เกณฑ์ข้อใดข้อหนึ่งต้องแก้ทั้งสอง ไม่อย่างนั้นสองข้อจะเถียงกันว่าใครเป็นคนบล็อก (test `extra_trigger_blocks_though_vatta_3_itself_is_above_the_ring_bound` ตรึงลำดับนี้ไว้)
+> ⚠️ `vatta_3` กับ `vatta_7` ใช้เงื่อนไข `dosa > 0.7` เหมือนกัน (ต่างกันแค่ `to_ring` 2 กับ 3) — แก้เกณฑ์ข้อใดข้อหนึ่งต้องแก้ทั้งสอง ไม่อย่างนั้นสองข้อจะเถียงกันว่าใครเป็นคนบล็อก และเมื่อ `dosa > 0.7` `vatta_3` ชนะเสมอเพราะมาก่อนในลำดับ spec (test `extra_trigger_blocks_though_vatta_3_itself_is_above_the_ring_bound` ตรึงลำดับนี้ไว้)
 
 ### 3.2 · `Vattapada7Stage` — stage ที่เรียก engine ในท่อ firewall
 
