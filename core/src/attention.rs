@@ -58,6 +58,8 @@ mod tests {
                 ring_transition: None,
                 ring_triggered: false,
                 ring_target: None,
+                extra_trigger: None,
+                extra_triggered: false,
             }],
             indra_score: 0.0,
             tier: Tier::Human,

@@ -9,7 +9,7 @@ scope: reference-only (design intent, not enforced spec)
 
 > **สถานะ: Draft** — เรียบเรียงจาก [The-Seven-Practices-Vattapada (raw transcript)](../conversations/The-Seven-Practices-Vattapada.md)
 > **Spec ที่ใช้จริง:** [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) · **โค้ดเก่า:** [`legacy-php/VattapadaEngine.php`](../../legacy-php/VattapadaEngine.php)
-> **Engine ใน Rust มีแล้ว** ที่ [`core/src/vattapada.rs`](../../core/src/vattapada.rs) (`VattapadaEngine::canonical()`, `from_json()`, `evaluate()`, `tier_for()`, `weighted_harmonic_mean()`) — แต่ยังไม่ถูกเรียกจาก firewall เอกสารนี้จึงเป็นทั้งข้อกำหนดและคำอธิบายของ engine ส่วนแรก
+> **Engine ใน Rust มีแล้ว** ที่ [`core/src/vattapada.rs`](../../core/src/vattapada.rs) (`VattapadaEngine::canonical()`, `from_json()`, `evaluate()`, `tier_for()`, `weighted_harmonic_mean()`) และ**ถูกเรียกจาก firewall จริง**ผ่าน [`core/src/firewall/vattapada7.rs`](../../core/src/firewall/vattapada7.rs) — stage ชื่อ `vattapada7_scores` (ดู § 3.1–3.2) `core/examples/simulation.rs` ใช้ stage ตัวจริงนี้ ไม่ใช่ helper ลอย ๆ
 
 ---
 
@@ -69,6 +69,54 @@ ring_transition → Ring 0 / 1 / 2 / 3  (สิทธิ์ของ agent)
 | `preta` | `< 0.2` | Quarantine, memory leak, ห้ามเรียกเครือข่าย |
 
 **กติกาสำคัญ — No Sovereign Admin:** ไม่มีใครเป็นผู้ถอดสิทธิ์ใคร ระบบเสื่อมเองตามผลของเหตุ (`Vipaka`) อย่าง deterministic
+
+### 3.1 · `extra_trigger` — ลด ring ทันทีเมื่อเจตสิกตัวเดียวข้ามเกณฑ์
+
+นอกจาก `ring_transition` (ซึ่งผูกกับ *คะแนน* ของวัตรบทนั้น) spec ยังมีอีกชั้นคือ `vattapada_7[*].policy_as_code.extra_trigger`
+
+```json
+{ "condition_field": "dosa", "operator": ">", "value": 0.7, "to_ring": 2, "timing": "immediate" }
+```
+
+ความหมาย: ถ้าเจตสิกตัวเดียว (`dosa`) ข้ามค่าที่กำหนด ก็ลด ring ได้ทันที **โดยไม่ต้องรอให้คะแนนสูตรตกต่ำกว่า threshold** — ใน spec ปัจจุบันมีสามข้อ: `vatta_3` และ `vatta_7` (เกณฑ์ `dosa > 0.7 → Ring 2` ตรงกันทั้งสองข้อ) และ `vatta_6` (`musavada > 0.6`)
+
+`VattapadaEngine::evaluate()` จึงคืนสองธงแยกกันต่อวัตรบท
+
+| ฟิลด์ | มาจาก | ใช้ทำอะไร |
+|---|---|---|
+| `ring_transition` / `ring_triggered` / `ring_target` | `ring_transition` (`vatta_N < X`) | บล็อกตามคะแนนสูตร |
+| `extra_trigger` / `extra_triggered` | `policy_as_code.extra_trigger` | บล็อกทันทีตามเจตสิกตัวเดียว |
+
+**ลำดับความสำคัญ:** stage ตรวจ `extra_triggered` **ก่อน** `ring_triggered` เพราะ spec ระบุ `immediate` — และเพราะ `vatta_3` มาก่อน `vatta_7` ใน spec เมื่อ `dosa > 0.7` เหตุผลที่รายงานจึงเป็น `vatta_3 extra_trigger: dosa > 0.7 -> Ring 2 [immediate]` ไม่ใช่ของ `vatta_7`
+
+> ⚠️ `vatta_3` กับ `vatta_7` ใช้เงื่อนไขเดียวกันทุกค่า — แก้เกณฑ์ข้อใดข้อหนึ่งต้องแก้ทั้งสอง ไม่อย่างนั้นสองข้อจะเถียงกันว่าใครเป็นคนบล็อก (test `extra_trigger_blocks_though_vatta_3_itself_is_above_the_ring_bound` ตรึงลำดับนี้ไว้)
+
+### 3.2 · `Vattapada7Stage` — stage ที่เรียก engine ในท่อ firewall
+
+[`core/src/firewall/vattapada7.rs`](../../core/src/firewall/vattapada7.rs) ห่อ engine เป็น `Stage` ชื่อ `vattapada7_scores` และไม่ก็อป threshold มาไว้เอง — อ่านจาก spec ทั้งหมด
+
+```text
+Request ──► observed_events() ──► deltas_for()  ─┐
+                                                 ├──► merged_vector() ──► engine.evaluate() ──► Decision
+actor history (spec:200 — delta บวกเข้าฐาน) ─────┘
+```
+
+| API | ทำอะไร |
+|---|---|
+| `note_event(actor, event)` | บวก delta ของ event ตาม `behavioral_mapping.events` เข้าฐานของ actor — ใช้กับ event ที่อ่านจากข้อความคำขอไม่ได้ เช่น `rate_limit_exceeded` ที่ stage อื่นรายงาน |
+| `add_base(actor, cetasika, value)` | บวกค่าฐานที่ผู้เรียกรู้อยู่แล้วเข้าฐานของ actor โดยไม่ต้องเดาว่ามาจาก event ไหน |
+| `deltas_for(req)` | เวกเตอร์ของ *คำขอนี้* อย่างเดียว (baseline + event ที่เห็นจากข้อความ) |
+| `merged_vector(req)` | เวกเตอร์ที่ engine ถูกถามจริง = `deltas_for` + delta สะสมของ actor |
+| `report_for(req)` | `Report` ตัวเดียวกับที่ `check()` เห็น — สำหรับผู้เรียกนอกท่อ (governor, simulation) |
+
+**ทำไม history ต้องแชร์ข้าม clone** — `Firewall::insert_stage` รับ `Box<dyn Stage>` จึงต้อง clone stage เข้าไปในท่อ ถ้า history เป็นฟิลด์ธรรมดา ผู้เรียกข้างนอกจะสะสมคนละชุดกับตัวที่ตัดสินจริง `Vattapada7Stage` จึงถือ `Rc<RefCell<HashMap<actor, deltas>>>` และ `Clone` ทำ `Rc::clone` (test: `add_base_is_shared_by_every_clone_of_the_stage`)
+
+**ยังไม่ทำใน stage นี้:**
+
+1. `decay_per_window` — delta สะสมไม่มีวันลดตามเวลา
+2. penalty ของเจตสิกนอก canonical 52 (`pharusa`, `pisunavaca`, `musavada`, `kodha`) — อ่านจากข้อความคำขอไม่ได้ จึงยังเป็น `0.0`
+3. sqli / xss / traversal ถูกใช้เป็น union — เจอ pattern ใดก็ยิงทั้งสาม event
+4. `Magga8Governor::apply_report` fold เฉพาะ `ring_triggered` — `extra_triggered` ใช้เป็นเงื่อนไข "จะ fold ไหม" เท่านั้น ยังไม่แปลง `to_ring` ของ extra trigger เป็น floor
 
 ---
 
@@ -138,10 +186,11 @@ ring_transition → Ring 0 / 1 / 2 / 3  (สิทธิ์ของ agent)
 
 ## 9. ข้อจำกัดของเอกสารนี้
 
-1. **Engine ใน Rust มีแล้วแต่ยังไม่เชื่อมเข้า firewall** — [`core/src/vattapada.rs`](../../core/src/vattapada.rs) อ่าน spec แบบ generic (`canonical()` ฝังสเปกด้วย `include_str!`, `evaluate()` รับ metric เป็น `HashMap<String, f64>`) ส่วน `legacy-php/VattapadaEngine.php` เป็นฉบับอ้างอิงเก่า
+1. **เชื่อมเข้า firewall แล้ว แต่ยังไม่ครบ** — [`core/src/vattapada.rs`](../../core/src/vattapada.rs) อ่าน spec แบบ generic (`canonical()` ฝังสเปกด้วย `include_str!`, `evaluate()` รับ metric เป็น `HashMap<String, f64>`) และ `Vattapada7Stage` (§ 3.2) เรียก engine ตัวจริงในท่อ แต่ยังไม่ทำ `decay_per_window`, penalty ของ extended factor และยังใช้ payload event เป็น union; `legacy-php/VattapadaEngine.php` เป็นฉบับอ้างอิงเก่า
 2. **ยังไม่ผ่านการตรวจทานจากผู้เชี่ยวชาญอภิธรรม** — `spec/Vattapada-7.json` ระบุเองว่า `"status": "draft — not yet validated against canonical Abhidhamma texts"` และ `"_warning": "This is a heuristic model, not a canonical Abhidhamma formula"`
 3. **เจตสิกนอก canonical 52** — `pharusa`, `pisunavaca`, `musavada`, `upekkha`, `kodha` ถูกใส่เป็น `extended: true` ต้องแยกให้ชัดเวลาใช้
 4. **จับคู่เจตสิกกับกลไกความปลอดภัยเป็น heuristic** — เช่น `sati` = audit log, `ekaggata` = resource isolation เป็นการเลือกของผู้เขียน ไม่ใช่ความหมายในพระไตรปิฎก
+5. **Governor fold เฉพาะ `ring_triggered`** — `extra_triggered` เป็นเพียงเงื่อนไขว่าควร fold หรือไม่ ยังไม่แปลง `to_ring` ของ extra trigger เป็น floor (§ 3.2 ข้อ 4)
 
 ---
 

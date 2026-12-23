@@ -97,6 +97,8 @@ mod tests {
             ring_transition: None,
             ring_triggered: triggered,
             ring_target: target,
+            extra_trigger: None,
+            extra_triggered: false,
         }
     }
 

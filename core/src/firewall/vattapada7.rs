@@ -15,15 +15,15 @@
 // What this file does NOT do:
 //   * it does not decay deltas over time (`decay_per_window` is unimplemented);
 //
-// `extra_trigger` (spec `policy_as_code.extra_trigger`): the engine already
-// reports `extra_triggered` per vatta (e.g. vatta_3/7 fire when dosa alone
-// crosses 0.7). This stage blocks on it *before* the score-based ring rules,
-// because the spec marks the extra trigger `immediate`. Note vatta_3 and
-// vatta_7 share the same criterion (`dosa > 0.7`), so the reason names the
-// first one in spec order (vatta_3). Deltas can be accumulated per actor via
-// `note_event` (spec `behavioral_mapping._note`: event deltas are added to
-// the actor's base vector) for events the request text alone cannot show,
-// e.g. `rate_limit_exceeded` reported by the RateLimit stage.
+// `extra_trigger` (spec `policy_as_code.extra_trigger`): the engine reports
+// `extra_triggered` per vatta (vatta_3/7 fire when dosa alone crosses 0.7,
+// vatta_6 when musavada crosses 0.6). This stage blocks on it *before* the
+// score-based ring rules, because the spec marks the extra trigger
+// `immediate`. vatta_3 and vatta_7 share the same criterion, so the reason
+// names the first one in spec order (vatta_3) and vatta_7 does not get to
+// fire first. Deltas accumulate per actor (spec:200 — a delta is added into
+// the actor's own base vector) through `note_event` for the spec's events and
+// `add_base` for a standing state the caller already models.
 //   * it cannot observe the extended-factor penalties (pharusa, pisunavaca,
 //     musavada, kodha) from request text alone — those cetasikas stay 0.0 and
 //     the canonical ones (moha, dosa, lobha, mana, ahirika) do the work;
@@ -188,19 +188,30 @@ impl Vattapada7Stage {
         }
     }
 
+    /// Adds one cetasika to `actor`'s accumulated base vector, on top of
+    /// `BASELINE` (spec:200 — a delta is added into the actor's own base
+    /// vector). `note_event` is the spec-driven caller; use this one when the
+    /// caller already knows the actor's standing state and does not want to
+    /// guess which spec event produced it. Later requests by that actor are
+    /// scored with it, as is any clone of this stage.
+    pub fn add_base(&mut self, actor: &str, cetasika: &str, value: f64) {
+        let mut history = self.history.borrow_mut();
+        let acc = history.entry(actor.to_string()).or_default();
+        let entry = acc.entry(cetasika.to_string()).or_insert(0.0);
+        *entry = (*entry + value).clamp(0.0, 1.0);
+    }
+
     /// The report for one request including the actor's accumulated base —
     /// the exact vector `check` scores, for callers outside the firewall loop.
     pub fn report_for(&self, req: &Request) -> Result<Report, VattapadaError> {
         self.engine.evaluate(&self.merged_vector(req))
     }
 
-    /// The vector the engine is asked to score: baseline + the actor's
-    /// accumulated deltas, clamped (the engine rejects values outside 0..1).
+    /// The vector the engine is asked to score: the baseline plus the events
+    /// this request itself shows (`deltas_for`), plus the actor's accumulated
+    /// deltas, clamped (the engine rejects values outside 0..1).
     fn merged_vector(&self, req: &Request) -> HashMap<String, f64> {
-        let mut vector: HashMap<String, f64> = BASELINE
-            .iter()
-            .map(|(id, v)| (id.to_string(), *v))
-            .collect();
+        let mut vector = deltas_for(req);
         if let Some(acc) = self.history.borrow().get(&req.actor) {
             for (id, value) in acc {
                 let entry = vector.entry(id.clone()).or_insert(0.0);
@@ -415,20 +426,89 @@ mod tests {
 
     #[test]
     fn below_the_spec_threshold_the_extra_trigger_does_not_fire() {
-        // 3 events -> dosa 0.6 (<= 0.7): no extra trigger. But uddhacca 1.0
-        // drags vatta_3's score to 0.5 - 0.8*0.6 = 0.02 < 0.4, so the block
-        // reason must name vatta_3's score-based ring rule instead.
+        // 3 events -> dosa 0.6 (<= 0.7), so the extra trigger must stay
+        // silent. The block has to come from a score-based ring rule instead:
+        // uddhacca 1.0 costs vatta_2 (humility) 0.4 of penalty margin.
         let mut stage = Vattapada7Stage::canonical();
         for _ in 0..3 {
             stage.note_event("alice", "rate_limit_exceeded");
         }
         let req = req("/api/items", "q=shoes", 0);
-        if let Decision::Block { reason, .. } = stage.check(&req) {
-            assert!(reason.starts_with("vatta_3:"), "got {reason}");
-            assert!(!reason.contains("extra_trigger"), "got {reason}");
-        } else {
-            panic!("vatta_3's ring rule must fire, got Allow");
+        let report = stage.report_for(&req).unwrap();
+        assert!(!extra_triggered(&report), "dosa 0.6 must not fire it");
+        let first = first_triggered(&report).expect("a score-based rule must fire");
+        let expected_prefix = format!("{}:", first.id);
+        match stage.check(&req) {
+            Decision::Block { reason, .. } => {
+                assert!(reason.starts_with(&expected_prefix), "got {reason}");
+                assert!(!reason.contains("extra_trigger"), "got {reason}");
+            }
+            Decision::Allow => panic!("a ring rule must block, got Allow"),
+            Decision::Throttle { .. } => panic!("a ring rule must block, got Throttle"),
         }
+    }
+
+    #[test]
+    fn extra_trigger_blocks_though_vatta_3_itself_is_above_the_ring_bound() {
+        // vatta_3 = 0.5*sammavaca + 0.25*karuna + 0.15*mudita + 0.1*adosa
+        //           - 0.8*dosa. With every positive at 1.0 and dosa 0.72 it
+        // scores 0.424 — above the spec's 0.4 bound, so vatta_3's own
+        // score-based rule stays quiet — while dosa alone is over the extra
+        // trigger's 0.7. The block can only come from the extra trigger.
+        // vatta_7 shares the dosa criterion but comes later in spec order, so
+        // it must not be the one that fires.
+        let mut stage = Vattapada7Stage::canonical();
+        for id in ["sammavaca", "karuna", "mudita", "adosa"] {
+            stage.add_base("alice", id, 1.0);
+        }
+        stage.add_base("alice", "dosa", 0.72);
+        let req = req("/api/items", "q=shoes", 0);
+
+        let report = stage.report_for(&req).unwrap();
+        let v3 = &report.vatta[2];
+        assert_eq!(v3.id, "vatta_3");
+        assert!((v3.score - 0.424).abs() < 1e-9, "vatta_3 = {}", v3.score);
+        assert!(!v3.ring_triggered, "vatta_3's score rule must stay quiet");
+        assert!(v3.extra_triggered);
+        assert_eq!(
+            first_extra_triggered(&report).map(|v| v.id.as_str()),
+            Some("vatta_3")
+        );
+        // vatta_7 shares the dosa > 0.7 criterion and its score-based rule
+        // does fire here, but extra triggers are consulted first and vatta_3
+        // comes earlier in spec order — so vatta_3's extra trigger is what
+        // names this block, not vatta_7's ring rule.
+        if let Some(first) = first_triggered(&report) {
+            assert_ne!(
+                first.id, "vatta_3",
+                "vatta_3's score-based rule must stay quiet, it scored {}",
+                first.score
+            );
+        }
+
+        match stage.check(&req) {
+            Decision::Block { reason, .. } => {
+                assert!(reason.starts_with("vatta_3 extra_trigger"), "got {reason}");
+                assert!(reason.contains("Ring 2"), "got {reason}");
+            }
+            other => panic!("the extra trigger must block, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn add_base_is_shared_by_every_clone_of_the_stage() {
+        let mut stage = Vattapada7Stage::canonical();
+        let clone = stage.clone();
+        stage.add_base("alice", "dosa", 0.72);
+        let report = clone.report_for(&req("/api/items", "q=shoes", 0)).unwrap();
+        assert!(report.vatta[2].extra_triggered, "clone must see the base");
+        // Another actor is unaffected.
+        let other = Request {
+            actor: "bob".into(),
+            ..req("/api/items", "q=shoes", 0)
+        };
+        let report = stage.report_for(&other).unwrap();
+        assert!(!report.vatta[2].extra_triggered);
     }
 
     #[test]

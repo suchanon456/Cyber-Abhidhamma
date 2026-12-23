@@ -88,7 +88,7 @@ pub struct VattaScore {
 
 /// A spec `extra_trigger` policy: the vatta also drops a ring when one
 /// cetasika alone crosses a value (e.g. vatta_3: `dosa > 0.7 -> Ring 2`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ExtraTriggerSpec {
     pub condition_field: String,
     pub operator: String,

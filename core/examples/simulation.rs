@@ -19,7 +19,7 @@ use cyber_abhidhamma::paramattha::vipaka_loop::VipakaLoop;
 use cyber_abhidhamma::paramattha::vithi::CetasikaVector;
 use cyber_abhidhamma::paramattha::vithi17::Dvara;
 use cyber_abhidhamma::paramattha::vithi_mapper::VithiMapper;
-use cyber_abhidhamma::vattapada::{Tier, VattapadaEngine};
+use cyber_abhidhamma::vattapada::Tier;
 
 /// หนึ่งเหตุการณ์ที่ป้อนเข้าสู่การจำลอง
 struct Scenario {
@@ -27,6 +27,9 @@ struct Scenario {
     path: &'static str,
     body: &'static str,
     now_ms: u64,
+    /// ฐานเจตสิกที่สะสมมาก่อนหน้า (spec:200 — delta ถูกบวกเข้าฐานของ actor)
+    /// เวกเตอร์นี้ไม่ขึ้นกับข้อความคำขอ จึงป้อนเข้าสtage ผ่าน `add_base`
+    base: &'static [(&'static str, f64)],
     dvara: Dvara,
     cetasika: CetasikaVector,
 }
@@ -38,6 +41,7 @@ fn scenarios() -> Vec<Scenario> {
             path: "/api/items",
             body: "q=shoes",
             now_ms: 0,
+            base: &[],
             dvara: Dvara::Cakkhu,
             cetasika: CetasikaVector::new(),
         },
@@ -46,6 +50,7 @@ fn scenarios() -> Vec<Scenario> {
             path: "/api/items",
             body: "q=' OR 1=1 --",
             now_ms: 1,
+            base: &[],
             dvara: Dvara::Sota,
             cetasika: CetasikaVector::new().with(DOSA, 0.9),
         },
@@ -54,6 +59,7 @@ fn scenarios() -> Vec<Scenario> {
             path: "/admin",
             body: "",
             now_ms: 2,
+            base: &[],
             dvara: Dvara::Kaya,
             cetasika: CetasikaVector::new().with(LOBHA, 0.9),
         },
@@ -62,6 +68,7 @@ fn scenarios() -> Vec<Scenario> {
             path: "/api/x",
             body: "",
             now_ms: 3,
+            base: &[],
             dvara: Dvara::Jivha,
             cetasika: CetasikaVector::new().with(MOHA, 0.9),
         },
@@ -70,6 +77,7 @@ fn scenarios() -> Vec<Scenario> {
             path: "/api/x",
             body: "",
             now_ms: 4,
+            base: &[],
             dvara: Dvara::Jivha,
             cetasika: CetasikaVector::new().with(MOHA, 0.8),
         },
@@ -78,6 +86,7 @@ fn scenarios() -> Vec<Scenario> {
             path: "/api/x",
             body: "",
             now_ms: 5,
+            base: &[],
             dvara: Dvara::Ghana,
             cetasika: CetasikaVector::new().with(MOHA, 0.7),
         },
@@ -86,6 +95,7 @@ fn scenarios() -> Vec<Scenario> {
             path: "/api/items",
             body: "q=books",
             now_ms: 6,
+            base: &[],
             dvara: Dvara::Cakkhu,
             cetasika: CetasikaVector::new().with(SATI, 0.9).with(ADOSA, 0.9),
         },
@@ -94,6 +104,7 @@ fn scenarios() -> Vec<Scenario> {
             path: "/api/items",
             body: "q=lamps",
             now_ms: 7,
+            base: &[],
             dvara: Dvara::Cakkhu,
             cetasika: CetasikaVector::new().with(SATI, 0.6),
         },
@@ -102,8 +113,19 @@ fn scenarios() -> Vec<Scenario> {
             path: "/api/items",
             body: "q=shoes",
             now_ms: 8,
+            // ฐานของ alice ก่อนคำขอนี้: สามัคคีวาจา/กรุณา/มุทิตา/อโทสะ เต็ม 1.0
+            // และโทสะสะสม 0.72 -> vatta_3 = 0.5+0.25+0.15+0.1 - 0.8*0.72 = 0.424
+            // เกินขอบ 0.4 ของ ring ปกติ แต่ dosa > 0.7 ทำให้ extra_trigger
+            // (immediate, -> Ring 2) ยิงก่อนและเป็นตัวบล็อกคำขอนี้
+            base: &[
+                ("sammavaca", 1.0),
+                ("karuna", 1.0),
+                ("mudita", 1.0),
+                ("adosa", 1.0),
+                ("dosa", 0.72),
+            ],
             dvara: Dvara::Cakkhu,
-            cetasika: CetasikaVector::new().with(DOSA, 0.8),
+            cetasika: CetasikaVector::new().with(DOSA, 0.72),
         },
     ]
 }
@@ -138,8 +160,8 @@ fn main() {
 
     // ตัวควบคุมสิทธิ์: Report จาก Vattapada7Stage จะถูก fold เข้า governor
     // ของ actor นี้ต่อ (ขั้น 4 ใน loop) — วัตรบทที่ยิง ring rule จะตั้ง floor
-    // แล้วห้ามขยับลง ตามกติกาเดียวกับ magga8.rs
-    let engine = VattapadaEngine::canonical().expect("spec/Vattapada-7.json ต้องโหลดได้");
+    // แล้วห้ามขยับลง ตามกติกาเดียวกับ magga8.rs. vattapada_stage ที่ main ถือ
+    // กับ clone ใน firewall เป็น instance เดียวกัน (clone แชร์ history ผ่าน Rc)
     let mut magga = Magga8Governor::new();
     magga.issue("alice", &[Ceiling::ReadWorkspace], Tier::Deva);
 
@@ -170,6 +192,11 @@ fn main() {
 
         // 0) รูปที่เสื่อมอยู่แล้วย้อนกลับมาเป็นปัจจัยหนุนจิตของวิถีนี้
         let cetasika = loop_.condition(s.cetasika);
+        // 0.5) ฐานเจตสิกสะสมของ actor: ป้อนเข้าสtage ตัวจริง (clone ใน firewall
+        //      แชร์ history เดียวกัน) ไม่ใช่เวกเตอร์ของวิถีจิต
+        for (id, value) in s.base {
+            vattapada_stage.add_base("alice", id, *value);
+        }
         let feedback = loop_.pressure();
 
         // 1) firewall ตัดสินที่โวฏฐัพพนะของวิถี 17
