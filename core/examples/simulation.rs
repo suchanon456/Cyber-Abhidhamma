@@ -1,6 +1,6 @@
 // core/examples/simulation.rs
 // Simulation Engine — รันท่อทั้งเส้น:
-//   Request → Firewall → Vithi17 → VithiMapper → KammaImpact → RupaCluster
+//   Request → Vattapada7 → Firewall → Vithi17 → VithiMapper → KammaImpact → RupaCluster
 //
 // ⚠️ ทั้งหมดเป็นการจำลองในหน่วยความจำ (analogy ตาม docs/GLOSSARY.md)
 // ไม่มีการสั่งการฮาร์ดแวร์จริงใด ๆ
@@ -8,6 +8,7 @@
 // รันด้วย: cargo run --example simulation
 
 use cyber_abhidhamma::firewall::stages::{AllowedRoutes, PayloadPatterns, RateLimit};
+use cyber_abhidhamma::firewall::vattapada7::Vattapada7Stage;
 use cyber_abhidhamma::firewall::vithi_gate::inspect_through_vithi;
 use cyber_abhidhamma::firewall::{Decision, Firewall, Request};
 use cyber_abhidhamma::paramattha::cetasika::{ADOSA, DOSA, LOBHA, MOHA, SATI};
@@ -98,6 +99,9 @@ fn scenarios() -> Vec<Scenario> {
 
 fn pipeline() -> Firewall {
     Firewall::new(vec![
+        // วัตรบท 7 มาก่อน: payload / เส้นทางต้องห้ามถูก block ด้วยเหตุผลของ
+        // ring rule ใน spec (vatta_1 / vatta_2) ก่อนที่ stage อื่นจะเห็น
+        Box::new(Vattapada7Stage::canonical()),
         Box::new(PayloadPatterns::default()),
         Box::new(AllowedRoutes::new(vec!["/api/".into()])),
         Box::new(RateLimit::new(2, 1000)),
