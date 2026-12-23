@@ -121,10 +121,7 @@ pub fn deltas_for(req: &Request) -> HashMap<String, f64> {
 }
 
 /// Scores one request with the given (normally canonical) engine.
-pub fn evaluate_request(
-    engine: &VattapadaEngine,
-    req: &Request,
-) -> Result<Report, VattapadaError> {
+pub fn evaluate_request(engine: &VattapadaEngine, req: &Request) -> Result<Report, VattapadaError> {
     engine.evaluate(&deltas_for(req))
 }
 
@@ -335,7 +332,12 @@ mod tests {
         assert!(report.vatta.iter().all(|v| !v.ring_triggered));
         // Baseline 0.5 everywhere plus sammavaca/sati from `payload_sanitized_ok`
         // measures indra_score ≈ 0.567 — inside the spec's human band (>= 0.4).
-        assert_eq!(report.tier, Tier::Human, "indra_score = {}", report.indra_score);
+        assert_eq!(
+            report.tier,
+            Tier::Human,
+            "indra_score = {}",
+            report.indra_score
+        );
         assert!(report.indra_score >= 0.4 && report.indra_score < 0.6);
     }
 
@@ -413,10 +415,7 @@ mod tests {
         }
         let req = req("/api/items", "q=shoes", 0);
         if let Decision::Block { reason, .. } = stage.check(&req) {
-            assert!(
-                reason.starts_with("vatta_3 extra_trigger"),
-                "got {reason}"
-            );
+            assert!(reason.starts_with("vatta_3 extra_trigger"), "got {reason}");
             assert!(reason.contains("dosa > 0.7"), "got {reason}");
             assert!(reason.contains("Ring 2"), "got {reason}");
         } else {
@@ -516,7 +515,10 @@ mod tests {
         assert_eq!(trigger.condition_field, "dosa");
         assert_eq!(trigger.operator, ">");
         assert_eq!(trigger.value, 0.7);
-        assert_eq!(trigger.to_ring, 3, "vatta_7 must drop to Ring 3, not Ring 2");
+        assert_eq!(
+            trigger.to_ring, 3,
+            "vatta_7 must drop to Ring 3, not Ring 2"
+        );
         assert_eq!(trigger.timing.as_deref(), Some("immediate"));
 
         // vatta_3 keeps Ring 2 for the same criterion, so the two differ only
@@ -558,6 +560,9 @@ mod tests {
         // note_event is opt-in: without it the stage behaves exactly like
         // the stateless helpers, including vatta_7's identical dosa shadow.
         let mut stage = Vattapada7Stage::canonical();
-        assert_eq!(stage.check(&req("/api/items", "q=shoes", 0)), Decision::Allow);
+        assert_eq!(
+            stage.check(&req("/api/items", "q=shoes", 0)),
+            Decision::Allow
+        );
     }
 }

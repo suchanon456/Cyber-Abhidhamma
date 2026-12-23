@@ -230,10 +230,7 @@ impl VattapadaEngine {
                     ring_triggered: rule.ring_threshold.is_some_and(|t| score < t),
                     ring_target: rule.ring_target,
                     extra_trigger: rule.extra_trigger.clone(),
-                    extra_triggered: rule
-                        .extra_trigger
-                        .as_ref()
-                        .is_some_and(|t| t.fires(input)),
+                    extra_triggered: rule.extra_trigger.as_ref().is_some_and(|t| t.fires(input)),
                 }
             })
             .collect();
