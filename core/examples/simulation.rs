@@ -9,7 +9,7 @@
 
 use cyber_abhidhamma::firewall::stages::{AllowedRoutes, PayloadPatterns, RateLimit};
 use cyber_abhidhamma::firewall::magga8::{ceiling_for, Magga8Governor};
-use cyber_abhidhamma::firewall::vattapada7::{evaluate_request, first_triggered, Vattapada7Stage};
+use cyber_abhidhamma::firewall::vattapada7::{extra_triggered, first_triggered, Vattapada7Stage};
 use cyber_abhidhamma::firewall::vithi_gate::inspect_through_vithi;
 use cyber_abhidhamma::firewall::{Decision, Firewall, Request};
 use cyber_abhidhamma::governor::{Ceiling, DenyReason, Verdict};
@@ -97,15 +97,21 @@ fn scenarios() -> Vec<Scenario> {
             dvara: Dvara::Cakkhu,
             cetasika: CetasikaVector::new().with(SATI, 0.6),
         },
+        Scenario {
+            label: "โทสะสะสมเกินเกณฑ์ (vatta_3 extra)",
+            path: "/api/items",
+            body: "q=shoes",
+            now_ms: 8,
+            dvara: Dvara::Cakkhu,
+            cetasika: CetasikaVector::new().with(DOSA, 0.8),
+        },
     ]
 }
 
 fn pipeline() -> Firewall {
     Firewall::new(vec![
-        // วัตรบท 7 มาก่อน: payload / เส้นทางต้องห้ามถูก block ด้วยเหตุผลของ
-        // ring rule ใน spec (vatta_1 / vatta_2) ก่อนที่ stage อื่นจะเห็น
-        Box::new(Vattapada7Stage::canonical()),
-        Box::new(PayloadPatterns::default()),
+        // วัตรบท 7 มาก่อน — ตัวจริงใส่เพิ่มใน main ผ่าน insert_stage เพื่อให้
+        // main ถือ instance ที่สะสม state ของ actor เดียวกับที่ fold ต่อ
         Box::new(AllowedRoutes::new(vec!["/api/".into()])),
         Box::new(RateLimit::new(2, 1000)),
     ])
@@ -125,6 +131,9 @@ fn main() {
     assert!(missing.is_empty(), "mapper อ้าง id ที่ไม่มีใน spec: {missing:?}");
 
     let mut firewall = pipeline();
+    let mut vattapada_stage = Vattapada7Stage::canonical();
+    firewall.insert_stage(0, Box::new(vattapada_stage.clone()));
+    firewall.insert_stage(1, Box::new(PayloadPatterns::default()));
     let mut loop_ = VipakaLoop::new();
 
     // ตัวควบคุมสิทธิ์: Report จาก Vattapada7Stage จะถูก fold เข้า governor
@@ -216,9 +225,10 @@ fn main() {
         //    fold เฉพาะเมื่อมีวัตรบทยิง ring rule เท่านั้น (เหตุผลเดียวกับ
         //    magga8.rs:249-253 — รายงานที่สะอาดมีเจตสิกที่ stage มองไม่เห็น
         //    เป็น 0.0 อยู่ดี fold ทุกครั้งจะ demote ตัวดีไปเอง)
-        let vatta_report =
-            evaluate_request(&engine, &request).expect("วัตรบท 7 ต้องประเมินได้");
-        if first_triggered(&vatta_report).is_some() {
+        let vatta_report = vattapada_stage
+            .report_for(&request)
+            .expect("วัตรบท 7 ต้องประเมินได้");
+        if first_triggered(&vatta_report).is_some() || extra_triggered(&vatta_report) {
             magga.governor_for("alice").apply_report(&vatta_report);
             gov_demoted += 1;
         }

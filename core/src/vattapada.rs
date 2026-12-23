@@ -54,6 +54,8 @@ struct Formula {
 struct PolicyAsCode {
     #[serde(default)]
     ring_transition: Option<String>,
+    #[serde(default)]
+    extra_trigger: Option<ExtraTriggerSpec>,
 }
 
 // ---- engine types ----
@@ -78,6 +80,35 @@ pub struct VattaScore {
     pub ring_triggered: bool,
     /// The ring number the spec says to move to (the `-> Ring N` part).
     pub ring_target: Option<u8>,
+    /// The extra-trigger policy of this vatta, verbatim from the spec.
+    pub extra_trigger: Option<ExtraTriggerSpec>,
+    /// True when that trigger's condition holds on the input vector.
+    pub extra_triggered: bool,
+}
+
+/// A spec `extra_trigger` policy: the vatta also drops a ring when one
+/// cetasika alone crosses a value (e.g. vatta_3: `dosa > 0.7 -> Ring 2`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExtraTriggerSpec {
+    pub condition_field: String,
+    pub operator: String,
+    pub value: f64,
+    pub to_ring: u8,
+    pub timing: Option<String>,
+}
+
+impl ExtraTriggerSpec {
+    /// True when the condition holds on the given vector.
+    pub fn fires(&self, input: &HashMap<String, f64>) -> bool {
+        let value = input.get(&self.condition_field).copied().unwrap_or(0.0);
+        match self.operator.as_str() {
+            ">" => value > self.value,
+            "<" => value < self.value,
+            ">=" => value >= self.value,
+            "<=" => value <= self.value,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -95,6 +126,7 @@ struct Rule {
     ring_transition: Option<String>,
     ring_threshold: Option<f64>,
     ring_target: Option<u8>,
+    extra_trigger: Option<ExtraTriggerSpec>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -147,18 +179,26 @@ impl VattapadaEngine {
             .vattapada_7
             .into_iter()
             .map(|v| {
-                let ring_transition = v.policy_as_code.and_then(|p| p.ring_transition);
-                let ring_threshold = ring_transition
+                let policy = v.policy_as_code.unwrap_or(PolicyAsCode {
+                    ring_transition: None,
+                    extra_trigger: None,
+                });
+                let ring_threshold = policy
+                    .ring_transition
                     .as_deref()
                     .and_then(|text| parse_number_after(text, &format!("{} <", v.id)));
-                let ring_target = ring_transition.as_deref().and_then(parse_ring_target);
+                let ring_target = policy
+                    .ring_transition
+                    .as_deref()
+                    .and_then(parse_ring_target);
                 Rule {
                     id: v.id,
                     weights: v.cetasika_formula.weights,
                     penalties: v.cetasika_formula.penalties,
-                    ring_transition,
+                    ring_transition: policy.ring_transition,
                     ring_threshold,
                     ring_target,
+                    extra_trigger: policy.extra_trigger,
                 }
             })
             .collect();
@@ -189,6 +229,11 @@ impl VattapadaEngine {
                     ring_transition: rule.ring_transition.clone(),
                     ring_triggered: rule.ring_threshold.is_some_and(|t| score < t),
                     ring_target: rule.ring_target,
+                    extra_trigger: rule.extra_trigger.clone(),
+                    extra_triggered: rule
+                        .extra_trigger
+                        .as_ref()
+                        .is_some_and(|t| t.fires(input)),
                 }
             })
             .collect();
@@ -382,5 +427,28 @@ mod tests {
             VattapadaEngine::from_json("{}"),
             Err(VattapadaError::Spec(_))
         ));
+    }
+
+    #[test]
+    fn vatta_3_extra_trigger_fires_when_dosa_is_high() {
+        // spec: vatta_3 has extra_trigger { dosa > 0.7 -> Ring 2 (immediate) }.
+        let e = engine();
+        let report = e.evaluate(&input(&[("dosa", 0.8)])).unwrap();
+        let v3 = &report.vatta[2];
+        assert_eq!(v3.id, "vatta_3");
+        let trigger = v3.extra_trigger.as_ref().expect("vatta_3 has one");
+        assert_eq!(trigger.condition_field, "dosa");
+        assert!(v3.extra_triggered);
+        assert_eq!(trigger.to_ring, 2);
+        assert_eq!(trigger.timing.as_deref(), Some("immediate"));
+    }
+
+    #[test]
+    fn vatta_3_extra_trigger_holds_at_the_boundary() {
+        let e = engine();
+        let report = e.evaluate(&input(&[("dosa", 0.7)])).unwrap();
+        assert!(!report.vatta[2].extra_triggered);
+        let report = e.evaluate(&HashMap::new()).unwrap();
+        assert!(!report.vatta[2].extra_triggered);
     }
 }

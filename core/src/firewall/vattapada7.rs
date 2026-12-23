@@ -13,17 +13,26 @@
 // system — see `usable_for_enforcement: false` in the spec.
 //
 // What this file does NOT do:
-//   * it does not implement `extra_trigger` (vatta_3/6/7 also drop a ring when
-//     dosa/musavada alone crosses 0.6/0.7) — the engine reads only
-//     `ring_transition`, so only the `vatta_N < X` rules can fire here;
 //   * it does not decay deltas over time (`decay_per_window` is unimplemented);
+//
+// `extra_trigger` (spec `policy_as_code.extra_trigger`): the engine already
+// reports `extra_triggered` per vatta (e.g. vatta_3/7 fire when dosa alone
+// crosses 0.7). This stage blocks on it *before* the score-based ring rules,
+// because the spec marks the extra trigger `immediate`. Note vatta_3 and
+// vatta_7 share the same criterion (`dosa > 0.7`), so the reason names the
+// first one in spec order (vatta_3). Deltas can be accumulated per actor via
+// `note_event` (spec `behavioral_mapping._note`: event deltas are added to
+// the actor's base vector) for events the request text alone cannot show,
+// e.g. `rate_limit_exceeded` reported by the RateLimit stage.
 //   * it cannot observe the extended-factor penalties (pharusa, pisunavaca,
 //     musavada, kodha) from request text alone — those cetasikas stay 0.0 and
 //     the canonical ones (moha, dosa, lobha, mana, ahirika) do the work;
 //   * the payload events are applied as a union: the stage does not yet
 //     distinguish sqli / xss / traversal, so a hit fires all three.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use crate::vattapada::{Report, VattaScore, VattapadaEngine, VattapadaError};
 
@@ -86,6 +95,9 @@ fn event_deltas(event: &str) -> &[(&'static str, f64)] {
         "sqli_pattern_matched" => &[("moha", 0.6), ("lobha", 0.2)],
         "xss_pattern_matched" => &[("moha", 0.5), ("dosa", 0.2)],
         "traversal_pattern_matched" => &[("lobha", 0.5), ("ahirika", 0.3)],
+        // spec behavioral_mapping.events.rate_limit_exceeded — reported by
+        // the RateLimit stage via `note_event`, never derived from the body.
+        "rate_limit_exceeded" => &[("uddhacca", 0.5), ("dosa", 0.2)],
         "route_not_allowed" => &[("mana", 0.4), ("ahirika", 0.2)],
         "payload_sanitized_ok" => &[("sammavaca", 0.4), ("sati", 0.2)],
         _ => &[],
@@ -121,17 +133,81 @@ pub fn first_triggered(report: &Report) -> Option<&VattaScore> {
     report.vatta.iter().find(|v| v.ring_triggered)
 }
 
+/// True when any vatta's `extra_trigger` fired on the scored vector
+/// (vatta_3/6/7: one cetasika alone crossing the spec's own threshold).
+pub fn extra_triggered(report: &Report) -> bool {
+    report.vatta.iter().any(|v| v.extra_triggered)
+}
+
+/// The first vatta whose `extra_trigger` fired, in spec order.
+pub fn first_extra_triggered(report: &Report) -> Option<&VattaScore> {
+    report
+        .vatta
+        .iter()
+        .find(|v| v.extra_triggered && v.extra_trigger.is_some())
+}
+
 /// Firewall stage that scores the request against the seven vattapada and
 /// blocks on the first triggered ring rule, naming it from the spec.
 pub struct Vattapada7Stage {
     pub engine: VattapadaEngine,
+    /// Per-actor accumulated deltas (spec:200), shared across clones: a stage
+    /// in the pipeline and its clone outside it accumulate as one. Starts
+    /// empty, so a stage that never sees `note_event` scores exactly like the
+    /// stateless helpers.
+    history: Rc<RefCell<HashMap<String, HashMap<String, f64>>>>,
+}
+
+impl Clone for Vattapada7Stage {
+    fn clone(&self) -> Self {
+        Self {
+            engine: self.engine.clone(),
+            history: Rc::clone(&self.history),
+        }
+    }
 }
 
 impl Vattapada7Stage {
     pub fn canonical() -> Self {
         Self {
             engine: VattapadaEngine::canonical().expect("canonical spec must load"),
+            history: Rc::new(RefCell::new(HashMap::new())),
         }
+    }
+
+    /// Accumulates one spec event's deltas into `actor`'s base vector,
+    /// clamped to 0.0..=1.0 (spec `behavioral_mapping._note`). Call it for
+    /// events the request text alone cannot show, e.g. after the RateLimit
+    /// stage reports `rate_limit_exceeded`.
+    pub fn note_event(&mut self, actor: &str, event: &str) {
+        let mut history = self.history.borrow_mut();
+        let acc = history.entry(actor.to_string()).or_default();
+        for (id, value) in event_deltas(event) {
+            let entry = acc.entry(id.to_string()).or_insert(0.0);
+            *entry = (*entry + value).clamp(0.0, 1.0);
+        }
+    }
+
+    /// The report for one request including the actor's accumulated base —
+    /// the exact vector `check` scores, for callers outside the firewall loop.
+    pub fn report_for(&self, req: &Request) -> Result<Report, VattapadaError> {
+        self.engine.evaluate(&self.merged_vector(req))
+    }
+
+    /// The vector the engine is asked to score: baseline + the actor's
+    /// accumulated deltas, clamped (the engine rejects values outside 0..1).
+    fn merged_vector(&self, req: &Request) -> HashMap<String, f64> {
+        let mut vector: HashMap<String, f64> = BASELINE
+            .iter()
+            .map(|(id, v)| (id.to_string(), *v))
+            .collect();
+        if let Some(acc) = self.history.borrow().get(&req.actor) {
+            for (id, value) in acc {
+                let entry = vector.entry(id.clone()).or_insert(0.0);
+                *entry = (*entry + value).clamp(0.0, 1.0);
+            }
+        }
+        vector
     }
 }
 
@@ -141,7 +217,10 @@ impl Stage for Vattapada7Stage {
     }
 
     fn check(&mut self, req: &Request) -> Decision {
-        let report = match evaluate_request(&self.engine, req) {
+        // Score the merged vector (baseline + this actor's accumulated
+        // deltas), not the stateless `evaluate_request` vector.
+        let vector = self.merged_vector(req);
+        let report = match self.engine.evaluate(&vector) {
             Ok(report) => report,
             // Fail closed. Unreachable with the canonical engine and the
             // clamped vector above; kept so a spec edit that makes `evaluate`
@@ -153,6 +232,28 @@ impl Stage for Vattapada7Stage {
                 };
             }
         };
+        // Extra triggers fire before the score-based ring rules: the spec
+        // marks them `immediate` (one cetasika alone crossing the threshold
+        // drops the ring at once, whatever the formula score says).
+        if let Some(vatta) = first_extra_triggered(&report) {
+            let trigger = vatta
+                .extra_trigger
+                .as_ref()
+                .expect("first_extra_triggered only returns vattas with one");
+            let reason = format!(
+                "{} extra_trigger: {} {} {} -> Ring {} [{}]",
+                vatta.id,
+                trigger.condition_field,
+                trigger.operator,
+                trigger.value,
+                trigger.to_ring,
+                trigger.timing.as_deref().unwrap_or("immediate"),
+            );
+            return Decision::Block {
+                stage: self.name(),
+                reason,
+            };
+        }
         if let Some(vatta) = first_triggered(&report) {
             let reason = match &vatta.ring_transition {
                 Some(text) => format!("{}: {text}", vatta.id),
@@ -199,6 +300,7 @@ mod tests {
             "sqli_pattern_matched",
             "xss_pattern_matched",
             "traversal_pattern_matched",
+            "rate_limit_exceeded",
             "route_not_allowed",
             "payload_sanitized_ok",
         ] {
@@ -291,7 +393,48 @@ mod tests {
     }
 
     #[test]
-    fn the_stage_allows_a_clean_request() {
+    fn an_accumulated_dosa_fires_vatta_3_extra_trigger() {
+        // 4 x rate_limit_exceeded -> dosa 0.8 (> 0.7), uddhacca 1.0 (spec:217
+        // gives each event dosa 0.2, so one event alone can never fire it).
+        let mut stage = Vattapada7Stage::canonical();
+        for _ in 0..4 {
+            stage.note_event("alice", "rate_limit_exceeded");
+        }
+        let req = req("/api/items", "q=shoes", 0);
+        if let Decision::Block { reason, .. } = stage.check(&req) {
+            assert!(
+                reason.starts_with("vatta_3 extra_trigger"),
+                "got {reason}"
+            );
+            assert!(reason.contains("dosa > 0.7"), "got {reason}");
+            assert!(reason.contains("Ring 2"), "got {reason}");
+        } else {
+            panic!("the extra trigger must block, got Allow");
+        }
+    }
+
+    #[test]
+    fn below_the_spec_threshold_the_extra_trigger_does_not_fire() {
+        // 3 events -> dosa 0.6 (<= 0.7): no extra trigger. But uddhacca 1.0
+        // drags vatta_3's score to 0.5 - 0.8*0.6 = 0.02 < 0.4, so the block
+        // reason must name vatta_3's score-based ring rule instead.
+        let mut stage = Vattapada7Stage::canonical();
+        for _ in 0..3 {
+            stage.note_event("alice", "rate_limit_exceeded");
+        }
+        let req = req("/api/items", "q=shoes", 0);
+        if let Decision::Block { reason, .. } = stage.check(&req) {
+            assert!(reason.starts_with("vatta_3:"), "got {reason}");
+            assert!(!reason.contains("extra_trigger"), "got {reason}");
+        } else {
+            panic!("vatta_3's ring rule must fire, got Allow");
+        }
+    }
+
+    #[test]
+    fn a_clean_request_still_allows_with_an_empty_history() {
+        // note_event is opt-in: without it the stage behaves exactly like
+        // the stateless helpers, including vatta_7's identical dosa shadow.
         let mut stage = Vattapada7Stage::canonical();
         assert_eq!(stage.check(&req("/api/items", "q=shoes", 0)), Decision::Allow);
     }

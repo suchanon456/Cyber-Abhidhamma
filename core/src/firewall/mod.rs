@@ -56,6 +56,12 @@ impl Firewall {
         }
     }
 
+    /// Inserts a stage at `index`, pushing the rest back. Useful when one
+    /// stage instance must live both in the pipeline and outside it.
+    pub fn insert_stage(&mut self, index: usize, stage: Box<dyn Stage>) {
+        self.stages.insert(index, stage);
+    }
+
     /// Runs the stages in order. The first non-Allow decision wins.
     pub fn inspect(&mut self, req: &Request) -> Decision {
         for stage in self.stages.iter_mut() {
