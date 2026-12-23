@@ -17,7 +17,12 @@
   },
   "status_vocabulary": {
     "_note": "ค่าที่อนุญาตเท่านั้น — front-matter ของ .md ต้องใช้ค่าเดียวกัน คำอื่นถือว่าไม่ผ่าน rule10",
-    "allowed": ["stable", "draft", "draft_has_code", "planned"],
+    "allowed": [
+      "stable",
+      "draft",
+      "draft_has_code",
+      "planned"
+    ],
     "meaning": {
       "stable": "เนื้อหานิ่งแล้ว อ่านอ้างอิงได้",
       "draft": "ยังร่าง อาจแก้ ยังไม่ validated",
@@ -33,7 +38,8 @@
       "diagnose-vuln",
       "diagnose-hardware",
       "check-policy",
-      "check-state"
+      "check-state",
+      "start-ordination"
     ]
   },
   "link_authority": {
@@ -43,12 +49,25 @@
       "meaning": "ไฟล์ที่อยู่ใน docs/architecture/ เอง"
     },
     "cross_repo": {
-      "prefixes": ["../", "../../", "core/", "legacy-php/", "examples/", "experiments/", "tests/", "spec/"],
+      "prefixes": [
+        "../",
+        "../../",
+        "core/",
+        "legacy-php/",
+        "examples/",
+        "experiments/",
+        "tests/",
+        "spec/"
+      ],
       "meaning": "ไฟล์อื่นใน repo เดียวกัน — resolve ได้จริง ตรวจด้วย rule11 (unresolved=0 ณ commit นี้)",
       "must_not": "ห้ามสรุปว่าโค้ดที่ลิงก์นี้ทำงานตามที่เอกสารกล่าวอ้าง จนกว่าจะเปิดไฟล์นั้นอ่าน"
     },
     "external_github": {
-      "prefixes": ["conversations/", "GLOSSARY.md", "INDEX.md"],
+      "prefixes": [
+        "conversations/",
+        "GLOSSARY.md",
+        "INDEX.md"
+      ],
       "meaning": "alias ที่อ้างถึงเอกสารบน GitHub ของผู้เขียน ไม่มีไฟล์ใน repo นี้"
     }
   },
@@ -57,10 +76,10 @@
       "load_code": "start",
       "load_when": "เริ่มงานใด ๆ ในโปรเจกต์นี้ครั้งแรก / ต้องการภาพรวมสถาปัตยกรรมและชั้นของระบบ",
       "status": "stable",
-      "size_bytes": 7436,
-      "relative_links": 22,
+      "size_bytes": 8076,
+      "relative_links": 23,
       "external_links": 0,
-      "local_links": 22,
+      "local_links": 23,
       "external_links_unresolved": 0,
       "summary": "แผนที่สถาปัตยกรรม: หลักการเดียว ชั้นของระบบ เส้นทางอ่านเอกสาร และสิ่งที่ยังไม่เสร็จ",
       "depends_on": []
@@ -69,66 +88,95 @@
       "load_code": "diagnose-mapping",
       "load_when": "ต้องการแมปนามธรรม↔โค้ด (จิต↔runtime, เจตสิก↔state, รูป↔hardware, กรรม↔algorithm)",
       "status": "draft",
-      "size_bytes": 7235,
+      "size_bytes": 7442,
       "relative_links": 17,
       "external_links": 0,
       "local_links": 17,
       "external_links_unresolved": 0,
       "summary": "ตารางแมปหลัก + เหตุผลว่าทำไม fn=จิต, struct=เจตสิก, กรรม=algorithm",
-      "depends_on": ["00-overview.md"]
+      "depends_on": [
+        "00-overview.md"
+      ]
     },
     "02-security.md": {
       "load_code": "diagnose-vuln",
       "load_when": "วินิจฉัยช่องโหว่ / ตรวจ authz / ออกแบบ security layer / เช็ค Policy-Governance",
       "status": "draft",
-      "size_bytes": 10443,
-      "relative_links": 11,
+      "size_bytes": 11232,
+      "relative_links": 13,
       "external_links": 0,
-      "local_links": 11,
+      "local_links": 13,
       "external_links_unresolved": 0,
       "summary": "มรรค 8 ↔ firewall, วัตรบท 7 ↔ policy, วิถีจิต ↔ scheduler",
-      "depends_on": ["01-mapping.md"]
+      "depends_on": [
+        "01-mapping.md"
+      ]
     },
     "03-firmware.md": {
       "load_code": "diagnose-hardware",
       "load_when": "วินิจฉัยเรื่อง Hardware/Silicon/รูป หรือ implement ฝั่ง firmware",
       "status": "draft_has_code",
-      "size_bytes": 6920,
+      "size_bytes": 7073,
       "relative_links": 11,
       "external_links": 0,
       "local_links": 11,
       "external_links_unresolved": 0,
       "summary": "รูป 28 ในฐานะ on-board firmware + trait MahabhutaRupa",
-      "depends_on": ["01-mapping.md"]
+      "depends_on": [
+        "01-mapping.md"
+      ]
     },
     "04-vattapada7.md": {
       "load_code": "check-policy",
       "load_when": "เช็ค Policy/Governance/คะแนน/สิทธิ์ หรือออกแบบ AI alignment rule",
       "status": "draft",
-      "size_bytes": 12940,
-      "relative_links": 11,
+      "size_bytes": 20514,
+      "relative_links": 15,
       "external_links": 0,
-      "local_links": 11,
+      "local_links": 15,
       "external_links_unresolved": 0,
       "summary": "วัตรบท 7 ในฐานะ policy-as-code / AI governance",
-      "depends_on": ["01-mapping.md", "02-security.md"]
+      "depends_on": [
+        "01-mapping.md",
+        "02-security.md"
+      ]
     },
     "05-vithi-os.md": {
       "load_code": "check-state",
       "load_when": "ต้องการ state machine / วิถีจิต 15-17 / scheduler / simulation engine",
       "status": "draft",
-      "size_bytes": 25955,
+      "size_bytes": 25914,
       "relative_links": 39,
       "external_links": 0,
       "local_links": 39,
       "external_links_unresolved": 0,
       "summary": "วิถีจิต 15/17 ในฐานะพื้นฐาน OS + ชวนะ 7 + vipaka loop",
-      "depends_on": ["01-mapping.md", "02-security.md"]
+      "depends_on": [
+        "01-mapping.md",
+        "02-security.md"
+      ]
+    },
+    "06-ordination.md": {
+      "path": "docs/architecture/06-ordination.md",
+      "load_code": "start-ordination",
+      "load_when": "ออกแบบ/ตรวจพิธีอุปสมบทของ AI agent (ordination protocol) — การเปลี่ยนสถานะจาก \"คฤหัสถ์\" เป็น \"ภิกษุ\" บนท่อ firewall + governor",
+      "status": "draft",
+      "size_bytes": 15447,
+      "relative_links": 23,
+      "external_links": 0,
+      "local_links": 23,
+      "external_links_unresolved": 0,
+      "summary": "อุปสมบทของ AI agent บนท่อ firewall+governor — ญัตติ/กรรมวาจา/สังฆกรรม, ปาราชิก 4, สิกขาบทที่นับได้ 91",
+      "depends_on": [
+        "02-security.md",
+        "04-vattapada7.md",
+        "05-vithi-os.md"
+      ]
     }
   },
   "counts": {
-    "docs": 6,
-    "relative_links_total": 111,
+    "docs": 7,
+    "relative_links_total": 141,
     "external_links_total": 0,
     "external_links_unresolved_total": 0
   },

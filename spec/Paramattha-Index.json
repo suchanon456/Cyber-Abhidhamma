@@ -166,8 +166,8 @@
       "root_key": "files",
       "root_shape": "object keyed by filename",
       "counts_path": null,
-      "expected_count": 6,
-      "counts_note": "documents มี 6 ไฟล์ .md (ตรวจด้วย len())",
+      "expected_count": 7,
+      "counts_note": "documents มี 7 ไฟล์ .md (ตรวจด้วย len())",
       "version": "1.0.0",
       "role": "ดัชนีของเอกสารสถาปัตยกรรม (Markdown) — System Prompt ต้องอ่านไฟล์นี้ก่อน แล้วโหลดเฉพาะ .md ที่ load_when ตรงงาน",
       "kind": "design-intent (เอกสารอ้างอิงความรู้ ไม่ใช่ enforced spec)",
@@ -177,7 +177,7 @@
   },
   "total_paramattha_groups": 4,
   "total_files": 8,
-  "architecture_docs": 6,
+  "architecture_docs": 7,
   "changes_in_3_0_2": [
     "cetasika: ชี้ไปที่ v3.0.1-chain-v2 (มี chain_pattern/detection/chain_role ครบ 52 ตัว) พร้อมระบุ required_item_fields และ integrity",
     "เพิ่ม akusala_rules → spec/Akusala-Rules.json สำหรับ scanner (pattern 91 ตัว)",
@@ -188,6 +188,6 @@
     "เพิ่ม counts_path/counts_note ต่อไฟล์ เพื่อไม่ให้เอา len(root_key) ไปเทียบกับจำนวน item ผิดชั้น",
     "เพิ่ม known_gaps ที่บันทึกความไม่ครบของ rupa (11/28) และ nibbana (ไม่มีตัวนับ)",
     "เพิ่ม _meta.routes ให้ protocol เลือกไฟล์ได้อัตโนมัติ",
-    "เพิ่ม files.architecture_manifest → spec/architecture/MANIFEST.json (ดัชนีเอกสารสถาปัตยกรรม 6 ไฟล์)"
+    "เพิ่ม files.architecture_manifest → spec/architecture/MANIFEST.json (ดัชนีเอกสารสถาปัตยกรรม 7 ไฟล์)"
   ]
 }

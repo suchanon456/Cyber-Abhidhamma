@@ -9,7 +9,7 @@ scope: reference-only (design intent, not enforced spec)
 
 > **สถานะ: Draft** — เรียบเรียงจาก [Core-Logic-v2 (raw)](../conversations/Core-Logic-v2.md)
 > มีโค้ดบางส่วนใน `core/src/firewall/` (4 ด่าน: payload, route, rate, normalize) และ `docs/threat-model.md` — ส่วนที่เหลือของไฟล์นี้ยังเป็น *ข้อกำหนด* ไม่ใช่ *คำอธิบายของสิ่งที่รันอยู่*
-> ยังไม่มีการวัดผลเทียบ baseline และยังไม่ได้เชื่อม Vattapada เข้า firewall
+> ยังไม่มีการวัดผลเทียบ baseline — แต่ **วัตรบท 7 ถูกเชื่อมเข้า firewall แล้ว** ผ่าน `core/src/firewall/vattapada7.rs` (stage `vattapada7_scores`, ดู [04-vattapada7.md § 3.2](./04-vattapada7.md))
 
 ---
 
@@ -98,7 +98,7 @@ scope: reference-only (design intent, not enforced spec)
 
 ---
 
-## 5. ลำดับการทำงานที่เสนอ (ยังไม่มีโค้ด)
+## 5. ลำดับการทำงานที่เสนอ (มีโค้ดบางส่วนแล้ว)
 
 ```text
 Event (log / API request / intent)
@@ -107,7 +107,7 @@ Event (log / API request / intent)
 [ วิถีจิต Scheduler ]  ← vithi.rs  (มีแล้วสำหรับมโนทวาร)
    │  โวฏฐัพพนะ = PDP
    ▼
-[ วัตรบท 7 Scoring ]   ← core/src/vattapada.rs (engine มีแล้ว; ยังไม่ถูกเรียกจาก firewall)
+[ วัตรบท 7 Scoring ]   ← core/src/firewall/vattapada7.rs (ต่อเข้า firewall แล้ว ชื่อ stage `vattapada7_scores`)
    │  indra_score = harmonic_mean(vatta_1..7)
    ▼
 [ Ring Transition ]    ← Ring 0 → 1 / 2 / 3 ตาม threshold
