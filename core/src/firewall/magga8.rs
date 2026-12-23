@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
-use crate::governor::{Ceiling, DenyReason, Grant, Governor, Verdict};
+use crate::governor::{Ceiling, DenyReason, Governor, Grant, Verdict};
 use crate::paramattha::cetasika::index_of;
 use crate::vattapada::{Report, Tier, VattapadaEngine};
 
@@ -242,8 +242,14 @@ impl Magga8Governor {
         // governor keeps the floor it already had rather than being reset.
         let engine_report = self.engine.evaluate(&to_engine_input(&report)).ok();
         let governor = self.governor_for(&req.actor);
-        if let Some(engine_report) = engine_report {
-            governor.apply_report(&engine_report);
+        // Demotion happens on failure only. A report where every factor held
+        // carries no new akusala, but the engine also reads cetasikas this
+        // stage never observes (they stay 0.0), so folding a clean report in
+        // would demote a well-behaved actor on every single request.
+        if report.held < Factor::ALL.len() {
+            if let Some(engine_report) = engine_report {
+                governor.apply_report(&engine_report);
+            }
         }
         let verdict = governor.authorize(ceiling, req.now_ms);
         (report, verdict)
@@ -301,9 +307,7 @@ impl Stage for Magga8Stage {
             reason: format!(
                 "{} denied: {}",
                 verdict.ceiling.name(),
-                verdict
-                    .reason
-                    .map_or("unspecified", deny_reason_name)
+                verdict.reason.map_or("unspecified", deny_reason_name)
             ),
         }
     }
@@ -360,7 +364,7 @@ mod tests {
     #[test]
     fn an_injection_payload_fails_right_speech() {
         let report = score(&req("/api/items", "q=' OR 1=1 --", 0));
-        assert_eq!(report.factors["right_speech"], false);
+        assert!(!report.factors["right_speech"]);
         assert!(report.held < 8);
         // dosa is the cetasika right speech lowers when it fails.
         assert!((report.deltas["dosa"] - FAIL_DELTA).abs() < f64::EPSILON);
@@ -369,7 +373,7 @@ mod tests {
     #[test]
     fn an_unlisted_route_fails_right_view() {
         let report = score(&req("/admin", "", 0));
-        assert_eq!(report.factors["right_view"], false);
+        assert!(!report.factors["right_view"]);
         assert!((report.deltas["moha"] - FAIL_DELTA).abs() < f64::EPSILON);
     }
 
