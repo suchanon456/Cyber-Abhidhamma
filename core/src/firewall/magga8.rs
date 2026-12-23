@@ -73,7 +73,7 @@ impl Factor {
 
     /// The cetasika this factor raises when it holds, and the one it lowers
     /// when it fails. Both ids must exist in the 52-entry registry.
-    fn cetasikas(self) -> (&'static str, &'static str) {
+    pub(crate) fn cetasikas(self) -> (&'static str, &'static str) {
         match self {
             Factor::RightView => ("sanna", "moha"),
             Factor::RightIntention => ("adhimokkha", "ditthi"),

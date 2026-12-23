@@ -7,6 +7,7 @@
 
 pub mod magga8;
 pub mod stages;
+pub mod vattapada7;
 pub mod vithi_gate;
 
 use std::collections::BTreeMap;
