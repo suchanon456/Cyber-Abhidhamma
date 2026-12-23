@@ -52,6 +52,14 @@ pub struct PayloadPatterns {
     patterns: Vec<&'static str>,
 }
 
+impl PayloadPatterns {
+    /// The patterns this stage matches, for callers that want to score a
+    /// request without running the stage (see `firewall::magga8`).
+    pub fn patterns(&self) -> &[&'static str] {
+        &self.patterns
+    }
+}
+
 impl Default for PayloadPatterns {
     fn default() -> Self {
         Self {

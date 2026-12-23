@@ -5,6 +5,7 @@
 // Labels such as "right_speech_payload" are names for engineering checks,
 // not claims that the Noble Eightfold Path is implemented in full.
 
+pub mod magga8;
 pub mod stages;
 pub mod vithi_gate;
 
