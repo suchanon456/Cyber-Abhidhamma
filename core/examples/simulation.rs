@@ -8,15 +8,18 @@
 // รันด้วย: cargo run --example simulation
 
 use cyber_abhidhamma::firewall::stages::{AllowedRoutes, PayloadPatterns, RateLimit};
-use cyber_abhidhamma::firewall::vattapada7::Vattapada7Stage;
+use cyber_abhidhamma::firewall::magga8::{ceiling_for, Magga8Governor};
+use cyber_abhidhamma::firewall::vattapada7::{evaluate_request, first_triggered, Vattapada7Stage};
 use cyber_abhidhamma::firewall::vithi_gate::inspect_through_vithi;
 use cyber_abhidhamma::firewall::{Decision, Firewall, Request};
+use cyber_abhidhamma::governor::{Ceiling, DenyReason, Verdict};
 use cyber_abhidhamma::paramattha::cetasika::{ADOSA, DOSA, LOBHA, MOHA, SATI};
 use cyber_abhidhamma::paramattha::kamma_impact::RupaImpact;
 use cyber_abhidhamma::paramattha::vipaka_loop::VipakaLoop;
 use cyber_abhidhamma::paramattha::vithi::CetasikaVector;
 use cyber_abhidhamma::paramattha::vithi17::Dvara;
 use cyber_abhidhamma::paramattha::vithi_mapper::VithiMapper;
+use cyber_abhidhamma::vattapada::{Tier, VattapadaEngine};
 
 /// หนึ่งเหตุการณ์ที่ป้อนเข้าสู่การจำลอง
 struct Scenario {
@@ -124,6 +127,13 @@ fn main() {
     let mut firewall = pipeline();
     let mut loop_ = VipakaLoop::new();
 
+    // ตัวควบคุมสิทธิ์: Report จาก Vattapada7Stage จะถูก fold เข้า governor
+    // ของ actor นี้ต่อ (ขั้น 4 ใน loop) — วัตรบทที่ยิง ring rule จะตั้ง floor
+    // แล้วห้ามขยับลง ตามกติกาเดียวกับ magga8.rs
+    let engine = VattapadaEngine::canonical().expect("spec/Vattapada-7.json ต้องโหลดได้");
+    let mut magga = Magga8Governor::new();
+    magga.issue("alice", &[Ceiling::ReadWorkspace], Tier::Deva);
+
     println!("=== Cyber-Abhidhamma — Simulation Engine (analogy) ===\n");
     println!(
         "ทะเบียนจิต {} ดวง | วิถี 17 ขณะ | ธาตุ 4 (ปฐวี/อาโป/เตโช/วาโย) | Vipaka feedback เปิด\n",
@@ -138,6 +148,8 @@ fn main() {
     let mut allowed = 0usize;
     let mut throttled = 0usize;
     let mut blocked = 0usize;
+    let mut gov_demoted = 0usize;
+    let mut gov_denied = 0usize;
 
     for s in scenarios() {
         let request = Request {
@@ -199,10 +211,28 @@ fn main() {
         );
 
         println!("{:<34}   → {}\n", "", decision_label(&verdict.decision));
+
+        // 4) fold Report จาก Vattapada7Stage → Magga8Governor → ขอสิทธิ์
+        //    fold เฉพาะเมื่อมีวัตรบทยิง ring rule เท่านั้น (เหตุผลเดียวกับ
+        //    magga8.rs:249-253 — รายงานที่สะอาดมีเจตสิกที่ stage มองไม่เห็น
+        //    เป็น 0.0 อยู่ดี fold ทุกครั้งจะ demote ตัวดีไปเอง)
+        let vatta_report =
+            evaluate_request(&engine, &request).expect("วัตรบท 7 ต้องประเมินได้");
+        if first_triggered(&vatta_report).is_some() {
+            magga.governor_for("alice").apply_report(&vatta_report);
+            gov_demoted += 1;
+        }
+        let gov = magga
+            .governor_for("alice")
+            .authorize(ceiling_for(s.path), s.now_ms);
+        if !gov.allowed {
+            gov_denied += 1;
+        }
+        println!("{:<34}     governor: {}\n", "", gov_label(&gov));
     }
 
     println!(
-        "สรุป: ALLOW {allowed} | THROTTLE {throttled} | BLOCK {blocked} | วิถีที่ผ่านวงจร {} | audit log {} รายการ",
+        "สรุป: ALLOW {allowed} | THROTTLE {throttled} | BLOCK {blocked} | วิถีที่ผ่านวงจร {} | audit log {} รายการ | governor: fold {gov_demoted} ครั้ง, denied {gov_denied} ครั้ง",
         loop_.vithi_seen(),
         firewall.audit_log().len()
     );
@@ -222,6 +252,22 @@ fn main() {
         Ok(()) => println!("สีลาจากธาตุ: ผ่าน"),
         Err(v) => println!("สีลาจากธาตุ: ปฏิเสธ ({v})"),
     }
+}
+
+/// บรรยายผล authorize ของ Magga8Governor ให้อ่านง่าย (ชื่อ reason เดียวกับ magga8.rs)
+fn gov_label(v: &Verdict) -> String {
+    if v.allowed {
+        return format!("{}: allowed", v.ceiling.name());
+    }
+    let reason = match v.reason {
+        Some(DenyReason::NoGrant) => "no_grant",
+        Some(DenyReason::BudgetExhausted) => "budget_exhausted",
+        Some(DenyReason::Expired) => "expired",
+        Some(DenyReason::DemotedBelowFloor) => "demoted_below_floor",
+        Some(DenyReason::TierTooLow) => "tier_too_low",
+        None => "unspecified",
+    };
+    format!("{}: denied ({reason})", v.ceiling.name())
 }
 
 /// สรุปแรงหนุนของรูปที่เสื่อมต่อวิถีถัดไป
