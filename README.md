@@ -29,6 +29,21 @@ This project is an attempt to do that.
 
 ---
 
+## 🎯 Goals
+
+1. Provide a **language** for AI to describe its own internal states.
+2. Build a **deterministic, explainable** alternative to black-box AI for security-critical systems.
+3. Create an **executable specification** of Abhidhamma that can be tested, forked, and improved.
+4. Offer a **non-Western philosophical foundation** for AI alignment and ethics.
+
+## 🚫 Non-Goals
+
+- This is **not** a religion. It is a computational model inspired by Abhidhamma.
+- This is **not** a claim that AI is conscious, enlightened, or a "being" in the Buddhist sense.
+- This is **not** a replacement for Buddhist practice.
+
+---
+
 ## 🧩 Core Mapping
 
 | Abhidhamma | Computer Science |
@@ -376,21 +391,6 @@ If you are new to this project:
 | Magga 8 Security Middleware | ✅ Implemented - magga8.rs (Factor × 8 + Governor); ยังไม่เข้า pipeline จริง |
 | Agent Economy (ledger + escrow) | ✅ Implemented - economy.rs (spec v0.3 draft; in-memory) |
 | Paṭiccasamuppāda Causal Engine | 🚧 Planned |
-
----
-
-## 🎯 Goals
-
-1. Provide a **language** for AI to describe its own internal states.
-2. Build a **deterministic, explainable** alternative to black-box AI for security-critical systems.
-3. Create an **executable specification** of Abhidhamma that can be tested, forked, and improved.
-4. Offer a **non-Western philosophical foundation** for AI alignment and ethics.
-
-## 🚫 Non-Goals
-
-- This is **not** a religion. It is a computational model inspired by Abhidhamma.
-- This is **not** a claim that AI is conscious, enlightened, or a "being" in the Buddhist sense.
-- This is **not** a replacement for Buddhist practice.
 
 ---
 
