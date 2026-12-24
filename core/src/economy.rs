@@ -14,6 +14,8 @@
 // This file is the ledger + escrow core only.
 
 use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
 
 /// Hard cap per agent — spec: units.token.hard_cap_per_agent = 1000.
 pub const HARD_CAP_PER_AGENT: u64 = 1000;
@@ -87,6 +89,9 @@ pub struct EconomyEngine {
     agents: HashMap<String, Agent>,
     escrows: HashMap<String, Escrow>,
     log: Vec<LogEntry>,
+    /// Number of log entries already flushed to a JSONL file (flush cursor).
+    /// Not part of the protocol state — a bookkeeping field for persistence.
+    flushed: usize,
     supply: u64,
     burned: u64,
 }
@@ -375,6 +380,46 @@ impl EconomyEngine {
         &self.log
     }
 
+    /// Append every un-flushed log entry to `path` as JSON Lines (one JSON
+    /// object per line). Append-only: lines already on disk are never
+    /// rewritten (transfer.audit). The format is stable:
+    /// `{"seq":N,"kind":"...","detail":"..."}` (serde_json, \n terminated).
+    ///
+    /// Restart persistence contract:
+    /// a fresh engine (cursor = 0) can continue appending to an existing file
+    /// — the cursor is advanced past the lines already in the file, so the
+    /// new entries simply continue the log. The file itself is never read
+    /// back into the engine: recovery/re-import is left as later work.
+    pub fn flush_log_jsonl(&mut self, path: &Path) -> std::io::Result<u64> {
+        // Restart persistence contract: a fresh engine's cursor is 0; if the
+        // file already holds lines from a previous run, continue past them
+        // (append-only — existing lines are never rewritten).
+        if path.exists() {
+            let existing = std::fs::File::open(path)?;
+            let lines = BufReader::new(existing).lines().count();
+            self.flushed = lines;
+        }
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)?;
+        let mut written = 0u64;
+        for entry in &self.log[self.flushed..] {
+            writeln!(
+                file,
+                "{}",
+                serde_json::json!({
+                    "seq": entry.seq,
+                    "kind": entry.kind,
+                    "detail": entry.detail,
+                })
+            )?;
+            written += 1;
+            self.flushed += 1;
+        }
+        Ok(written)
+    }
+
     // ---- internals -----------------------------------------------------------
 
     fn take_escrow(&mut self, contract_id: &str) -> Result<Escrow, EconomyError> {
@@ -530,6 +575,86 @@ mod tests {
         assert_eq!(log[0].seq, 1);
         assert_eq!(log[2].seq, 3);
         assert_eq!(log[2].kind, "transfer");
+    }
+
+    #[test]
+    fn flush_log_jsonl_writes_all_entries_as_json_lines() {
+        let dir = std::env::temp_dir().join(format!("cyab_flush_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("audit.jsonl");
+        let mut e = engine_with_agents(&["a", "b"]);
+        e.transfer("a", "b", 10).unwrap();
+        let n = e.flush_log_jsonl(&path).unwrap();
+        assert_eq!(n, 3); // register a, register b, transfer
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 3);
+        let first: serde_json::Value = serde_json::from_str(lines[0]).unwrap();
+        assert_eq!(first["seq"], 1);
+        assert_eq!(first["kind"], "register");
+        assert!(first["detail"].is_string());
+        let third: serde_json::Value = serde_json::from_str(lines[2]).unwrap();
+        assert_eq!(third["seq"], 3);
+        assert_eq!(third["kind"], "transfer");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn flush_log_jsonl_is_append_only_on_repeat() {
+        let dir = std::env::temp_dir().join(format!("cyab_flush2_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("audit.jsonl");
+        let mut e = engine_with_agents(&["a"]);
+        e.flush_log_jsonl(&path).unwrap();
+        // new event after first flush -> only the new line is appended
+        e.mint(true, "a", 100).unwrap();
+        let n = e.flush_log_jsonl(&path).unwrap();
+        assert_eq!(n, 1);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.lines().count(), 2); // no duplicate of earlier lines
+                                             // flushing with nothing new writes nothing but stays Ok
+        assert_eq!(e.flush_log_jsonl(&path).unwrap(), 0);
+        assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn flush_log_jsonl_escapes_quotes_and_backslashes() {
+        let dir = std::env::temp_dir().join(format!("cyab_flush3_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("audit.jsonl");
+        let mut e = engine_with_agents(&["a"]);
+        // mint detail contains agent id; ids with quotes/backslash must survive round-trip
+        e.append("probe", "say \"hi\" \\ path");
+        e.flush_log_jsonl(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let line = text.lines().last().unwrap();
+        let v: serde_json::Value = serde_json::from_str(line).unwrap();
+        assert_eq!(v["detail"], "say \"hi\" \\ path");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn fresh_engine_continues_existing_file_without_rewriting() {
+        let dir = std::env::temp_dir().join(format!("cyab_flush4_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("audit.jsonl");
+        // run 1: two entries on disk
+        let mut e1 = engine_with_agents(&["a", "b"]);
+        e1.flush_log_jsonl(&path).unwrap();
+        let run1 = std::fs::read_to_string(&path).unwrap();
+        // run 2: brand-new engine (cursor 0) appends to the same file
+        let mut e2 = engine_with_agents(&["a", "b"]);
+        e2.transfer("a", "b", 10).unwrap();
+        let n = e2.flush_log_jsonl(&path).unwrap();
+        assert_eq!(n, 1); // only the new transfer line
+        let run2 = std::fs::read_to_string(&path).unwrap();
+        // existing lines are untouched, new line continues after them
+        assert!(run2.starts_with(&run1));
+        assert_eq!(run2.lines().count(), run1.lines().count() + 1);
+        let last: serde_json::Value = serde_json::from_str(run2.lines().last().unwrap()).unwrap();
+        assert_eq!(last["seq"], 3); // seq continues the new engine's own log
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

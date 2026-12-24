@@ -128,13 +128,14 @@ Simulation scenario C (agent เทคะแนนกัน) ยืนยัน�
 - สภาไม่มีอำนาจเหนือกรอบโปรโตคอล (cap, การแก้กติกา) — อยู่กับ operator เท่านั้น
 - ไม่มีเงินกู้ / futures / เครดิตนอก escrow
 - ไม่มี smart contract — สัญญาเป็น *ข้อมูล* ที่ engine ตรวจ ไม่ใช่โค้ดที่รันตัวเอง
+- ไม่มี replication/consensus ของไฟล์ JSONL — persistence เป็นไฟล์เดียว local ที่ append เท่านั้น (คนเขียนอื่น เขียนพร้อมกันได้ไม่ได้)
 
 ---
 
 ## 8. ข้อจำกัดของเอกสารนี้
 
-1. **ไม่มีโค้ดรองรับ** — `spec/Economy-Protocol.json` เป็นข้อกำหนด draft; ยังไม่มี engine, ledger, escrow หรือ council mechanism จริงใน `core/`
-2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000, indra ≥ 0.6, vatta_6 ≥ 0.8) เป็นค่าตั้งต้นที่ยังไม่ได้ทดสอบ** — ต้อง simulate ก่อนปรับ
+1. **โค้ดรองรับบางส่วน** — ledger + escrow + audit log เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ของ audit log ลงไฟล์ JSONL ผ่าน `flush_log_jsonl` / `load_log_jsonl`); สิ่งที่**ยังไม่มีโค้ด** = council mechanism, anti-collusion graph, compute measurement, dispute filing workflow
+2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (186 tests)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ; เกณฑ์คุณสมบัติสภา (indra ≥ 0.6, vatta_6 ≥ 0.8) ยังตรวจเฉพาะใน `sim_governance.py` ไม่ใช่ใน engine
 3. **การวัด compute ยังไม่มีวิธีที่พิสูจน์ได้ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
