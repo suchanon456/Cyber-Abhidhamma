@@ -1,5 +1,5 @@
 ---
-load_code: check-policy
+load_code: check-economy
 load_when: ออกแบบ/ตรวจเศรษฐกิจทรัพยากรระหว่าง agents, token, compute exchange, escrow, dispute
 status: draft
 scope: reference-only (design intent, not enforced spec)
