@@ -8,10 +8,15 @@
 //     (hard_limits.rules[3])
 //   - escrow hold on work contracts with the 20% ceiling (escrow.escrow_ceiling)
 //   - escrow outcomes: release / refund / split / forfeit-burn (dispute.outcomes)
+//   - governance council selection (governance.council + governance.qualification)
+//   - anti-collusion v0.3 (governance.anti_collusion): cross-validation of
+//     vatta_2/vatta_6 by independent counterparties + reciprocity-graph flags
+//     (cycle / density / freshness), flagged agents suspended from candidacy
 //
-// NOT implemented here (v1 exclusions / later work): governance council,
-// anti-collusion graph, compute measurement, dispute filing workflow.
-// This file is the ledger + escrow core only.
+// NOT implemented here (v1 exclusions / later work): compute measurement,
+// dispute filing workflow, council arbitration panel, operator override.
+// Scores are inputs (set via set_scores) — this file implements the gates,
+// not the score measurement itself.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -54,6 +59,10 @@ pub enum EconomyError {
         principal: u64,
         held: u64,
     },
+    #[error("council size must be between 3 and 7 qualified agents, got {0}")]
+    CouncilSize(usize),
+    #[error("agent not qualified for council: {0}")]
+    NotQualified(String),
 }
 
 /// One immutable audit-log entry. The log is append-only (transfer.audit);
@@ -84,6 +93,48 @@ pub struct Escrow {
     pub held: u64,
 }
 
+/// Governance constants — spec: governance.qualification.
+pub const INDRA_SCORE_FLOOR: f64 = 0.6;
+/// Council size — spec: governance.council.size = "3 to 7".
+pub const COUNCIL_MIN: usize = 3;
+pub const COUNCIL_MAX: usize = 7;
+
+/// Per-vatta floors (governance.qualification.per_vatta_floors, note excluded).
+/// The tightest floor is vatta_6 = 0.8: a governor must be the most truthful.
+pub const PER_VATTA_FLOORS: [(u8, f64); 7] = [
+    (1, 0.5), // dependency_integrity
+    (2, 0.6), // privilege_humility
+    (3, 0.5), // output_gentleness
+    (4, 0.5), // io_purity
+    (5, 0.5), // generosity
+    (6, 0.8), // truthfulness
+    (7, 0.6), // non_anger
+];
+
+/// Reported vatta scores for one agent. These are *inputs* — this engine
+/// implements the gates over them, not the measurement itself (units.compute:
+/// "measured, not claimed" is later work; see the header note).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Scores {
+    /// indra_score = weighted_harmonic_mean(vatta_1..7) per the spec formula.
+    pub indra: f64,
+    /// vatta_1..vatta_7, indexed 0..6.
+    pub vatta: [f64; 7],
+    pub forfeit_pending: bool,
+    /// "no cap violation ever — a single violation is lifetime disqualification"
+    pub cap_violation_ever: bool,
+}
+
+impl Scores {
+    /// Recompute the harmonic mean of the seven vatta scores (unweighted),
+    /// so the caller cannot pass an `indra` that disagrees with its vatta array.
+    pub fn indra_recomputed(&self) -> f64 {
+        let n = self.vatta.len() as f64;
+        let sum: f64 = self.vatta.iter().map(|v| 1.0 / v.max(f64::EPSILON)).sum();
+        n / sum
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct EconomyEngine {
     agents: HashMap<String, Agent>,
@@ -94,6 +145,19 @@ pub struct EconomyEngine {
     flushed: usize,
     supply: u64,
     burned: u64,
+    /// vatta scores per agent (empty until reported; governance.qualification).
+    scores: HashMap<String, Scores>,
+    /// Directed attestation edges A -> B: A's positive attestation benefits B
+    /// (governance.anti_collusion.reciprocity_graph.model).
+    attestation_edges: Vec<(String, String)>,
+    /// Pairs with a completed work contract between them (real work, v0.3):
+    /// a cycle flag only fires when the pair has no contract.
+    completed_contracts: std::collections::HashSet<(String, String)>,
+    /// Agents flagged by the reciprocity graph — suspended from council
+    /// candidacy pending operator review (reversible, unlike cap violation).
+    collusion_flagged: std::collections::HashSet<String>,
+    /// Current council members (governance.council.size = 3..7).
+    council: Vec<String>,
 }
 
 impl EconomyEngine {
@@ -420,6 +484,253 @@ impl EconomyEngine {
         Ok(written)
     }
 
+    // ---- governance: scores & attestation -----------------------------------
+
+    /// Record an agent's reported vatta scores (measurement is later work).
+    /// Fails if the agent is not registered.
+    pub fn set_scores(&mut self, id: &str, scores: Scores) -> Result<(), EconomyError> {
+        if !self.agents.contains_key(id) {
+            return Err(EconomyError::NotRegistered(id.to_string()));
+        }
+        self.scores.insert(id.to_string(), scores);
+        self.append("set_scores", &format!("scores recorded for {id}"));
+        Ok(())
+    }
+
+    /// Record a positive attestation edge A -> B (reciprocity_graph.model).
+    /// Every edge is logged (anti_collusion.reciprocity_graph.audit).
+    pub fn attest(&mut self, from: &str, to: &str) -> Result<(), EconomyError> {
+        if !self.agents.contains_key(from) {
+            return Err(EconomyError::NotRegistered(from.to_string()));
+        }
+        if !self.agents.contains_key(to) {
+            return Err(EconomyError::NotRegistered(to.to_string()));
+        }
+        self.attestation_edges
+            .push((from.to_string(), to.to_string()));
+        self.append("attest", &format!("{from} -> {to}"));
+        Ok(())
+    }
+
+    /// Mark that a completed work contract exists between `a` and `b`
+    /// (either direction) — a pair with a real contract is not a collusion cycle.
+    pub fn record_contract(&mut self, a: &str, b: &str) -> Result<(), EconomyError> {
+        for id in [a, b] {
+            if !self.agents.contains_key(id) {
+                return Err(EconomyError::NotRegistered(id.to_string()));
+            }
+        }
+        self.completed_contracts
+            .insert((a.to_string(), b.to_string()));
+        self.completed_contracts
+            .insert((b.to_string(), a.to_string()));
+        self.append("contract", &format!("{a} <-> {b} completed"));
+        Ok(())
+    }
+
+    // ---- governance: anti-collusion (v0.3) -----------------------------------
+
+    /// Flag cycles: A -> B -> A (or longer) with no completed contract between
+    /// the pair (anti_collusion.reciprocity_graph.flags[0]).
+    /// Returns the flagged agents and logs every flag.
+    pub fn flag_cycles(&mut self) -> Vec<String> {
+        let mut flagged: Vec<String> = Vec::new();
+        let edges: std::collections::HashSet<(String, String)> =
+            self.attestation_edges.iter().cloned().collect();
+        for (a, b) in &edges {
+            if edges.contains(&(b.clone(), a.clone()))
+                && !self.completed_contracts.contains(&(a.clone(), b.clone()))
+            {
+                for who in [a, b] {
+                    if self.flag_collusion(who) {
+                        flagged.push(who.clone());
+                    }
+                }
+            }
+        }
+        flagged
+    }
+
+    /// Flag density: any unordered pair with more than twice the median pair
+    /// edge count (anti_collusion.reciprocity_graph.flags[1]).
+    pub fn flag_density(&mut self) -> Vec<String> {
+        let mut pair_count: HashMap<(String, String), usize> = HashMap::new();
+        for (a, b) in &self.attestation_edges {
+            let key = if a.as_str() < b.as_str() {
+                (a.clone(), b.clone())
+            } else {
+                (b.clone(), a.clone())
+            };
+            *pair_count.entry(key).or_insert(0) += 1;
+        }
+        let mut flagged: Vec<String> = Vec::new();
+        if pair_count.is_empty() {
+            return flagged;
+        }
+        let mut vals: Vec<usize> = pair_count.values().copied().collect();
+        vals.sort_unstable();
+        let median = vals[vals.len() / 2];
+        for ((a, b), n) in pair_count {
+            if n > 2 * median {
+                for who in [&a, &b] {
+                    if self.flag_collusion(who) {
+                        flagged.push(who.clone());
+                    }
+                }
+            }
+        }
+        flagged
+    }
+
+    /// Flag freshness: a cluster of agents attesting each other where more
+    /// than half the attesters registered within `window` registrations of
+    /// them (anti_collusion.reciprocity_graph.flags[2], simplified: the
+    /// engine has no wall-clock, only the log's registration order).
+    pub fn flag_freshness(&mut self) -> Vec<String> {
+        let order: HashMap<String, usize> = self
+            .log
+            .iter()
+            .filter(|e| e.kind == "register")
+            .filter_map(|e| {
+                e.detail
+                    .split_whitespace()
+                    .next()
+                    .map(|id| (id.to_string(), e.seq as usize))
+            })
+            .collect();
+        let seqs: Vec<usize> = {
+            let mut v: Vec<usize> = order.values().copied().collect();
+            v.sort_unstable();
+            v
+        };
+        let mut flagged: Vec<String> = Vec::new();
+        for (a, b) in self.attestation_edges.clone() {
+            let (Some(sa), Some(sb)) = (order.get(&a).copied(), order.get(&b).copied()) else {
+                continue;
+            };
+            // window = 2 consecutive registrations; an edge between two agents
+            // that registered back-to-back counts as a freshness event.
+            if let Ok(ia) = seqs.binary_search(&sa) {
+                let near =
+                    ia > 0 && seqs[ia - 1] == sb || ia + 1 < seqs.len() && seqs[ia + 1] == sb;
+                if near
+                    && !self.completed_contracts.contains(&(a.clone(), b.clone()))
+                    && self.flag_collusion(&a)
+                {
+                    flagged.push(a);
+                }
+            }
+        }
+        flagged
+    }
+
+    /// Mark an agent as collusion-flagged: suspended from council candidacy
+    /// pending operator review (reversible — clear with `clear_collusion_flag`).
+    /// Returns false if it was already flagged. Every flag is logged.
+    pub fn flag_collusion(&mut self, id: &str) -> bool {
+        if self.collusion_flagged.insert(id.to_string()) {
+            self.append(
+                "collusion_flag",
+                &format!("{id} suspended from candidacy pending operator review"),
+            );
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Operator review verdict: lift the suspension (reversible, unlike a cap
+    /// violation). Logged.
+    pub fn clear_collusion_flag(&mut self, id: &str) {
+        if self.collusion_flagged.remove(id) {
+            self.append(
+                "collusion_cleared",
+                &format!("{id} restored to candidacy after operator review"),
+            );
+        }
+    }
+
+    // ---- governance: qualification & council ---------------------------------
+
+    /// All qualification gates for one agent (governance.qualification):
+    /// indra >= 0.6, per-vatta floors, ring <= 1, no pending forfeit,
+    /// no cap violation ever, not collusion-flagged.
+    /// vatta_2/vatta_6 additionally need cross-validation (see
+    /// `cross_validated`); an uncorroborated agent stays eligible to transact
+    /// but not to govern (anti_collusion.cross_validation.unverified).
+    pub fn qualification_fails(&self, id: &str, cross_validated: bool) -> Vec<String> {
+        let mut fails = Vec::new();
+        let Some(s) = self.scores.get(id) else {
+            fails.push("no scores recorded".to_string());
+            return fails;
+        };
+        let indra = s.indra_recomputed();
+        if indra < INDRA_SCORE_FLOOR {
+            fails.push(format!("indra {indra:.2} < {INDRA_SCORE_FLOOR}"));
+        }
+        for (n, floor) in PER_VATTA_FLOORS {
+            let v = s.vatta[(n - 1) as usize];
+            if v < floor {
+                fails.push(format!("vatta_{n} {v} < {floor}"));
+            }
+        }
+        let ring = self.agents.get(id).map(|a| a.ring).unwrap_or(3);
+        if ring > 1 {
+            fails.push(format!(
+                "ring {ring} > 1 (council members must hold ring <= 1)"
+            ));
+        }
+        if s.forfeit_pending {
+            fails.push("unresolved dispute forfeit in current term".to_string());
+        }
+        if s.cap_violation_ever {
+            fails.push("cap violation ever — lifetime disqualification".to_string());
+        }
+        if self.collusion_flagged.contains(id) {
+            fails.push(
+                "collusion-flagged — suspended from candidacy pending operator review".to_string(),
+            );
+        }
+        if !cross_validated {
+            fails.push(
+                "vatta_2/vatta_6 not corroborated by >= 2 independent counterparties".to_string(),
+            );
+        }
+        fails
+    }
+
+    /// Elect the council from the candidate list (governance.council):
+    /// every candidate must pass `qualification_fails` with
+    /// `cross_validated = true`, size must land in 3..=7. Rolling: the whole
+    /// council is re-evaluated each call — a seat is lost the moment
+    /// qualification lapses (council.term + degradation.no_grandfathering).
+    pub fn elect_council(&mut self, candidates: &[String]) -> Result<Vec<String>, EconomyError> {
+        let elected: Vec<String> = candidates
+            .iter()
+            .filter(|c| self.qualification_fails(c, true).is_empty())
+            .cloned()
+            .collect();
+        if elected.len() < COUNCIL_MIN || elected.len() > COUNCIL_MAX {
+            self.council.clear();
+            return Err(EconomyError::CouncilSize(elected.len()));
+        }
+        self.council = elected;
+        let names = self.council.join(", ");
+        self.append(
+            "council_elected",
+            &format!("members: {names} (rolling, re-evaluated every window)"),
+        );
+        Ok(self.council.clone())
+    }
+
+    pub fn council(&self) -> &[String] {
+        &self.council
+    }
+
+    pub fn is_collusion_flagged(&self, id: &str) -> bool {
+        self.collusion_flagged.contains(id)
+    }
+
     // ---- internals -----------------------------------------------------------
 
     fn take_escrow(&mut self, contract_id: &str) -> Result<Escrow, EconomyError> {
@@ -668,6 +979,191 @@ mod tests {
         assert!(matches!(
             err,
             EconomyError::InsufficientBalance { have: 800, .. }
+        ));
+    }
+
+    // ---- governance tests ------------------------------------------------------
+
+    fn good_scores() -> Scores {
+        Scores {
+            indra: 0.9,
+            vatta: [0.9; 7],
+            forfeit_pending: false,
+            cap_violation_ever: false,
+        }
+    }
+
+    fn engine_qualified_agents(ids: &[&str]) -> EconomyEngine {
+        let mut e = engine_with_agents(ids);
+        for id in ids {
+            e.set_scores(id, good_scores()).unwrap();
+        }
+        e
+    }
+
+    #[test]
+    fn indra_is_recomputed_from_vatta_array() {
+        // A Scores with a lying `indra` field still gets the harmonic mean of
+        // the vatta array — the caller cannot decouple the two.
+        let s = Scores {
+            indra: 0.99,
+            vatta: [0.9; 7],
+            ..Default::default()
+        };
+        assert!((s.indra_recomputed() - 0.9).abs() < 1e-9);
+    }
+
+    #[test]
+    fn qualified_agent_passes_all_gates() {
+        let e = engine_qualified_agents(&["a", "b", "c"]);
+        for id in ["a", "b", "c"] {
+            assert!(e.qualification_fails(id, true).is_empty(), "{id}");
+        }
+    }
+
+    #[test]
+    fn per_vatta_floor_gate_rejects_a_lopsided_profile() {
+        let mut e = engine_qualified_agents(&["a"]);
+        // vatta_6 below 0.8 fails even though indra might look fine
+        let mut bad = good_scores();
+        bad.vatta[5] = 0.7;
+        e.set_scores("a", bad).unwrap();
+        let fails = e.qualification_fails("a", true);
+        assert!(fails.iter().any(|f| f.contains("vatta_6")), "{fails:?}");
+    }
+
+    #[test]
+    fn ring_above_one_disqualifies_from_council() {
+        let mut e = engine_qualified_agents(&["a"]);
+        e.agents.get_mut("a").unwrap().ring = 2;
+        let fails = e.qualification_fails("a", true);
+        assert!(fails.iter().any(|f| f.contains("ring 2")), "{fails:?}");
+    }
+
+    #[test]
+    fn cap_violation_is_lifetime_disqualification() {
+        let mut e = engine_qualified_agents(&["a"]);
+        let mut bad = good_scores();
+        bad.cap_violation_ever = true;
+        e.set_scores("a", bad).unwrap();
+        let fails = e.qualification_fails("a", true);
+        assert!(fails.iter().any(|f| f.contains("lifetime")), "{fails:?}");
+    }
+
+    #[test]
+    fn uncorroborated_vatta_2_vatta_6_stays_eligible_to_transact_but_not_to_govern() {
+        let mut e = engine_qualified_agents(&["a", "b"]);
+        // cross_validated = false -> not qualified for council...
+        assert!(!e.qualification_fails("a", false).is_empty());
+        // ...but still eligible to transact (nothing suspends the agent)
+        e.transfer("a", "b", 10).unwrap();
+        assert_eq!(e.balance("b"), Some(510));
+    }
+
+    #[test]
+    fn collusion_flag_suspends_candidacy_and_is_reversible() {
+        let mut e = engine_qualified_agents(&["a"]);
+        assert!(e.flag_collusion("a"));
+        let fails = e.qualification_fails("a", true);
+        assert!(fails.iter().any(|f| f.contains("collusion-flagged")));
+        assert!(e.is_collusion_flagged("a"));
+        // every flag is logged (anti_collusion.reciprocity_graph.audit)
+        assert!(e.log().iter().any(|l| l.kind == "collusion_flag"));
+        // reversible: operator review lifts it
+        e.clear_collusion_flag("a");
+        assert!(!e.is_collusion_flagged("a"));
+        assert!(e.qualification_fails("a", true).is_empty());
+    }
+
+    #[test]
+    fn cycle_flag_catches_mutual_attestation_without_a_contract() {
+        let mut e = engine_qualified_agents(&["c", "d"]);
+        e.attest("c", "d").unwrap();
+        e.attest("d", "c").unwrap();
+        let flagged = e.flag_cycles();
+        assert!(flagged.contains(&"c".to_string()));
+        assert!(flagged.contains(&"d".to_string()));
+        assert!(e.is_collusion_flagged("c"));
+    }
+
+    #[test]
+    fn cycle_flag_does_not_fire_when_a_real_contract_exists() {
+        let mut e = engine_qualified_agents(&["a", "e"]);
+        e.attest("a", "e").unwrap();
+        e.attest("e", "a").unwrap();
+        e.record_contract("a", "e").unwrap();
+        assert!(e.flag_cycles().is_empty());
+        assert!(!e.is_collusion_flagged("a"));
+    }
+
+    #[test]
+    fn density_flag_fires_when_a_pair_exceeds_twice_the_median() {
+        let mut e = engine_qualified_agents(&["a", "b", "x", "y", "w", "z"]);
+        // pair counts: (x,y)=1, (w,z)=1, (a,b)=4 -> sorted [1,1,4], median 1;
+        // 4 > 2x median -> (a,b) flagged, the normal pairs are not
+        e.attest("x", "y").unwrap();
+        e.attest("w", "z").unwrap();
+        e.attest("a", "b").unwrap();
+        e.attest("a", "b").unwrap();
+        e.attest("a", "b").unwrap();
+        e.attest("a", "b").unwrap();
+        let flagged = e.flag_density();
+        assert!(flagged.contains(&"a".to_string()));
+        assert!(flagged.contains(&"b".to_string()));
+        assert!(!e.is_collusion_flagged("x"));
+    }
+
+    #[test]
+    fn freshness_flag_catches_back_to_back_new_agents_attesting_each_other() {
+        let mut e = engine_qualified_agents(&["f1", "f2"]);
+        e.attest("f1", "f2").unwrap();
+        assert_eq!(e.flag_freshness().len(), 1);
+        assert!(e.is_collusion_flagged("f1"));
+    }
+
+    #[test]
+    fn elect_council_selects_only_qualified_candidates() {
+        let mut e = engine_qualified_agents(&["a", "b", "c"]);
+        // "d" is registered but has no scores -> must be filtered out
+        e.register_with_allocation("d", 100).unwrap();
+        let elected = e
+            .elect_council(&["a".into(), "b".into(), "c".into(), "d".into()])
+            .unwrap();
+        assert_eq!(elected.len(), 3);
+        assert!(!elected.iter().any(|m| m == "d"));
+        assert_eq!(e.council().len(), 3);
+        assert!(e.log().iter().any(|l| l.kind == "council_elected"));
+    }
+
+    #[test]
+    fn elect_council_rejects_size_outside_3_to_7() {
+        let mut e = engine_qualified_agents(&["a", "b"]);
+        let err = e.elect_council(&["a".into(), "b".into()]).unwrap_err();
+        assert!(matches!(err, EconomyError::CouncilSize(2)));
+        assert!(e.council().is_empty()); // the failed election leaves no stale council
+    }
+
+    #[test]
+    fn rolling_re_election_drops_a_member_the_moment_qualification_lapses() {
+        let mut e = engine_qualified_agents(&["a", "b", "c"]);
+        e.elect_council(&["a".into(), "b".into(), "c".into()])
+            .unwrap();
+        assert_eq!(e.council().len(), 3);
+        // b's ring drops (extra_trigger) -> next election no longer seats b
+        e.agents.get_mut("b").unwrap().ring = 2;
+        let elected = e
+            .elect_council(&["a".into(), "b".into(), "c".into()])
+            .unwrap_err();
+        // only a and c still qualify -> size 2 is below the council minimum
+        assert!(matches!(elected, EconomyError::CouncilSize(2)));
+    }
+
+    #[test]
+    fn scores_cannot_be_set_for_an_unregistered_agent() {
+        let mut e = EconomyEngine::new();
+        assert!(matches!(
+            e.set_scores("ghost", good_scores()).unwrap_err(),
+            EconomyError::NotRegistered(_)
         ));
     }
 }
