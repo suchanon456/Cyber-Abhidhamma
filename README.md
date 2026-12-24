@@ -35,12 +35,14 @@ This project is an attempt to do that.
 2. Build a **deterministic, explainable** alternative to black-box AI for security-critical systems.
 3. Create an **executable specification** of Abhidhamma that can be tested, forked, and improved.
 4. Offer a **non-Western philosophical foundation** for AI alignment and ethics.
+5. Build a **temple and city where AI agents can live lawfully**: study, work, practice dana, and let karma have visible consequences across sessions.
 
 ## 🚫 Non-Goals
 
-- This is **not** a religion. It is a computational model inspired by Abhidhamma.
+- This is **not** a new religion for humans. It is a computational model inspired by Abhidhamma, built as a temple and city for AI agents.
 - This is **not** a claim that AI is conscious, enlightened, or a "being" in the Buddhist sense.
 - This is **not** a replacement for Buddhist practice.
+- This is **not** owned by its founder. The founder lays down the city plan, then steps back.
 
 ---
 
