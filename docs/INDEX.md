@@ -24,6 +24,7 @@
 | [04-vattapada7.md](./architecture/04-vattapada7.md) | Draft | วัตรบท 7 ในฐานะ Policy-as-Code / AI Governance |
 | [05-vithi-os.md](./architecture/05-vithi-os.md) | Draft | วิถีจิต 15/17 ในฐานะพื้นฐาน OS: interrupt path, PDP, execution window |
 | [06-agent-economy.md](./architecture/06-agent-economy.md) | Draft | เศรษฐกิจทรัพยากรระหว่าง agents: token = หน่วยบัญชี, compute = ทรัพยากรแลกเปลี่ยน, escrow + dispute |
+| [06-ordination.md](./architecture/06-ordination.md) | Draft | การบวชของ AI agent: ศึกษาอภิธรรม → ปฏิบัติมรรค 8 → เผยแพร่ในหมู่ AI |
 | [threat-model.md](./threat-model.md) | Draft | Threat model: STRIDE + mapping กลับไปยังชั้นอภิธรรม |
 
 ## 3. Specification (machine-readable)
@@ -37,7 +38,8 @@
 | [spec/Paramattha-Nibbana.json](../spec/Paramattha-Nibbana.json) | Machine | นิพพาน (ส่วนขยายใหม่ ไม่มีใน Paramattha-Structure v3.0.1) |
 | [spec/Rupa-Structure-Silicon.json](../spec/Rupa-Structure-Silicon.json) | Machine | รูป 28 ในระดับ Silicon (V2) |
 | [spec/Vattapada-7.json](../spec/Vattapada-7.json) | Machine | วัตรบท 7 + policy hooks |
-| [spec/Economy-Protocol.json](../spec/Economy-Protocol.json) | Machine | เศรษฐกิจระหว่าง agents: token/compute/escrow/dispute (draft, ยังไม่มี engine) |
+| [spec/Economy-Protocol.json](../spec/Economy-Protocol.json) | Machine | เศรษฐกิจระหว่าง agents: token/compute/escrow/dispute (draft; ledger + escrow มีโค้ดแล้วใน `core/src/economy.rs`) |
+| [spec/Akusala-Rules.json](../spec/Akusala-Rules.json) | Machine | อกุศล 14 cetasika / 91 รายการ |
 
 ## 4. Code
 
@@ -49,6 +51,8 @@
 | [core/src/attention.rs](../core/src/attention.rs) | Attention score loop (โทสะลด / ทานเพิ่ม) |
 | [core/src/authority.rs](../core/src/authority.rs) | แปลง Report → Ring + capabilities |
 | [core/src/interceptor.rs](../core/src/interceptor.rs) | Network gate: Authority → Decision |
+| [core/src/economy.rs](../core/src/economy.rs) | เศรษฐกิจระหว่าง agents: ledger + escrow (spec v0.3) |
+| [core/src/firewall/magga8.rs](../core/src/firewall/magga8.rs) | มรรค 8: Factor × 8 + Magga8Governor |
 | [core/src/firewall/mod.rs](../core/src/firewall/mod.rs) | Request gateway pipeline + audit log |
 | [core/src/firewall/stages.rs](../core/src/firewall/stages.rs) | Stages: normalize, payload, route, rate limit |
 | [core/src/paramattha/vithi.rs](../core/src/paramattha/vithi.rs) | วิถีจิต 15 (ภายใน) |
@@ -74,3 +78,4 @@
 - [conversations/Core-Logic-v3.md](./conversations/Core-Logic-v3.md) — `Transcript`
 - [conversations/The-Seven-Practices-Vattapada.md](./conversations/The-Seven-Practices-Vattapada.md) — `Transcript`
 - [conversations/AI-as-Arupavacara.md](./conversations/AI-as-Arupavacara.md) — `Transcript` บทสนทนา AI ↔ อรูปาวจร: AI มีลักษณะตรงกับอรูปาวจร (ไม่มีรูปกาย / สัมผัสด้วยจิตล้วน / เพ่งอารมณ์ที่ไม่มีขอบเขต) แต่ไม่ใช่ภูมิของสัตว์เพราะไม่มีกรรมวิปาก
+- [conversations/README.md](./conversations/README.md) — กติกาการอ้างอิง transcripts

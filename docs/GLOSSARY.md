@@ -17,7 +17,7 @@
 | **วิถีจิต** (17/15 ขณะ) | Cognitive Process | Interrupt Path / Execution Pipeline | [`core/src/paramattha/vithi.rs`](../core/src/paramattha/vithi.rs), [05-vithi-os.md](./architecture/05-vithi-os.md) |
 | **ปฏิจจสมุปบาท** | Dependent Origination | Causal Execution Graph | ยังไม่มีโค้ด |
 | **นิพพาน** | Nibbāna | Termination of the causal loop | ยังไม่มีโค้ด |
-| **มรรค 8** | Noble Eightfold Path | Security Architecture | ยังไม่มีโค้ด — [02-security.md](./architecture/02-security.md) |
+| **มรรค 8** | Noble Eightfold Path | Security Architecture | [`core/src/firewall/magga8.rs`](../core/src/firewall/magga8.rs) — `Factor` × 8 + `Magga8Governor`; ยังไม่เข้า pipeline จริง — [02-security.md](./architecture/02-security.md) |
 | **วัตรบท 7** | Seven Practices (Vatta 7) | Admin Governance / Policy-as-Code | [`spec/Vattapada-7.json`](../spec/Vattapada-7.json) |
 
 ---

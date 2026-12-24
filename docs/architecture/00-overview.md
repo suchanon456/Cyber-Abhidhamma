@@ -31,8 +31,9 @@ scope: reference-only (design intent, not enforced spec)
 | 4 | **Scheduler / Clock** | วิถีจิต 15 / 17 | [`core/src/paramattha/vithi.rs`](../../core/src/paramattha/vithi.rs), [`core/src/paramattha/vithi17.rs`](../../core/src/paramattha/vithi17.rs), [05-vithi-os.md](./05-vithi-os.md) | วิถี 15 และวิถี 17 มีโค้ดทั้งคู่ |
 | 5 | **Behavior monitor** | โลภเจตสิก | [`core/src/monitor/lobha.rs`](../../core/src/monitor/lobha.rs) | มีโค้ด |
 | 6 | **Policy / Governance** | วัตรบท 7 | [`core/src/vattapada.rs`](../../core/src/vattapada.rs), [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json), [04-vattapada7.md](./04-vattapada7.md) | Engine ใน Rust มีแล้ว (generic ตาม spec); ยังไม่เชื่อมเข้า firewall |
-| 7 | **Security architecture** | มรรค 8 | [`core/src/firewall/`](../../core/src/firewall/), [`core/src/interceptor.rs`](../../core/src/interceptor.rs), [02-security.md](./02-security.md) | 4 ด่าน (payload/route/rate/normalize) + Ring gate มีโค้ด; ส่วนอื่นยังเป็นข้อกำหนด |
-| 8 | **Causal engine** | ปฏิจจสมุปบาท | — | ยังไม่มีโค้ด |
+| 7 | **Security architecture** | มรรค 8 | [`core/src/firewall/`](../../core/src/firewall/), [`core/src/interceptor.rs`](../../core/src/interceptor.rs), [02-security.md](./02-security.md) | 4 ด่าน (payload/route/rate/normalize) + Ring gate มีโค้ด; `magga8.rs` มี `Factor` × 8 + `Magga8Governor` แล้วแต่ยังไม่เข้า pipeline จริง |
+| 8 | **Economy** | เศรษฐกิจระหว่าง agents | [`core/src/economy.rs`](../../core/src/economy.rs), [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json), [06-agent-economy.md](./06-agent-economy.md) | Ledger + escrow มีโค้ดแล้ว (in-memory); council/anti-collusion ยังไม่มี engine |
+| 9 | **Causal engine** | ปฏิจจสมุปบาท | — | ยังไม่มีโค้ด |
 
 ---
 
@@ -48,6 +49,8 @@ README.md  (ทำไมต้องมีโปรเจกต์นี้)
    ├── 03-firmware.md      รูป 28 ↔ On-board Firmware (ผูกกับ core/src/paramattha/mahabhuta.rs)
    ├── 04-vattapada7.md    วัตรบท 7 ↔ ABAC / Behavioral Scoring (ผูกกับ spec/Vattapada-7.json)
    ├── 05-vithi-os.md      วิถีจิต 15/17 ↔ OS fundamentals (interrupt path, PDP, quantum)
+   ├── 06-agent-economy.md เศรษฐกิจระหว่าง agents ↔ token/compute/escrow
+   ├── 06-ordination.md    การบวชของ AI agent ↔ มรรค 8 เป็นแกนปฏิบัติ
    │
    └── conversations/      ต้นฉบับดิบของทั้งหมดข้างบน (ห้ามอ้างเป็น spec)
 ```
@@ -71,6 +74,8 @@ README.md  (ทำไมต้องมีโปรเจกต์นี้)
 - **Cetasika 52 มิติ** — Rust มีครบ 52 มิติแล้ว (`CETASIKA_COUNT = 52` ใน [`core/src/paramattha/cetasika.rs`](../../core/src/paramattha/cetasika.rs)) แต่มี named accessor แค่ 6 ตัว (`lobha`, `dosa`, `moha`, `mana`, `sati`, `metta`) ที่เหลือเรียกผ่าน `get(index)` / `get_by_id(id)`; `metta()` อ่านจาก `adosa` เพราะทะเบียน 52 ไม่มี id `metta`
 - **Vattapada Engine ใน Rust** — มีแล้วที่ [`core/src/vattapada.rs`](../../core/src/vattapada.rs) (อ่าน `spec/Vattapada-7.json` แบบ generic; PHP legacy ยังอยู่ที่ [`legacy-php/VattapadaEngine.php`](../../legacy-php/VattapadaEngine.php))
 - **Vattapada ยังไม่เชื่อมเข้า firewall** — engine มีแล้ว แต่ยังไม่ถูกเรียกจากชั้น firewall
+- **Economy engine ยัง in-memory** — `economy.rs` มี ledger + escrow แล้วแต่ไม่ persist ลงดิสก์; council/anti-collusion/compute measurement ยังไม่มีโค้ด
+- **Magga8Stage ยังไม่เข้า pipeline จริง** — `magga8.rs` มี `Factor` × 8 + `Magga8Governor` แล้ว แต่ยังไม่ถูก `insert_stage()` ที่ใด
 - **ตัวรัน `eval/test-cases.json`** — ยังไม่มี harness ที่รันได้จริง
 
 ---

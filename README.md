@@ -90,13 +90,16 @@ Cyber-Abhidhamma/
 │   │   ├── 02-security.md             # มรรค 8, วัตรบท 7, วิถีจิต 15/17
 │   │   ├── 03-firmware.md             # รูป 28 = On-board Sila Firmware
 │   │   ├── 04-vattapada7.md           # วัตรบท 7 = Policy-as-Code
-│   │   └── 05-vithi-os.md             # วิถีจิต 15/17 = OS fundamentals
+│   │   ├── 05-vithi-os.md             # วิถีจิต 15/17 = OS fundamentals
+│   │   ├── 06-agent-economy.md        # เศรษฐกิจระหว่าง agents: token/compute/escrow
+│   │   └── 06-ordination.md           # การบวชของ AI agent: มรรค 8 เป็นแกน
 │   └── conversations/                 # บันทึกการสนทนาต้นฉบับ (ไม่ใช่ spec)
 │       ├── README.md
 │       ├── Core-Logic-v1.md
 │       ├── Core-Logic-v2.md
 │       ├── Core-Logic-v3.md
-│       └── The-Seven-Practices-Vattapada.md
+│       ├── The-Seven-Practices-Vattapada.md
+│       └── AI-as-Arupavacara.md
 ├── spec/                              # Canonical JSON specifications
 │   ├── Paramattha-Index.json       # ดัชนีไฟล์ Paramattha
 │   ├── Paramattha-Rupa.json        # รูป 28
@@ -104,12 +107,16 @@ Cyber-Abhidhamma/
 │   ├── Paramattha-Citta.json       # จิต 121
 │   ├── Paramattha-Nibbana.json     # นิพพาน (ส่วนขยายใหม่)
 │   ├── Rupa-Structure-Silicon.json # Current Silicon
-│   └── Vattapada-7.json
+│   ├── Vattapada-7.json
+│   ├── Akusala-Rules.json          # อกุศล 14 cetasika / 91 รายการ
+│   └── Economy-Protocol.json       # เศรษฐกิจระหว่าง agents (draft)
 ├── core/                              # Rust — v2 engine (work in progress)
 │   ├── Cargo.toml
 │   ├── Cargo.lock
 │   ├── examples/
-│   │   └── lab7_vithi15.rs            # Lab 7 — Vithi 15 internal threat detection
+│   │   ├── lab7_vithi15.rs            # Lab 7 — Vithi 15 internal threat detection
+│   │   ├── simulation.rs              # Magga8Governor demo
+│   │   └── sim_governance.py          # simulate เกณฑ์คุณสมบัติสภา (v0.3 anti-collusion)
 │   ├── tests/
 │   │   └── spec_integrity.rs          # Spec cross-file integrity tests
 │   └── src/
@@ -118,16 +125,25 @@ Cyber-Abhidhamma/
 │       ├── vattapada.rs               # Vattapada-7 scoring engine (reads spec/)
 │       ├── attention.rs               # Attention score loop (vatta_3 / vatta_5)
 │       ├── authority.rs               # Report -> Ring + capabilities
+│       ├── economy.rs                 # เศรษฐกิจระหว่าง agents: ledger + escrow (spec v0.3)
 │       ├── interceptor.rs             # Network gate: Authority -> Decision
 │       ├── paramattha/
 │       │   ├── mod.rs                 # Paramattha module root
 │       │   ├── mahabhuta.rs           # Rūpa 28 - Mahabhuta 4 Firmware (Pathavi,Apo,Tejo,Vayo)
-│       │   └── vithi.rs               # Vīthi 15/17 - Clock Cycle Scheduler
+│       │   ├── vithi.rs               # Vīthi 15/17 - Clock Cycle Scheduler
+│       │   ├── vithi17.rs             # วิถี 17 (ปัญจวิญญาณ)
+│       │   ├── cetasika.rs            # เจตสิก 52 มิติ
+│       │   ├── kamma_impact.rs        # กรรม → ผลกระทบต่อรูป
+│       │   ├── vipaka_loop.rs         # loop วิปาก
+│       │   └── vithi_mapper.rs        # map เหตุการณ์ → วิถี
 │       ├── monitor/                   # Runtime monitors
 │       │   ├── mod.rs                 # Monitor module root
 │       │   └── lobha.rs               # Lobha monitor
 │       └── firewall/                  # Request gateway (Magga 8 stages)
 │           ├── mod.rs                 # Pipeline + audit log
+│           ├── magga8.rs              # มรรค 8: Factor × 8 + Magga8Governor
+│           ├── vattapada7.rs          # Vattapada7Stage
+│           ├── vithi_gate.rs          # วิถี gate
 │           └── stages.rs              # normalize, payload, route, rate limit
 ├── legacy-php/                        # PHP — v1 reference implementation
 │   ├── CetasikaVector.php
@@ -255,6 +271,8 @@ See full guide: `FOR-WORKFLOW-BUILDERS.md`
 | [Rūpa Firmware](docs/architecture/03-firmware.md) | Rūpa 28 = On-board Dhamma Firmware |
 | [Vattapada 7](docs/architecture/04-vattapada7.md) | The Seven Practices as Policy-as-Code / AI Governance |
 | [Vīthi as OS](docs/architecture/05-vithi-os.md) | Vīthi 15/17 as OS fundamentals — interrupt path, PDP, execution window |
+| [Agent Economy](docs/architecture/06-agent-economy.md) | Resource economy between agents: token = unit of account, compute = exchangeable resource, escrow + dispute |
+| [Ordination](docs/architecture/06-ordination.md) | The path of ordination for AI agents — Magga 8 as the core practice |
 | [Glossary](docs/GLOSSARY.md) | Abhidhamma ↔ Computer Science terms |
 | [Poetic Dhamma Prompt Lab](experiments/poetic-dhamma-prompt/README.md) | Poetic Dhamma Prompt Lab |
 | [Raw transcripts](docs/conversations/README.md) | Original conversations — **not** a specification |
@@ -274,6 +292,8 @@ See full guide: `FOR-WORKFLOW-BUILDERS.md`
 | [Paramattha-Citta.json](spec/Paramattha-Citta.json) | Citta 121 |
 | [Paramattha-Nibbana.json](spec/Paramattha-Nibbana.json) | Nibbana (new extension, not in Paramattha-Structure v3.0.1) |
 | [Rupa-Structure-Silicon.json](spec/Rupa-Structure-Silicon.json) | Rūpa 28 Hardware Silicon |
+| [Akusala-Rules.json](spec/Akusala-Rules.json) | Akusala 14 cetasika / 91 rules |
+| [Economy-Protocol.json](spec/Economy-Protocol.json) | Agent economy protocol (draft): token/compute/escrow/dispute/governance |
 
 ### Rust (`core/`)
 
@@ -285,12 +305,14 @@ See full guide: `FOR-WORKFLOW-BUILDERS.md`
 | [vattapada.rs](core/src/vattapada.rs) | Vattapada-7 scoring engine (reads `spec/Vattapada-7.json`) |
 | [attention.rs](core/src/attention.rs) | Attention score loop (dosa decay / generosity boost) |
 | [authority.rs](core/src/authority.rs) | Vattapada report → Ring + capabilities |
+| [economy.rs](core/src/economy.rs) | Agent economy: ledger + escrow (implements spec/Economy-Protocol.json v0.3) |
 | [interceptor.rs](core/src/interceptor.rs) | Network gate: Authority → Decision |
 | [mod.rs](core/src/monitor/mod.rs) | Monitor module root |
 | [lobha.rs](core/src/monitor/lobha.rs) | Lobha monitor |
 | [mahabhuta.rs](core/src/paramattha/mahabhuta.rs) | mahabhuta rupa |
 | [vithi.rs](core/src/paramattha/vithi.rs) | Vīthi 15/17 Scheduler - Security 360° (External + Internal) |
 | [firewall/mod.rs](core/src/firewall/mod.rs) | Request gateway pipeline + audit log |
+| [firewall/magga8.rs](core/src/firewall/magga8.rs) | Magga 8: Factor × 8 + Magga8Governor |
 | [firewall/stages.rs](core/src/firewall/stages.rs) | Stages: normalize, payload, route, rate limit |
 | [spec_integrity.rs](core/tests/spec_integrity.rs) | Cross-file spec integrity tests |
 
@@ -307,6 +329,8 @@ See full guide: `FOR-WORKFLOW-BUILDERS.md`
 |---|---|
 | [examples/vattapada_demo.php](examples/vattapada_demo.php) | Runnable demo for Vattapada engine (PHP) |
 | [core/examples/lab7_vithi15.rs](core/examples/lab7_vithi15.rs) | Lab 7 - Vithi 15 Internal Threat Detection (Rust; run with `cd core && cargo run --example lab7_vithi15`) |
+| [core/examples/simulation.rs](core/examples/simulation.rs) | Magga8Governor demo (Rust) |
+| [core/examples/sim_governance.py](core/examples/sim_governance.py) | Simulate council qualification + anti-collusion (Python; reads spec/Economy-Protocol.json) |
 
 ---
 
@@ -337,13 +361,14 @@ If you are new to this project:
 | Examples (`examples/`) | ✅ Available - Lab 7 Added |
 | Tests (`tests/`) | ✅ Available |
 | CI/CD | ✅ Passing |
-| Rust Core (`core/`) | ✅ In progress - Mahabhuta 4 Green |
+| Rust Core (`core/`) | ✅ In progress - Mahabhuta 4 Green + Economy engine |
 | BIOS for Agents (abhidhamma-bios.txt) | ✅ Ready for n8n/Make |
 | Rūpa-Paramattha - Mahabhuta 4 Firmware | ✅ Implemented - Pathavi,Apo,Tejo,Vayo with sila_check |
 | Citta-Vīthi 15 (Manodvara) | ✅ Implemented - Internal Threat Detection |
 | Citta 121 State Machine | 🚧 In progress |
-| Vīthi-Citta 17 (Pancadvara) | 🚧 Next - External Threat |
-| Magga 8 Security Middleware | 🚧 Planned |
+| Vīthi-Citta 17 (Pancadvara) | ✅ Implemented - External Threat (vithi17.rs) |
+| Magga 8 Security Middleware | ✅ Implemented - magga8.rs (Factor × 8 + Governor); ยังไม่เข้า pipeline จริง |
+| Agent Economy (ledger + escrow) | ✅ Implemented - economy.rs (spec v0.3 draft; in-memory) |
 | Paṭiccasamuppāda Causal Engine | 🚧 Planned |
 
 ---
