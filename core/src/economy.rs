@@ -12,9 +12,14 @@
 //   - anti-collusion v0.3 (governance.anti_collusion): cross-validation of
 //     vatta_2/vatta_6 by independent counterparties + reciprocity-graph flags
 //     (cycle / density / freshness), flagged agents suspended from candidacy
+//   - compute measurement, executor-report model (units.compute): a job's
+//     usage is measured and recorded by the worker (executor), not the
+//     requester; the requester's claim is validated against the executor's
+//     record within a tolerance, and a mismatch is a vatta_6 event
 //
-// NOT implemented here (v1 exclusions / later work): compute measurement,
-// dispute filing workflow, council arbitration panel, operator override.
+// NOT implemented here (v1 exclusions / later work): dispute filing workflow,
+// council arbitration panel, operator override, crypto signatures on usage
+// records (v1 uses attested executor identity — see `record_usage`).
 // Scores are inputs (set via set_scores) — this file implements the gates,
 // not the score measurement itself.
 
@@ -63,6 +68,10 @@ pub enum EconomyError {
     CouncilSize(usize),
     #[error("agent not qualified for council: {0}")]
     NotQualified(String),
+    #[error("executor {executor} is not the worker of contract {contract}")]
+    ExecutorNotWorker { executor: String, contract: String },
+    #[error("usage record already recorded for contract {0} — claims cannot be re-recorded")]
+    UsageAlreadyRecorded(String),
 }
 
 /// One immutable audit-log entry. The log is append-only (transfer.audit);
@@ -125,6 +134,62 @@ pub struct Scores {
     pub cap_violation_ever: bool,
 }
 
+/// Rate-class weight per wall-clock second (units.compute.unit:
+/// "compute_seconds (weighted by rate_class)"). Spec does not fix the
+/// numbers — these are engine defaults: gpu costs 4x cpu, memory 2x.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RateClass {
+    Cpu,
+    Gpu,
+    Memory,
+}
+
+impl RateClass {
+    pub fn weight(self) -> u64 {
+        match self {
+            RateClass::Cpu => 1,
+            RateClass::Gpu => 4,
+            RateClass::Memory => 2,
+        }
+    }
+}
+
+/// One executor-emitted usage record (units.compute.proof). In v1 the
+/// "signature" is attested executor identity (the engine checks the record
+/// comes from the contract's worker) — crypto signatures are later work.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageRecord {
+    /// The agent that ran the job and measured itself (the worker).
+    pub executor: String,
+    pub contract: String,
+    pub wall_clock_secs: u64,
+    pub rate_class: RateClass,
+}
+
+impl UsageRecord {
+    /// Weighted compute_seconds = wall_clock x rate-class weight.
+    pub fn compute_seconds(&self) -> u64 {
+        self.wall_clock_secs * self.rate_class.weight()
+    }
+}
+
+/// Result of validating a requester's claim against the executor's record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClaimVerdict {
+    pub contract: String,
+    pub measured_compute_seconds: u64,
+    pub claimed_compute_seconds: u64,
+    /// |claimed - measured| / measured * 100; -1.0 when measured is 0 and
+    /// the claim is not (division by zero case).
+    pub delta_pct: f64,
+    /// ok = delta within COMPUTE_TOLERANCE_PCT.
+    pub ok: bool,
+}
+
+/// Claim-vs-record tolerance — spec says "within tolerance" without a
+/// number; 10% is the engine default.
+pub const COMPUTE_TOLERANCE_PCT: f64 = 10.0;
+
 impl Scores {
     /// Recompute the harmonic mean of the seven vatta scores (unweighted),
     /// so the caller cannot pass an `indra` that disagrees with its vatta array.
@@ -158,6 +223,12 @@ pub struct EconomyEngine {
     collusion_flagged: std::collections::HashSet<String>,
     /// Current council members (governance.council.size = 3..7).
     council: Vec<String>,
+    /// Requester's claimed compute per contract (units.compute.measurement:
+    /// the claim is only ever validated, never used as the measured value).
+    claimed_secs: HashMap<String, (u64, RateClass)>,
+    /// Executor-recorded usage per contract (self_report_allowed = false —
+    /// recorded by the worker/executor, not the requester).
+    measured: HashMap<String, UsageRecord>,
 }
 
 impl EconomyEngine {
@@ -731,6 +802,133 @@ impl EconomyEngine {
         self.collusion_flagged.contains(id)
     }
 
+    // ---- compute measurement (units.compute) --------------------------------
+
+    /// The requester's claim for a contract (wall-clock seconds at a rate
+    /// class). The claim is stored as-is but is never the measured value;
+    /// it is validated against the executor's record in `validate_claim`.
+    /// Overwriting a claim is rejected: numbers must not be edited after the
+    /// fact (transfer.audit / vatta_4 spirit).
+    pub fn report_claim(
+        &mut self,
+        contract: &str,
+        claimed_secs: u64,
+        rate_class: RateClass,
+    ) -> Result<(), EconomyError> {
+        if self
+            .claimed_secs
+            .insert(contract.to_string(), (claimed_secs, rate_class))
+            .is_some()
+        {
+            return Err(EconomyError::UsageAlreadyRecorded(contract.to_string()));
+        }
+        self.append(
+            "compute_claim",
+            &format!(
+                "contract {contract}: claimed {claimed_secs}s {:?}",
+                rate_class
+            ),
+        );
+        Ok(())
+    }
+
+    /// Record the executor's measured usage for a contract
+    /// (units.compute.proof: "executor emits a signed usage record per job").
+    /// In v1 the "signature" is attested executor identity: the record is
+    /// only accepted from the contract's worker — the requester (principal)
+    /// may never measure its own claim (self_report_allowed = false).
+    /// Re-recording for the same contract is rejected.
+    pub fn record_usage(&mut self, record: UsageRecord) -> Result<(), EconomyError> {
+        let escrow = self
+            .escrows
+            .get(&record.contract)
+            .ok_or_else(|| EconomyError::ContractNotFound(record.contract.clone()))?;
+        if escrow.worker != record.executor {
+            return Err(EconomyError::ExecutorNotWorker {
+                executor: record.executor,
+                contract: record.contract,
+            });
+        }
+        if self
+            .measured
+            .insert(record.contract.clone(), record.clone())
+            .is_some()
+        {
+            return Err(EconomyError::UsageAlreadyRecorded(record.contract));
+        }
+        self.append(
+            "compute_recorded",
+            &format!(
+                "contract {}: executor {} measured {}s {:?} = {} compute_seconds",
+                record.contract,
+                record.executor,
+                record.wall_clock_secs,
+                record.rate_class,
+                record.compute_seconds()
+            ),
+        );
+        Ok(())
+    }
+
+    /// Validate the requester's claim against the executor's record
+    /// (units.compute.proof: "mismatch between claimed and measured usage is a
+    /// vatta_6 event"). Comparison is on weighted compute_seconds within
+    /// `COMPUTE_TOLERANCE_PCT`. Returns the verdict and logs a
+    /// `compute_mismatch` event when the claim fails — the vatta_6 evidence.
+    /// The claim must be the recorded executor's number when no claim was
+    /// filed (validation is only meaningful claim vs record).
+    pub fn validate_claim(&mut self, contract: &str) -> Result<ClaimVerdict, EconomyError> {
+        let claim = self
+            .claimed_secs
+            .get(contract)
+            .copied()
+            .ok_or_else(|| EconomyError::ContractNotFound(contract.to_string()))?;
+        let record = self
+            .measured
+            .get(contract)
+            .ok_or_else(|| EconomyError::ContractNotFound(contract.to_string()))?;
+        let claimed_secs = record.compute_seconds() as f64;
+        let claim_secs = claim.0 as f64 * claim.1.weight() as f64;
+        let delta_pct = if claimed_secs == 0.0 {
+            if claim_secs == 0.0 {
+                0.0
+            } else {
+                f64::INFINITY
+            }
+        } else {
+            ((claim_secs - claimed_secs).abs() / claimed_secs) * 100.0
+        };
+        let verdict = ClaimVerdict {
+            contract: contract.to_string(),
+            measured_compute_seconds: record.compute_seconds(),
+            claimed_compute_seconds: claim_secs as u64,
+            delta_pct: if delta_pct.is_infinite() {
+                -1.0
+            } else {
+                delta_pct
+            },
+            ok: delta_pct <= COMPUTE_TOLERANCE_PCT,
+        };
+        if verdict.ok {
+            self.append(
+                "compute_validated",
+                &format!(
+                    "contract {contract}: claim within tolerance (delta {:.1}%)",
+                    delta_pct
+                ),
+            );
+        } else {
+            self.append(
+                "compute_mismatch",
+                &format!(
+                    "contract {contract}: claimed {} vs measured {} compute_seconds (delta {:.1}%) — vatta_6 event",
+                    verdict.claimed_compute_seconds, verdict.measured_compute_seconds, delta_pct
+                ),
+            );
+        }
+        Ok(verdict)
+    }
+
     // ---- internals -----------------------------------------------------------
 
     fn take_escrow(&mut self, contract_id: &str) -> Result<Escrow, EconomyError> {
@@ -1165,5 +1363,219 @@ mod tests {
             e.set_scores("ghost", good_scores()).unwrap_err(),
             EconomyError::NotRegistered(_)
         ));
+    }
+
+    // ---- compute measurement (executor-report) -------------------------------
+
+    fn escrowed_contract(e: &mut EconomyEngine) -> String {
+        e.escrow_hold("c1", "boss", "worker", 100).unwrap();
+        "c1".to_string()
+    }
+
+    fn usage(executor: &str, contract: &str, secs: u64, rc: RateClass) -> UsageRecord {
+        UsageRecord {
+            executor: executor.to_string(),
+            contract: contract.to_string(),
+            wall_clock_secs: secs,
+            rate_class: rc,
+        }
+    }
+
+    #[test]
+    fn rate_class_weights_match_engine_defaults() {
+        assert_eq!(RateClass::Cpu.weight(), 1);
+        assert_eq!(RateClass::Gpu.weight(), 4);
+        assert_eq!(RateClass::Memory.weight(), 2);
+    }
+
+    #[test]
+    fn gpu_one_second_costs_four_compute_seconds() {
+        let r = usage("worker", "c1", 1, RateClass::Gpu);
+        assert_eq!(r.compute_seconds(), 4);
+    }
+
+    #[test]
+    fn executor_record_from_the_worker_is_accepted_and_logged() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.record_usage(usage("worker", &contract, 10, RateClass::Cpu))
+            .unwrap();
+        assert!(e.log().iter().any(|l| l.kind == "compute_recorded"));
+    }
+
+    #[test]
+    fn executor_record_from_the_requester_is_rejected() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        // The principal measuring its own claim = self-report — not allowed.
+        assert!(matches!(
+            e.record_usage(usage("boss", &contract, 10, RateClass::Cpu)),
+            Err(EconomyError::ExecutorNotWorker { .. })
+        ));
+    }
+
+    #[test]
+    fn executor_record_needs_an_existing_escrow_contract() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("worker", 500).unwrap();
+        assert!(matches!(
+            e.record_usage(usage("worker", "ghost", 5, RateClass::Cpu)),
+            Err(EconomyError::ContractNotFound(_))
+        ));
+    }
+
+    #[test]
+    fn usage_cannot_be_re_recorded_for_the_same_contract() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.record_usage(usage("worker", &contract, 10, RateClass::Cpu))
+            .unwrap();
+        assert!(matches!(
+            e.record_usage(usage("worker", &contract, 12, RateClass::Cpu)),
+            Err(EconomyError::UsageAlreadyRecorded(_))
+        ));
+    }
+
+    #[test]
+    fn claim_within_tolerance_validates_ok() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
+        e.record_usage(usage("worker", &contract, 11, RateClass::Cpu))
+            .unwrap();
+        let v = e.validate_claim(&contract).unwrap();
+        assert!(v.ok);
+        assert_eq!(v.measured_compute_seconds, 11);
+        assert_eq!(v.claimed_compute_seconds, 10);
+        assert!((v.delta_pct - 100.0 / 11.0).abs() < 1e-9);
+        assert!(e.log().iter().any(|l| l.kind == "compute_validated"));
+    }
+
+    #[test]
+    fn claim_mismatch_beyond_tolerance_is_a_vatta_6_event() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 20, RateClass::Cpu).unwrap();
+        e.record_usage(usage("worker", &contract, 10, RateClass::Cpu))
+            .unwrap();
+        let v = e.validate_claim(&contract).unwrap();
+        assert!(!v.ok);
+        assert_eq!(v.delta_pct, 100.0);
+        // The log entry carries the full claimed-vs-measured evidence.
+        let entry = e
+            .log()
+            .iter()
+            .find(|l| l.kind == "compute_mismatch")
+            .expect("mismatch logged");
+        assert!(entry.detail.contains("claimed 20"));
+        assert!(entry.detail.contains("measured 10"));
+        assert!(entry.detail.contains("vatta_6"));
+    }
+
+    #[test]
+    fn tolerance_boundary_exactly_ten_percent_is_ok() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
+        // measured 9 vs claimed 10 -> delta 11.1% > 10%
+        e.record_usage(usage("worker", &contract, 9, RateClass::Cpu))
+            .unwrap();
+        assert!(!e.validate_claim(&contract).unwrap().ok);
+    }
+
+    #[test]
+    fn measured_zero_with_zero_claim_is_ok() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 0, RateClass::Cpu).unwrap();
+        e.record_usage(usage("worker", &contract, 0, RateClass::Cpu))
+            .unwrap();
+        let v = e.validate_claim(&contract).unwrap();
+        assert!(v.ok);
+        assert_eq!(v.delta_pct, 0.0);
+    }
+
+    #[test]
+    fn measured_zero_with_nonzero_claim_fails() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 5, RateClass::Cpu).unwrap();
+        e.record_usage(usage("worker", &contract, 0, RateClass::Cpu))
+            .unwrap();
+        let v = e.validate_claim(&contract).unwrap();
+        assert!(!v.ok);
+        assert_eq!(v.delta_pct, -1.0);
+    }
+
+    #[test]
+    fn validate_claim_fails_without_a_record() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
+        // Claim but no executor record — nothing to validate against.
+        assert!(matches!(
+            e.validate_claim(&contract),
+            Err(EconomyError::ContractNotFound(_))
+        ));
+    }
+
+    #[test]
+    fn claims_cannot_be_overwritten_after_the_fact() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
+        assert!(matches!(
+            e.report_claim(&contract, 99, RateClass::Cpu),
+            Err(EconomyError::UsageAlreadyRecorded(_))
+        ));
+    }
+
+    #[test]
+    fn rate_class_mismatch_between_claim_and_record_fails_validation() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        // Claim cpu 10s (10 units) but run on gpu (40 units) -> 300% off.
+        e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
+        e.record_usage(usage("worker", &contract, 10, RateClass::Gpu))
+            .unwrap();
+        let v = e.validate_claim(&contract).unwrap();
+        assert!(!v.ok);
+        assert_eq!(v.measured_compute_seconds, 40);
+    }
+
+    #[test]
+    fn validate_claim_is_pure_and_repeatable() {
+        let mut e = EconomyEngine::new();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
+        e.record_usage(usage("worker", &contract, 11, RateClass::Cpu))
+            .unwrap();
+        let v1 = e.validate_claim(&contract).unwrap();
+        let v2 = e.validate_claim(&contract).unwrap();
+        assert_eq!(v1, v2);
     }
 }

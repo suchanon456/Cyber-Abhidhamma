@@ -134,9 +134,9 @@ Simulation scenario C (agent เทคะแนนกัน) ยืนยัน�
 
 ## 8. ข้อจำกัดของเอกสารนี้
 
-1. **โค้ดรองรับบางส่วน** — ledger + escrow + audit log + **governance council + anti-collusion graph** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ของ audit log ลงไฟล์ JSONL ผ่าน `flush_log_jsonl` / `load_log_jsonl`); สิ่งที่**ยังไม่มีโค้ด** = compute measurement, dispute filing workflow
-2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (201 tests, รวม governance/anti-collusion)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
-3. **การวัด compute ยังไม่มีวิธีที่พิสูจน์ได้ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
+1. **โค้ดรองรับบางส่วน** — ledger + escrow + audit log + **governance council + anti-collusion graph + compute measurement (executor-record, claim validation)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ของ audit log ลงไฟล์ JSONL ผ่าน `flush_log_jsonl` / `load_log_jsonl`); สิ่งที่**ยังไม่มีโค้ด** = dispute filing workflow
+2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (216 tests, รวม governance/anti-collusion/compute measurement)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
+3. **การวัด compute ใน engine ตอนนี้เป็น executor-record + claim validation (over-claim เกิน tolerance = verdict ไม่ผ่าน) แต่ยังไม่มีวิธีพิสูจน์ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
 
