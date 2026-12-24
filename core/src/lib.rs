@@ -5,6 +5,7 @@
 pub mod attention;
 pub mod authority;
 pub mod citta;
+pub mod economy;
 pub mod firewall;
 pub mod governor;
 pub mod interceptor;
@@ -14,6 +15,7 @@ pub mod vattapada;
 
 pub use attention::AttentionLoop;
 pub use authority::{Authority, Capability, Ring};
+pub use economy::{EconomyEngine, EconomyError, Escrow, LogEntry};
 pub use interceptor::{Action, Decision};
 pub use vattapada::{Report, Tier, VattaScore, VattapadaEngine, VattapadaError};
 
