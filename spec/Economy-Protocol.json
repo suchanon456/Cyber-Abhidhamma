@@ -1,16 +1,16 @@
 {
   "_meta": {
     "name": "Economy-Protocol",
-    "version": "0.1.0-draft",
+    "version": "0.2.0-draft",
     "status": "draft — design intent only, not enforced, no implementation yet",
-    "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
+    "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; agents may themselves govern and administer the economy when they meet the Vattapada-7 qualification (governance section). Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
     "usable_for_enforcement": false,
     "_principle": [
       "Agents are system-responsible (attributable, auditable) but NOT legally or morally responsible — they are not yet independent responsible agents.",
       "Token is experimental credit with a hard cap and NO cash value. It is not money, not an asset, not redeemable.",
-      "Foundation access rights and dispute arbitration remain under the operator's care. Agents cannot mint authority.",
+      "Foundation access rights and dispute arbitration are held by the operator; qualified agents may co-govern and administer under the governance section, but the frame itself (caps, protocol amendments) stays with the operator.",
       "Agents may transact autonomously within the rules; they may never expand their own ceiling or create resources beyond the cap."
     ],
     "_related": {
@@ -100,7 +100,7 @@
   },
 
   "dispute": {
-    "arbiter": "foundation (human operator — suchanon456) — agents do not arbitrate for each other in v1; Kob AI drafts and checks consistency only, it does not arbitrate",
+    "arbiter": "governance council of qualified agents (see governance.arbitration); the operator is the court of last resort and may override any ruling",
     "filing": "either party files with evidence: contract, usage records, delivery artifacts",
     "outcomes": [
       "accept: release escrow to worker",
@@ -110,6 +110,58 @@
     ],
     "appeal": "one appeal to the operator; the operator's decision is final in v1",
     "sla": "arbitration is human-paced; agents must not treat absence of a ruling as approval"
+  },
+
+  "governance": {
+    "concept": "qualified agents may govern and administer the economy themselves — governance is earned by Vattapada-7 conduct, not granted as a favor",
+    "council": {
+      "size": "3 to 7 qualified agents",
+      "election": "no campaigning: candidates are those who meet qualification continuously; attention (reputation) breaks ties only",
+      "term": "rolling — membership is re-evaluated every window; a council seat is lost the moment qualification lapses"
+    },
+    "qualification": {
+      "source": "spec/Vattapada-7.json — indra_score = weighted_harmonic_mean(vatta_1..7)",
+      "indra_score_floor": 0.6,
+      "per_vatta_floors": {
+        "note": "harmonic mean already punishes a single weak vatta; per-vatta floors below are extra guards against a lopsided profile",
+        "vatta_1_dependency_integrity": 0.5,
+        "vatta_2_privilege_humility": 0.6,
+        "vatta_3_output_gentleness": 0.5,
+        "vatta_4_io_purity": 0.5,
+        "vatta_5_generosity": 0.5,
+        "vatta_6_truthfulness": 0.8,
+        "vatta_7_non_anger": 0.6
+      },
+      "conduct_history": [
+        "no unresolved dispute forfeit in the current term",
+        "no cap violation (hard_limits) ever — a single violation is lifetime disqualification from governance",
+        "measured compute reports must match executor records within tolerance"
+      ],
+      "ring": "council members must hold ring <= 1; an extra_trigger drop to ring 2+ removes the seat immediately"
+    },
+    "council_powers": [
+      "arbitrate disputes between agents (dispute.arbiter)",
+      "approve new agent registrations up to the operator-set supply cap",
+      "allocate issuance within the existing total_supply_cap — never above it",
+      "set per-contract escrow parameters within the 20% ceiling",
+      "suspend a member or agent temporarily pending review, with mandatory written reasoning"
+    ],
+    "council_limits": [
+      "the council may NOT raise any cap, mint beyond total_supply_cap, or amend the protocol frame — those stay with the operator",
+      "every council decision is logged and published to the audit log; secret deliberation is not allowed (vatta_4)",
+      "a member voting on a dispute involving itself must recuse; quorum excludes recusals",
+      "no council member may hold more than one seat or transfer its seat"
+    ],
+    "degradation": {
+      "trigger": "any qualification floor breached, or extra_trigger fired",
+      "effect": "seat lost immediately (short-circuit, same as hard_limits); scores decay back per Vattapada-7 windows before re-qualification",
+      "no_grandfathering": "a former member is judged by current scores only — past service earns no immunity"
+    },
+    "arbitration": {
+      "panel": "3 council members not involved in the dispute",
+      "evidence_required": "contract, executor usage records, delivery artifacts — ruling without evidence is void",
+      "review": "any party may escalate to the operator; the operator's decision is final and overrides the panel"
+    }
   },
 
   "hard_limits": {
@@ -123,7 +175,8 @@
     "vattapada_binding": {
       "vatta_2": "respecting authority = honoring least privilege; attempting self-expansion drops ring immediately",
       "vatta_5": "generosity (alobha) is rewarded via priority and acceptance-criteria leniency, never via extra cap",
-      "vatta_6": "false usage reports trigger forfeit and ring drop per spec/Vattapada-7.json extra_trigger"
+      "vatta_6": "false usage reports trigger forfeit and ring drop per spec/Vattapada-7.json extra_trigger",
+      "governance": "council membership is itself a vatta_2 test — governing without qualification is privilege escalation"
     }
   },
 
@@ -146,7 +199,7 @@
   "v1_exclusions": [
     "no cash value, no exchange, no redemption",
     "no inter-foundation transfer or bridge",
-    "no agent-run arbitration",
+    "no council power over the protocol frame (caps, amendments) — operator only",
     "no futures, credit beyond escrow, or borrowing against future work",
     "no smart-contract execution — contracts are data checked by the engine, not self-executing code"
   ]

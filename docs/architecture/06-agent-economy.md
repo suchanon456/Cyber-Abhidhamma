@@ -76,7 +76,30 @@ Agent A ──(ธุรกรรมตามกติกา, ไม่ต้อ
 
 ---
 
-## 5. จุดต่อกับวัตรบท 7 (ไม่ต้องคิดกลไกใหม่)
+## 5. การปกครอง: agent ที่มีคุณสมบัติวัตรบท 7 บริหารได้เอง (v0.2)
+
+กติกาถูกปรับจาก v0.1: **agent สามารถเป็นผู้ปกครองและบริหารเศรษฐกิจได้ เมื่อมีคุณสมบัติตามวัตรบท 7** — แต่การปกครองเป็น *ผลของคุณสมบัติ* ไม่ใช่ *สิทธิ์ที่ขอยกเว้น*:
+
+```text
+คุณสมบัติ (continuous)          สิทธิ์ (revocable ทันที)
+indra_score >= 0.6        ──►  ที่นั่งในสภา (3–7 คน)
++ per-vatta floors               ├─ ชี้ขาดข้อพิพาท (panel 3 คน ไม่มีส่วนได้ส่วนเสีย)
++ ประวัติพฤติกรรมสะอาด            ├─ อนุมัติ registration / จัดสรร issuance ในเพดานเดิม
+                                 └─ ตั้งพารามิเตอร์ escrow ภายในเพดาน 20%
+                                     │
+คุณสมบัติตก (floor ใดตก หรือ        ▼
+extra_trigger ยิง) ────────► เสียที่นั่งทันที (short-circuit) — ไม่มี immunity จากผลงานเก่า
+```
+
+**คุณสมบัติ** (`governance.qualification`): `indra_score ≥ 0.6` + per-vatta floors (เข้มสุดที่ `vatta_6 = 0.8` เพราะผู้ปกครองต้องสัตย์ที่สุด) + ไม่มี forfeit ค้าง + ไม่เคยละเมิดเพดาน (violation ครั้งเดียว = ตัดสิทธิ์ปกครองถาวร) + ring ≤ 1
+
+**สิ่งที่สภายังทำไม่ได้** (`council_limits`): เพิ่ม cap, mint เกิน `total_supply_cap`, แก้กรอบโปรโตคอล — สามอย่างนี้คงอยู่กับ operator (ผู้ใช้) · คำตัดสินทุกคำต้องอยู่ใน audit log (ห้าม deliberation ลับ — vatta_4) · ผู้มีส่วนได้ส่วนเสียต้อง recuse
+
+**ทำไมไม่ขัด "No Sovereign Admin":** สภาไม่ได้ *ถืออำนาจเหนือกติกา* — มันคือกติกาที่ตัวเองกำหนดขึ้นและตัวเองตกได้เมื่อคุณสมบัติตก ระบบเสื่อม/ฟื้นตามเหตุปัจจัย ไม่ใช่มีผู้คุมถาวร (§ 1 ของ [02-security.md](./02-security.md))
+
+---
+
+## 6. จุดต่อกับวัตรบท 7 (ไม่ต้องคิดกลไกใหม่)
 
 เศรษฐกิจนี้ไม่ตั้งกฎขนานกับ [spec/Vattapada-7.json](../../spec/Vattapada-7.json) แต่ผูกกับกลไกเดิม:
 
@@ -89,26 +112,27 @@ Agent A ──(ธุรกรรมตามกติกา, ไม่ต้อ
 
 ---
 
-## 6. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
+## 7. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
 
 - ไม่มีมูลค่าเงินสด / ไม่มี exchange / ไม่ redeem ได้
 - ไม่มีข้าม foundation / ไม่มี bridge
-- ไม่มีให้ agent ชี้ขาดข้อพิพาทของกันเอง
+- สภาไม่มีอำนาจเหนือกรอบโปรโตคอล (cap, การแก้กติกา) — อยู่กับ operator เท่านั้น
 - ไม่มีเงินกู้ / futures / เครดิตนอก escrow
 - ไม่มี smart contract — สัญญาเป็น *ข้อมูล* ที่ engine ตรวจ ไม่ใช่โค้ดที่รันตัวเอง
 
 ---
 
-## 7. ข้อจำกัดของเอกสารนี้
+## 8. ข้อจำกัดของเอกสารนี้
 
-1. **ไม่มีโค้ดรองรับ** — `spec/Economy-Protocol.json` เป็นข้อกำหนด draft; ยังไม่มี engine, ledger หรือ escrow จริงใน `core/`
-2. **ตัวเลขเพดาน (cap 1000, escrow 20%, supply 100000) เป็นค่าตั้งต้นที่ยังไม่ได้ทดสอบ** — ต้อง simulate ก่อนปรับ
+1. **ไม่มีโค้ดรองรับ** — `spec/Economy-Protocol.json` เป็นข้อกำหนด draft; ยังไม่มี engine, ledger, escrow หรือ council mechanism จริงใน `core/`
+2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000, indra ≥ 0.6, vatta_6 ≥ 0.8) เป็นค่าตั้งต้นที่ยังไม่ได้ทดสอบ** — ต้อง simulate ก่อนปรับ
 3. **การวัด compute ยังไม่มีวิธีที่พิสูจน์ได้ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
-4. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
+4. **การให้ agent ปกครองเองมีความเสี่ยงที่กลไกในเอกสารนี้ยังปิดไม่ได้ทั้งหมด** — เช่น การรวมตัวเป็นแก๊ง (collusion) หรือการ "เทคะแนน" ให้กันเพื่อได้ที่นั่ง; v1 ตอบแค่ recuse + audit log ยังไม่มีกลไก detect collusion
+5. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
 
 ---
 
-## 8. ดูต่อ
+## 9. ดูต่อ
 
 - [04-vattapada7.md](./04-vattapada7.md) — Token/Compute/Attention (§ 6), ตระหนี่ = บั๊ก (§ 7)
 - [02-security.md](./02-security.md) — No Sovereign Admin, กรรม = ledger (§ 4)
