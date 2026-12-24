@@ -3,7 +3,7 @@
     "name": "Economy-Protocol",
     "version": "0.1.0-draft",
     "status": "draft — design intent only, not enforced, no implementation yet",
-    "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (via Kob AI) defines and audits the rule frame; agents transact within it without per-transaction approval.",
+    "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
     "usable_for_enforcement": false,
@@ -100,7 +100,7 @@
   },
 
   "dispute": {
-    "arbiter": "foundation (human operator via Kob AI) — agents do not arbitrate for each other in v1",
+    "arbiter": "foundation (human operator — suchanon456) — agents do not arbitrate for each other in v1; Kob AI drafts and checks consistency only, it does not arbitrate",
     "filing": "either party files with evidence: contract, usage records, delivery artifacts",
     "outcomes": [
       "accept: release escrow to worker",

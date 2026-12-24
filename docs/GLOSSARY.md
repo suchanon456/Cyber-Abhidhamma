@@ -96,7 +96,7 @@
 | **short-circuit** | ปฏิเสธทั้งคำสั่งทันทีที่ driver ตัวแรกค้าน (ไม่โหวตเสียงข้างมาก) |
 | **Vipaka** | ผลที่ระบบอ่านกลับมา — ในแบบจำลอง `กรรม = append-only ledger` |
 | **No Sovereign Admin** | ไม่มีผู้ถอดสิทธิ์ ระบบเสื่อมเองตามเหตุ — หลักอนัตตา |
-| **Economy-Protocol** | กรอบกติกาเศรษฐกิจระหว่าง agents: token = เครดิตทดลองมีเพดาน (ไม่ใช่เงิน), compute = ทรัพยากรวัดจริง, escrow + dispute อยู่ใต้การดูแลของ operator — [`spec/Economy-Protocol.json`](../spec/Economy-Protocol.json) |
+| **Economy-Protocol** | กรอบกติกาเศรษฐกิจระหว่าง agents: token = เครดิตทดลองมีเพดาน (ไม่ใช่เงิน), compute = ทรัพยากรวัดจริง, escrow + dispute อยู่ใต้การดูแลของ operator (ผู้ใช้) — [`spec/Economy-Protocol.json`](../spec/Economy-Protocol.json) |
 | **Escrow** | การพักทรัพยากร (token + compute budget) จนกว่าจะตรวจรับงาน; timeout → auto-refund |
 | **System responsibility** | ความรับผิดชอบเชิงระบบ: ระบุได้ว่า agent ใดทำอะไร ใช้ทรัพยากรเท่าไร — แยกจาก legal/moral responsibility ที่ agent ยังไม่มีฐานะชัดเจน |
 
