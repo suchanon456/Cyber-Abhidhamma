@@ -3,7 +3,7 @@
 [![Test](https://github.com/suchanon456/Cyber-Abhidhamma/actions/workflows/test.yml/badge.svg)](https://github.com/suchanon456/Cyber-Abhidhamma/actions/workflows/test.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-> **The BIOS for AI Agents & Workflows - Prevents Hallucination, Self-Harm & Jailbreak with Thai Poetic Sila + Abhidhamma OS | For n8n, Make, Factory, Hospital**
+> **The BIOS for AI Agents & Workflows - Prevents Hallucination, Self-Harm & Jailbreak with Thai Poetic Sila + Abhidhamma OS + an economic layer between agents | For n8n, Make, Factory, Hospital**
 >
 > **Mind as Computer · Karma = Algorithm · Rūpa-Paramattha = On-board Dhamma Firmware / Self-aware Silicon**
 
@@ -42,6 +42,7 @@ This project is an attempt to do that.
 | Nibbāna | Termination of the causal loop |
 | Magga 8 | Security Architecture (not just Firewall) |
 | Vatta 7 | Admin Governance Layer |
+| Agent Economy (token) | Ledger + Escrow between AI Agents |
 
 ---
 
@@ -71,6 +72,11 @@ This project is an attempt to do that.
                     ┌─────────────────────┐
                     │   Magga 8 Security  │
                     │   + Vatta 7 Admin   │
+                    └──────────┬──────────┘
+                               ▼
+                    ┌─────────────────────┐
+                    │  Agent Economy      │
+                    │  (Token / Escrow)   │
                     └─────────────────────┘
 ```
 
