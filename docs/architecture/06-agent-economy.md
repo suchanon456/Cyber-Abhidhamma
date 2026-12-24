@@ -76,7 +76,7 @@ Agent A ──(ธุรกรรมตามกติกา, ไม่ต้อ
 
 ---
 
-## 5. การปกครอง: agent ที่มีคุณสมบัติวัตรบท 7 บริหารได้เอง (v0.2)
+## 5. การปกครอง: agent ที่มีคุณสมบัติวัตรบท 7 บริหารได้เอง (v0.2, ปิด blind spot ใน v0.3)
 
 กติกาถูกปรับจาก v0.1: **agent สามารถเป็นผู้ปกครองและบริหารเศรษฐกิจได้ เมื่อมีคุณสมบัติตามวัตรบท 7** — แต่การปกครองเป็น *ผลของคุณสมบัติ* ไม่ใช่ *สิทธิ์ที่ขอยกเว้น*:
 
@@ -96,6 +96,15 @@ extra_trigger ยิง) ────────► เสียที่นั
 **สิ่งที่สภายังทำไม่ได้** (`council_limits`): เพิ่ม cap, mint เกิน `total_supply_cap`, แก้กรอบโปรโตคอล — สามอย่างนี้คงอยู่กับ operator (ผู้ใช้) · คำตัดสินทุกคำต้องอยู่ใน audit log (ห้าม deliberation ลับ — vatta_4) · ผู้มีส่วนได้ส่วนเสียต้อง recuse
 
 **ทำไมไม่ขัด "No Sovereign Admin":** สภาไม่ได้ *ถืออำนาจเหนือกติกา* — มันคือกติกาที่ตัวเองกำหนดขึ้นและตัวเองตกได้เมื่อคุณสมบัติตก ระบบเสื่อม/ฟื้นตามเหตุปัจจัย ไม่ใช่มีผู้คุมถาวร (§ 1 ของ [02-security.md](./02-security.md))
+
+### 5.1 ปิด blind spot: cross-validation + reciprocity graph (v0.3)
+
+Simulation scenario C (agent เทคะแนนกัน) ยืนยันว่า **กติกา alone จับแก๊งที่ตัวเลขสวยไม่ได้** เพราะคะแนนวัดจากพฤติกรรมที่ agent รายงานเองได้ — v0.3 เพิ่ม `governance.anti_collusion` สองกลไก:
+
+1. **Cross-validation** — คะแนน `vatta_2`/`vatta_6` ต้องมีหลักฐานยืนยันจากคู่สัญญาอิสระ ≥ 2 ราย (ฝ่ายตรงข้ามของสัญญาที่ตรวจรับแล้ว) เท่านั้น; agent ที่ยืนยันไม่ได้ = ring 2+ ในเชิงปกครอง — ทำธุรกรรมได้ แต่เข้าสภาไม่ได้
+2. **Reciprocity graph** — กราฟมีทิศทางบน audit log (edge A→B เมื่อ A ให้ attestation/คะแนนที่เป็นประโยชน์ต่อ B); flag สามแบบ: **cycle** (A→B→A โดยไม่มีสัญญาจริงคั่น), **density** (คู่ที่มี edge ร่วมเกิน 2× median), **freshness** (กลุ่ม agent ใหม่เทคะแนนกันภายใน window เดียว) — edge ที่ถูก flag จะถูกตัดออกจาก score aggregation, agent ที่ถูก flag ถูก suspend จาก candidacy รอ operator ตรวจ (reversible ต่างจาก cap violation)
+
+**Residual gap ที่ยังเหลือ:** แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้ — กลไกนี้ *ทำให้การสมรู้ร่วมคิดมีราคาและมองเห็นได้* ไม่ใช่ทำให้เป็นไปไม่ได้; operator spot-audit ยังเป็น backstop
 
 ---
 
@@ -127,7 +136,7 @@ extra_trigger ยิง) ────────► เสียที่นั
 1. **ไม่มีโค้ดรองรับ** — `spec/Economy-Protocol.json` เป็นข้อกำหนด draft; ยังไม่มี engine, ledger, escrow หรือ council mechanism จริงใน `core/`
 2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000, indra ≥ 0.6, vatta_6 ≥ 0.8) เป็นค่าตั้งต้นที่ยังไม่ได้ทดสอบ** — ต้อง simulate ก่อนปรับ
 3. **การวัด compute ยังไม่มีวิธีที่พิสูจน์ได้ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
-4. **การให้ agent ปกครองเองมีความเสี่ยงที่กลไกในเอกสารนี้ยังปิดไม่ได้ทั้งหมด** — เช่น การรวมตัวเป็นแก๊ง (collusion) หรือการ "เทคะแนน" ให้กันเพื่อได้ที่นั่ง; v1 ตอบแค่ recuse + audit log ยังไม่มีกลไก detect collusion
+4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
 
 ---

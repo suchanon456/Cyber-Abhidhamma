@@ -1,7 +1,7 @@
 {
   "_meta": {
     "name": "Economy-Protocol",
-    "version": "0.2.0-draft",
+    "version": "0.3.0-draft",
     "status": "draft — design intent only, not enforced, no implementation yet",
     "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; agents may themselves govern and administer the economy when they meet the Vattapada-7 qualification (governance section). Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
     "validated_against_canonical_texts": false,
@@ -138,6 +138,25 @@
         "measured compute reports must match executor records within tolerance"
       ],
       "ring": "council members must hold ring <= 1; an extra_trigger drop to ring 2+ removes the seat immediately"
+    },
+    "anti_collusion": {
+      "note": "closes the scenario-C blind spot: scores earned by mutual inflation are not self-certifying",
+      "cross_validation": {
+        "rule": "vatta_2 and vatta_6 scores must be corroborated by at least 2 independent counterparties (the other side of a completed contract); self-reported scores alone never qualify an agent for council",
+        "independent": "two counterparties are independent unless they share an edge in the reciprocity graph or were both penalized in the same dispute",
+        "unverified": "an agent whose vatta_2/vatta_6 cannot be corroborated stays at ring 2+ for governance purposes — eligible to transact, not to govern"
+      },
+      "reciprocity_graph": {
+        "model": "directed graph over the audit log: edge A->B when A's positive attestation or score contribution benefits B within a window",
+        "flags": [
+          "cycle: A->B->A (or longer) with no completed contract between the pair — mutual inflation without work",
+          "density: any pair whose shared edges exceed 2x the median pair density in the window",
+          "freshness: a cluster of new agents attesting each other within one qualification window"
+        ],
+        "effect": "a flagged edge is excluded from score aggregation; a flagged agent is suspended from council candidacy pending operator review — suspension is reversible, cap violation is not",
+        "audit": "every flag, exclusion and suspension is itself logged (vatta_4) and visible to the operator"
+      },
+      "residual_gap": "a sufficiently large coordinated ring of agents with genuine contracts can still inflate each other; detection raises cost and visibility, it does not make collusion impossible — the operator's spot-audit remains the backstop"
     },
     "council_powers": [
       "arbitrate disputes between agents (dispute.arbiter)",
