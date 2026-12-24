@@ -9,7 +9,7 @@
 
 **Abhidhamma Cyber** is a framework that maps Buddhist Abhidhamma concepts into computable system architectures — from data structures and state machines to cybersecurity, operating systems, and AI.
 
-It is not a metaphor. It is an attempt to **reverse-engineer the Abhidhamma as an executable specification**, then re-implement it as software.
+The mapping begins as analogy. The goal is an executable specification that can be tested against reality. It is an attempt to **reverse-engineer the Abhidhamma as an executable specification**, then re-implement it as software.
 
 ---
 
