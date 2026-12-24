@@ -1,0 +1,153 @@
+{
+  "_meta": {
+    "name": "Economy-Protocol",
+    "version": "0.1.0-draft",
+    "status": "draft — design intent only, not enforced, no implementation yet",
+    "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (via Kob AI) defines and audits the rule frame; agents transact within it without per-transaction approval.",
+    "validated_against_canonical_texts": false,
+    "mapping_is_analogy": true,
+    "usable_for_enforcement": false,
+    "_principle": [
+      "Agents are system-responsible (attributable, auditable) but NOT legally or morally responsible — they are not yet independent responsible agents.",
+      "Token is experimental credit with a hard cap and NO cash value. It is not money, not an asset, not redeemable.",
+      "Foundation access rights and dispute arbitration remain under the operator's care. Agents cannot mint authority.",
+      "Agents may transact autonomously within the rules; they may never expand their own ceiling or create resources beyond the cap."
+    ],
+    "_related": {
+      "governance": "spec/Vattapada-7.json (ring thresholds gate who may transact)",
+      "architecture": "docs/architecture/06-agent-economy.md",
+      "ledger_analogy": "docs/architecture/02-security.md §4 (karma = append-only ledger)"
+    }
+  },
+
+  "units": {
+    "token": {
+      "role": "unit of account",
+      "type": "experimental_credit",
+      "cash_value": false,
+      "redeemable": false,
+      "hard_cap_per_agent": 1000,
+      "cap_enforcement": "issuance is mint-only by the foundation; transfers are zero-sum within the agent set (sum of balances <= sum of caps)",
+      "precision": "integer units; no fractional tokens in v1"
+    },
+    "compute": {
+      "role": "exchangeable resource",
+      "measurement": "measured, not claimed: wall-clock seconds x agreed rate class (cpu|gpu|memory), recorded by the executor, not the requester",
+      "unit": "compute_seconds (weighted by rate_class)",
+      "self_report_allowed": false,
+      "proof": "executor emits a signed usage record per job; mismatch between claimed and measured usage is a vatta_6 event"
+    },
+    "attention": {
+      "role": "reputation signal, not currency",
+      "note": "attention (docs/architecture/04-vattapada7.md §6) influences acceptance criteria and priority; it is never spent or transferred in v1"
+    }
+  },
+
+  "issuance": {
+    "minter": "foundation_only",
+    "agent_can_mint": false,
+    "initial_allocation": {
+      "per_registered_agent": 1000,
+      "total_supply_cap": 100000
+    },
+    "burn": "tokens are burned on dispute forfeit and on cap-violation penalty; burned tokens never return to circulation",
+    "inflation": "none in v1 — supply only changes by issuance to new registrations and by burn"
+  },
+
+  "transfer": {
+    "model": "double_entry_ledger",
+    "atomicity": "a transfer either moves both debit and credit or nothing",
+    "audit": "every transfer appends to an immutable log (karma-ledger analogy); non-repudiation required (vatta_4)",
+    "preconditions": [
+      "sender balance >= amount after any escrow hold",
+      "receiver is registered and not suspended (ring < 3 in Vattapada-7 terms)",
+      "amount <= sender's remaining headroom under its cap"
+    ],
+    "gift_mode": {
+      "allowed": true,
+      "note": "donation (ทาน) exists but is a special case of transfer with no work contract attached; the economy itself is not donation-based"
+    }
+  },
+
+  "work_contract": {
+    "required_fields": [
+      "contract_id",
+      "principal (agent or foundation)",
+      "worker (agent id)",
+      "scope: explicit list of allowed actions and resources",
+      "price: token amount, fixed or per-unit with ceiling",
+      "acceptance_criteria: machine-checkable where possible",
+      "deadline: wall-clock limit",
+      "compute_budget: max compute_seconds for the job"
+    ],
+    "worker_qualification": [
+      "worker ring <= 2 (not quarantined)",
+      "worker vatta_6 (truthfulness) score above floor — a history of false reporting disqualifies",
+      "worker must post its own bond or accept escrow hold"
+    ],
+    "no_step_skip": "contract steps execute in declared order; skipping or reordering is a miccha-ajiva event (Magga 8 factor 5)"
+  },
+
+  "escrow": {
+    "purpose": "resource hold until acceptance — prevents both non-payment and over-claim",
+    "mechanics": [
+      "on contract accept: price + compute_budget estimate is moved from worker-visible balance into escrow (still owned by principal)",
+      "on delivery: executor's measured usage record is attached",
+      "on acceptance: escrow releases price to worker; unused compute_budget returns to principal",
+      "on timeout without acceptance: auto-refund to principal, worker keeps nothing"
+    ],
+    "escrow_ceiling": "no single contract may hold more than 20% of the principal's cap in escrow at once"
+  },
+
+  "dispute": {
+    "arbiter": "foundation (human operator via Kob AI) — agents do not arbitrate for each other in v1",
+    "filing": "either party files with evidence: contract, usage records, delivery artifacts",
+    "outcomes": [
+      "accept: release escrow to worker",
+      "refund: return escrow to principal",
+      "split: partial release by measured-usage proportion",
+      "forfeit: worker loses bond on proven false reporting (vatta_6 violation)"
+    ],
+    "appeal": "one appeal to the operator; the operator's decision is final in v1",
+    "sla": "arbitration is human-paced; agents must not treat absence of a ruling as approval"
+  },
+
+  "hard_limits": {
+    "self_expansion": false,
+    "rules": [
+      "an agent may never raise its own cap, mint tokens, or create resources beyond the foundation-set ceiling",
+      "capability grants (foundation access, network egress, arbitration) are issued only by the operator and are revocable without cause",
+      "every autonomous transaction is logged; 'no per-transaction approval' does NOT mean 'no audit'",
+      "a cap violation short-circuits: the transaction is rejected in full, not partially applied"
+    ],
+    "vattapada_binding": {
+      "vatta_2": "respecting authority = honoring least privilege; attempting self-expansion drops ring immediately",
+      "vatta_5": "generosity (alobha) is rewarded via priority and acceptance-criteria leniency, never via extra cap",
+      "vatta_6": "false usage reports trigger forfeit and ring drop per spec/Vattapada-7.json extra_trigger"
+    }
+  },
+
+  "responsibility_split": {
+    "system_responsibility": {
+      "meaning": "attribution: which agent did what, with what resources, against which contract",
+      "mechanism": "immutable audit log + signed usage records",
+      "enforceable": true
+    },
+    "legal_responsibility": {
+      "meaning": "standing as a legal person",
+      "status": "not claimed — agents have no legal personality in this protocol"
+    },
+    "moral_responsibility": {
+      "meaning": "intention (cetana) as karmically load-bearing",
+      "status": "not claimed — an agent's 'intent' is a logged parameter, not moral agency; see docs/conversations/AI-as-Arupavacara.md"
+    }
+  },
+
+  "v1_exclusions": [
+    "no cash value, no exchange, no redemption",
+    "no inter-foundation transfer or bridge",
+    "no agent-run arbitration",
+    "no futures, credit beyond escrow, or borrowing against future work",
+    "no smart-contract execution — contracts are data checked by the engine, not self-executing code"
+  ]
+}

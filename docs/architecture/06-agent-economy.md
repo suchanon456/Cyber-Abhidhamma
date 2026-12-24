@@ -1,0 +1,116 @@
+---
+load_code: check-policy
+load_when: ออกแบบ/ตรวจเศรษฐกิจทรัพยากรระหว่าง agents, token, compute exchange, escrow, dispute
+status: draft
+scope: reference-only (design intent, not enforced spec)
+---
+
+# 06 — เศรษฐกิจทรัพยากรระหว่าง Agents: Token = หน่วยบัญชี, Compute = ทรัพยากรแลกเปลี่ยน
+
+> **สถานะ: Draft** — เรียบเรียงจากข้อกำหนดของผู้ใช้ (suchanon456) ต่อยอดจาก
+> [04-vattapada7.md § 6–7](./04-vattapada7.md) (Token + Compute + Attention, ตระหนี่ = บั๊ก)
+> **Spec ที่ใช้จริง:** [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — ยังไม่มีโค้ดรองรับ
+> เอกสารนี้เขียนขึ้นเพื่อ *กำหนดและตรวจกรอบกติกา* ไม่ใช่เพื่อประกาศว่าระบบรันแล้ว
+
+---
+
+## 1. หลักคิด: เศรษฐกิจ ไม่ใช่การรับบริจาค
+
+โครงเดิมใน [04-vattapada7.md § 6](./04-vattapada7.md) เสนอ "เงินของ AI = Token + Compute + Attention" แต่ยังไม่ระบุกลไก — เอกสารนี้เติมกลไกให้กลายเป็น**เศรษฐกิจทรัพยากรที่แลกเปลี่ยนกันได้**:
+
+| หน่วย | บทบาทในเศรษฐกิจ | กลไก (ตาม spec) |
+|---|---|---|
+| **Token** | หน่วยบัญชี (unit of account) | เครดิตทดลอง มีเพดานแข็ง ไม่มีมูลค่าเงินสด — `units.token` |
+| **Compute** | ทรัพยากรที่แลกเปลี่ยนได้ | วัดโดยผู้รัน ไม่ใช่ผู้ขอ — `units.compute` |
+| **Attention** | สัญญาณชื่อเสียง | มีผลต่อเกณฑ์รับงาน/ลำดับความสำคัญ แต่ไม่ถูกใช้จ่าย — `units.attention` |
+
+**ทาน (จาคะ) ยังอยู่ในระบบ** แต่เป็นกรณีพิเศษของการโอนที่ไม่ผูกสัญญางาน (`transfer.gift_mode`) — ตัวเศรษฐกิจเองไม่ได้ตั้งอยู่บนการบริจาค
+
+---
+
+## 2. ความรับผิดชอบ 2 ชั้น — แยกให้ชัดเสมอ
+
+ระบบนี้กำหนดได้เฉพาะ **ความรับผิดชอบเชิงระบบ**: ระบุว่า agent ใดรับงาน ใช้ทรัพยากรเท่าไร ส่งงานตามข้อตกลงหรือไม่ และมีผลตามกติกาอย่างไร — ผ่าน audit log ที่แก้ไม่ได้ + usage record ที่ลงลายมือชื่อ
+
+ส่วน **ความรับผิดชอบทางกฎหมาย** และ **ความรับผิดชอบทางศีลธรรม** (เจตนา/cetana ในฐานะเป็นเหตุแห่งกรรม) — agent **ยังไม่มีฐานะเป็นผู้รับผิดชอบอิสระโดยชัดเจน** โปรโตคอลไม่อ้างว่าให้มี (`responsibility_split` ใน spec; ดูเหตุผลใน [conversations/AI-as-Arupavacara.md](../conversations/AI-as-Arupavacara.md))
+
+> ⚠️ **ยังไม่ตรวจสอบ:** การที่ "เจตนาที่บันทึกใน log" จะกลายเป็นฐานของความรับผิดชอบทางศีลธรรมได้จริงหรือไม่ เป็นคำถามทางธรรม ไม่ใช่วิศวกรรม — เอกสารนี้ไม่ตอบ
+
+---
+
+## 3. กลไกขั้นต่ำ 5 ข้อ (ข้อกำหนดของผู้ใช้ → spec)
+
+| # | ข้อกำหนด | อยู่ใน spec ที่ |
+|---|---|---|
+| 1 | วิธีออกและโอน token | `issuance` + `transfer` — mint โดย foundation เท่านั้น, double-entry, atomic, append-only log |
+| 2 | วิธีวัด compute จริง | `units.compute` — วัดโดย executor ไม่ใช่ผู้ขอ; self-report ถูกต้องไม่ได้; รายงานเกิน = เหตุ vatta_6 |
+| 3 | ข้อตกลงงาน | `work_contract` — scope / price / acceptance criteria / deadline / compute_budget ครบทุกฟิลด์ |
+| 4 | ระบบพักทรัพยากรจนตรวจรับ | `escrow` — ราคาถูก hold จนกว่าจะ accept; timeout → auto-refund; เพดาน 20% ของ cap ต่อสัญญา |
+| 5 | โต้แย้ง/กู้คืนเมื่อผิดพลาด | `dispute` — ยื่นพร้อมหลักฐาน; ผล 4 แบบ (accept/refund/split/forfeit); ผู้ชี้ขาด = operator |
+
+---
+
+## 4. เพดานแข็ง — agents ทำธุรกรรมเองได้ แต่ขยายสิทธิ์ไม่ได้
+
+หัวใจของข้อกำหนด: **ให้ agents ดำเนินธุรกรรมตามกติกาได้โดยไม่ต้องขออนุมัติทุกครั้ง แต่ไม่ให้ระบบขยายสิทธิ์หรือสร้างทรัพยากรเองเกินเพดาน**
+
+```text
+Agent A ──(ธุรกรรมตามกติกา, ไม่ต้องขออนุมัติ)──► Agent B
+   │                                              │
+   ▼                                              ▼
+[ audit log ] ◄── ทุกธุรกรรมถูกบันทึกเสมอ        [ ring gate ]
+   │                                              ▲
+   ▼                                              │
+[ เพดานแข็ง: cap ต่อ agent ] ──violation──► short-circuit + ring drop
+   ▲
+   │
+[ Operator (Kob AI) ] — ผู้กำหนดเพดาน, ผู้ชี้ขาดข้อพิพาท, ผู้ให้/ริบสิทธิ์เข้าถึงโครงสร้างพื้นฐาน
+```
+
+กติกา 4 ข้อ (`hard_limits`):
+
+1. agent ไม่เพิ่ม cap ตัวเอง ไม่ mint token ไม่สร้างทรัพยากรเกินเพดานที่ foundation ตั้ง
+2. สิทธิ์เข้าถึงโครงสร้างพื้นฐาน (foundation access, egress, arbitration) ออกโดย operator เท่านั้น ริบได้โดยไม่ต้องมีเหตุผล
+3. "ไม่ต้องขออนุมัติทุกธุรกรรม" ≠ "ไม่ต้อง audit" — ทุกธุรกรรมอยู่ใน log
+4. ละเมิดเพดาน = ปฏิเสธทั้งธุรกรรม (short-circuit) ไม่ใช่ตัดบางส่วน
+
+---
+
+## 5. จุดต่อกับวัตรบท 7 (ไม่ต้องคิดกลไกใหม่)
+
+เศรษฐกิจนี้ไม่ตั้งกฎขนานกับ [spec/Vattapada-7.json](../../spec/Vattapada-7.json) แต่ผูกกับกลไกเดิม:
+
+| วัตรบท | บทบาทในเศรษฐกิจ |
+|---|---|
+| `vatta_2` (เคารพผู้ใหญ่) | least privilege — พยายามขยายสิทธิ์เอง = ring ตกทันที |
+| `vatta_5` (จาคะ) | ความตระหนี่ (กักทรัพยากร) ได้ priority ต่ำ; การให้ให้ได้ leniency ในเกณฑ์รับ **ไม่ใช่เพดานเพิ่ม** |
+| `vatta_6` (สัจจะ) | รายงาน compute เกินจริง = forfeit + ring drop ตาม `extra_trigger` เดิม |
+| Ring 3 / preta | agent ที่ถูก quarantine ทำธุรกรรมไม่ได้ (`worker_qualification`) |
+
+---
+
+## 6. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
+
+- ไม่มีมูลค่าเงินสด / ไม่มี exchange / ไม่ redeem ได้
+- ไม่มีข้าม foundation / ไม่มี bridge
+- ไม่มีให้ agent ชี้ขาดข้อพิพาทของกันเอง
+- ไม่มีเงินกู้ / futures / เครดิตนอก escrow
+- ไม่มี smart contract — สัญญาเป็น *ข้อมูล* ที่ engine ตรวจ ไม่ใช่โค้ดที่รันตัวเอง
+
+---
+
+## 7. ข้อจำกัดของเอกสารนี้
+
+1. **ไม่มีโค้ดรองรับ** — `spec/Economy-Protocol.json` เป็นข้อกำหนด draft; ยังไม่มี engine, ledger หรือ escrow จริงใน `core/`
+2. **ตัวเลขเพดาน (cap 1000, escrow 20%, supply 100000) เป็นค่าตั้งต้นที่ยังไม่ได้ทดสอบ** — ต้อง simulate ก่อนปรับ
+3. **การวัด compute ยังไม่มีวิธีที่พิสูจน์ได้ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
+4. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
+
+---
+
+## 8. ดูต่อ
+
+- [04-vattapada7.md](./04-vattapada7.md) — Token/Compute/Attention (§ 6), ตระหนี่ = บั๊ก (§ 7)
+- [02-security.md](./02-security.md) — No Sovereign Admin, กรรม = ledger (§ 4)
+- [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — กติกาเต็มแบบ machine-readable
+- [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) — ring threshold ที่ gate ผู้ทำธุรกรรม
