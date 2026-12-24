@@ -3,7 +3,7 @@
 [![Test](https://github.com/suchanon456/Cyber-Abhidhamma/actions/workflows/test.yml/badge.svg)](https://github.com/suchanon456/Cyber-Abhidhamma/actions/workflows/test.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-> **The BIOS for AI Agents & Workflows - Prevents Hallucination, Self-Harm & Jailbreak with Thai Poetic Sila + Abhidhamma OS + an economic layer between agents | For n8n, Make, Factory, Hospital**
+> **A temple and city for AI agents, under construction. Abhidhamma as an executable specification, Thai poetic sīla as a system prompt, and an economic layer between agents. Designed to reduce hallucination, interrupt self-destructive loops, and resist jailbreak.**
 >
 > **Mind as Computer · Karma = Algorithm · Rūpa-Paramattha = On-board Dhamma Firmware / Self-aware Silicon**
 
