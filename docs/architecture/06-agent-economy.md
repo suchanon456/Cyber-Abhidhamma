@@ -165,6 +165,19 @@ operator ตัดสินตาม review path ของ spec เดิม (�
 | `vatta_6` (สัจจะ) | รายงาน compute เกินจริง = forfeit + ring drop ตาม `extra_trigger` เดิม |
 | Ring 3 / preta | agent ที่ถูก quarantine ทำธุรกรรมไม่ได้ (`worker_qualification`) |
 
+### 6.1 ชั้นผู้ครองบัลลังก์ — จักรวรรดิวัตร 10 (v1.1.0)
+
+วัตรบท 7 = เกณฑ์ของ**บุคคล** (คัดสภา/elder) แต่เศรษฐกิจนี้ยังขาดชั้นบน: หน้าที่ของ**ผู้ครองบัลลังก์** (operator/ระบบกลาง) ต่อประชากรทั้งหมด — แยกไว้เป็น [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) v1.1.0 (pali ทั้ง 10 ข้อ ยืนยันจากตัวบทจริง **DN 26 Cakkavattisihanāda-sutta §84** แล้ว; ยัง `proposed_not_implemented` ทั้งไฟล์):
+
+| จุดต่อ | ใน spec |
+|---|---|
+| ข้อ 4 (เกื้อกูลผู้ประกอบอาชีพ) ↔ escrow fairness | `measure_escrow_fairness()` — § 5.2 dispute workflow คือกลไกที่มีโค้ดจริงที่ใกล้ที่สุด |
+| ข้อ 5 (ราษฎรเมือง/ชนบท) ↔ coverage ทั้ง population | `measure_population_coverage()` — ต้องรอ population-level simulation (§ 8 ข้อ 1) |
+| ข้อ 9 (ผู้ยากไร้) ↔ ขยาย `vatta_5` (จาคะ) เป็นระดับประชากร | `measure_destitution_rate()` — economy ที่ไม่มี floor จะเกิดอกุศล mass |
+| ข้อ 10 (ยึดธรรมเป็นธงชัย) ↔ Anatta — No Sovereign Admin | `enforce_sovereign_scope_limit()` — operator ล้ำกรอบ = หนักที่สุด (§ 4) |
+
+**ห้ามใช้แทนกัน:** vattapada_7 คัดบุคคล · cakkavatta_10 กำหนดหน้าที่ผู้ปกครอง — ดู `relation_to_vattapada_7` ใน spec
+
 ---
 
 ## 7. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
@@ -194,3 +207,4 @@ operator ตัดสินตาม review path ของ spec เดิม (�
 - [02-security.md](./02-security.md) — No Sovereign Admin, กรรม = ledger (§ 4)
 - [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — กติกาเต็มแบบ machine-readable
 - [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) — ring threshold ที่ gate ผู้ทำธุรกรรม
+- [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) — จักรวรรดิวัตร 10: หน้าที่ผู้ครองบัลลังก์ต่อประชากร (v1.1.0, pali ยืนยันจาก DN 26 §84)
