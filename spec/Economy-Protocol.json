@@ -110,7 +110,7 @@
       "calibration_version": null,
       "measurement": "v1 has no way to verify that a remittance reached the intended payee off-ledger; only on-ledger transfers are attributable"
     },
-    "status": "design intent only — proposed_not_implemented: true (no code path in core/src/economy.rs performs a remittance split)",
+    "status": "implemented in core/src/economy.rs (v0.4): gift transfer `transfer_gift`, bound payees `bind_remittance_payees`, per-item `remit_vatta_1` / `remit_vatta_2`, per-item totals `remittance_status` — the rate is still unset (see unresolved), so the engine records the flow and enforces no quota",
     "usable_for_enforcement": false
   },
 

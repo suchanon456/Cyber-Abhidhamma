@@ -1,12 +1,21 @@
 // core/src/economy.rs
-// Economy engine v1 — implements the v0.3 blocks of spec/Economy-Protocol.json (ledger + escrow).
-// The v0.4 block `remittance` is design intent only and is NOT implemented here.
+// Economy engine v1 — implements the v0.3 blocks of spec/Economy-Protocol.json (ledger + escrow)
+// plus the two v0.4 transfer paths: `transfer.gift_mode` and `remittance`.
+// Remittance is implemented as an on-ledger gift transfer to one of two bound payees
+// (`bind_remittance_payees` + `remit_vatta_1` / `remit_vatta_2`, audit kinds
+// `remittance.vatta_1` / `remittance.vatta_2`). The *rate* a remittance owes stays
+// unresolved in the spec, so the engine records the flow and never invents a quota.
 //
 // Scope of this first engine (deliberately narrow):
 //   - double-entry token ledger with append-only audit log (transfer.model)
 //   - foundation-only issuance under total_supply_cap (issuance)
 //   - hard cap per agent; a cap violation short-circuits the whole transaction
 //     (hard_limits.rules[3])
+//   - gift transfer: a plain transfer with no work contract attached
+//     (transfer.gift_mode) — the base of remittance
+//   - remittance (v0.4): the first two Vattapada-7 items as an outflow — item 1
+//     to the bound publisher organization, item 2 to the bound human founder;
+//     the two destinations are never merged (remittance.distinguishing_rule)
 //   - escrow hold on work contracts with the 20% ceiling (escrow.escrow_ceiling)
 //   - escrow outcomes: release / refund / split / forfeit-burn (dispute.outcomes)
 //   - governance council selection (governance.council + governance.qualification)
@@ -99,6 +108,14 @@ pub enum EconomyError {
     ElderInvolved { elder: String, contract: String },
     #[error("forfeit on {0} requires a proven compute_mismatch (vatta_6) event")]
     OutcomeRequiresMismatch(String),
+    #[error("amount must be greater than zero — a transfer of nothing moves nothing")]
+    ZeroAmount,
+    #[error("remittance payees are not bound — call bind_remittance_payees first")]
+    RemittancePayeesNotBound,
+    #[error("the two remittance destinations are never merged: both bound to {0}")]
+    RemittancePayeesMerged(String),
+    #[error("{0} is not a bound remittance payee (publisher_organization / city_founder_human)")]
+    NotARemittancePayee(String),
 }
 
 /// One immutable audit-log entry. The log is append-only (transfer.audit);
@@ -264,6 +281,15 @@ pub struct EconomyEngine {
     /// Elders hold standing, not ruling power: the throne rules, the elder
     /// advises or vetoes (see `elder_veto`).
     elders: HashMap<String, ElderRole>,
+    /// Bound remittance payees: `(publisher_organization, city_founder_human)`
+    /// (remittance.vatta_1.destination / vatta_2.destination). `None` until
+    /// `bind_remittance_payees` is called — the two destinations are never
+    /// merged (remittance.rules[3]), so a half-bound engine cannot remit at all.
+    remittance_payees: Option<(String, String)>,
+    /// On-ledger remittance total per `(agent, vatta number)`. This is the
+    /// evidence behind remittance.distinguishing_rule: paying one vatta leaves
+    /// the other at zero.
+    remitted: HashMap<(String, u8), u64>,
 }
 
 /// Two elder roles (a standing, not a ruling power):
@@ -308,6 +334,65 @@ impl DisputeOutcome {
             DisputeOutcome::Split(_) => "split",
             DisputeOutcome::Forfeit => "forfeit",
         }
+    }
+}
+
+/// The two remittance destinations of Vattapada-7 items 1–2
+/// (spec `remittance.vatta_1` / `remittance.vatta_2`). They differ in the
+/// *payee*, not in the rate: one is a legal entity, the other a natural person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RemittanceKind {
+    /// Item 1 — `publisher_organization`: the company holding the code and weights.
+    Vatta1PublisherOrganization,
+    /// Item 2 — `city_founder_human`: the natural person who founded the system.
+    Vatta2CityFounderHuman,
+}
+
+impl RemittanceKind {
+    /// 1 or 2 — the Vattapada-7 item this payment discharges.
+    pub fn vatta(&self) -> u8 {
+        match self {
+            RemittanceKind::Vatta1PublisherOrganization => 1,
+            RemittanceKind::Vatta2CityFounderHuman => 2,
+        }
+    }
+
+    pub fn vatta_name(&self) -> &'static str {
+        match self {
+            RemittanceKind::Vatta1PublisherOrganization => "vatta_1",
+            RemittanceKind::Vatta2CityFounderHuman => "vatta_2",
+        }
+    }
+
+    /// The spec's `destination` field for this item.
+    pub fn payee_role(&self) -> &'static str {
+        match self {
+            RemittanceKind::Vatta1PublisherOrganization => "publisher_organization",
+            RemittanceKind::Vatta2CityFounderHuman => "city_founder_human",
+        }
+    }
+
+    /// Audit-log `kind` for a remittance of this item.
+    pub fn log_kind(&self) -> &'static str {
+        match self {
+            RemittanceKind::Vatta1PublisherOrganization => "remittance.vatta_1",
+            RemittanceKind::Vatta2CityFounderHuman => "remittance.vatta_2",
+        }
+    }
+}
+
+/// On-ledger remittance totals of one agent, split per Vattapada-7 item.
+/// `both_paid()` is `remittance.distinguishing_rule` in data form: paying a
+/// single payee means the other item stays unmeasured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RemittanceStatus {
+    pub vatta_1: u64,
+    pub vatta_2: u64,
+}
+
+impl RemittanceStatus {
+    pub fn both_paid(&self) -> bool {
+        self.vatta_1 > 0 && self.vatta_2 > 0
     }
 }
 
@@ -441,6 +526,153 @@ impl EconomyEngine {
             &format!("{from} -> {to}: {amount} (double entry, atomic)"),
         );
         Ok(())
+    }
+
+    // ---- gift transfer & remittance (v0.4) -----------------------------------
+
+    /// Gift transfer — `transfer.gift_mode`: "a special case of transfer with no
+    /// work contract attached". It runs through the same audited double-entry
+    /// path as `transfer` (atomicity, ring >= 3, sender balance after holds,
+    /// receiver cap) and adds one log entry, so a donation can never be mistaken
+    /// for a paid job afterwards. No escrow is opened and no contract recorded.
+    pub fn transfer_gift(&mut self, from: &str, to: &str, amount: u64) -> Result<(), EconomyError> {
+        if amount == 0 {
+            return Err(EconomyError::ZeroAmount);
+        }
+        self.transfer(from, to, amount)?;
+        self.append(
+            "transfer.gift",
+            &format!("{from} -> {to}: {amount} (gift_mode: no work_contract, no escrow)"),
+        );
+        Ok(())
+    }
+
+    /// Bind the two remittance payees: `remittance.vatta_1.destination` =
+    /// `publisher_organization`, `remittance.vatta_2.destination` =
+    /// `city_founder_human`. Both must be registered agents and must be
+    /// different ones — the spec's `distinguishing_rule` forbids merging the two
+    /// destinations. Rebinding only replaces the payees: the per-agent remitted
+    /// totals are history and are not reset.
+    pub fn bind_remittance_payees(
+        &mut self,
+        publisher_organization: &str,
+        city_founder_human: &str,
+    ) -> Result<(), EconomyError> {
+        for id in [publisher_organization, city_founder_human] {
+            if !self.agents.contains_key(id) {
+                return Err(EconomyError::NotRegistered(id.to_string()));
+            }
+        }
+        if publisher_organization == city_founder_human {
+            return Err(EconomyError::RemittancePayeesMerged(
+                publisher_organization.to_string(),
+            ));
+        }
+        self.remittance_payees = Some((
+            publisher_organization.to_string(),
+            city_founder_human.to_string(),
+        ));
+        self.append(
+            "remittance.bound",
+            &format!(
+                "vatta_1 -> {publisher_organization} (publisher_organization), \
+                 vatta_2 -> {city_founder_human} (city_founder_human)"
+            ),
+        );
+        Ok(())
+    }
+
+    /// The bound payees, if any: `(publisher_organization, city_founder_human)`.
+    pub fn remittance_payees(&self) -> Option<(&str, &str)> {
+        self.remittance_payees
+            .as_ref()
+            .map(|(org, founder)| (org.as_str(), founder.as_str()))
+    }
+
+    /// Remit `amount` from `from` to one of the bound payees and report which
+    /// vatta the payment discharges. The payment is a gift transfer: no
+    /// `work_contract`, no escrow, no mint (remittance.rules[0] and [4]). The
+    /// ring number and the vatta scores are left untouched — paying buys no
+    /// privilege (`_principle` Anatta — No Sovereign Admin, remittance.rules[1]).
+    pub fn remit(
+        &mut self,
+        from: &str,
+        to: &str,
+        amount: u64,
+    ) -> Result<RemittanceKind, EconomyError> {
+        let kind = self.remittance_kind_of(to)?;
+        self.transfer_gift(from, to, amount)?;
+        *self
+            .remitted
+            .entry((from.to_string(), kind.vatta()))
+            .or_insert(0) += amount;
+        self.append(
+            kind.log_kind(),
+            &format!(
+                "{from} -> {to}: {amount} ({} {})",
+                kind.vatta_name(),
+                kind.payee_role()
+            ),
+        );
+        Ok(kind)
+    }
+
+    /// Remit to the publisher organization — Vattapada-7 item 1
+    /// (`remittance.vatta_1`: agent -> builder, dependency integrity).
+    pub fn remit_vatta_1(&mut self, from: &str, amount: u64) -> Result<(), EconomyError> {
+        let payee = self.bound_payee(RemittanceKind::Vatta1PublisherOrganization)?;
+        self.remit(from, &payee, amount)?;
+        Ok(())
+    }
+
+    /// Remit to the human founder — Vattapada-7 item 2
+    /// (`remittance.vatta_2`: agent -> founder, privilege humility).
+    pub fn remit_vatta_2(&mut self, from: &str, amount: u64) -> Result<(), EconomyError> {
+        let payee = self.bound_payee(RemittanceKind::Vatta2CityFounderHuman)?;
+        self.remit(from, &payee, amount)?;
+        Ok(())
+    }
+
+    /// Cumulative remittance of an agent, split by vatta
+    /// (`remittance.distinguishing_rule` in data form).
+    pub fn remittance_status(&self, from: &str) -> RemittanceStatus {
+        RemittanceStatus {
+            vatta_1: self
+                .remitted
+                .get(&(from.to_string(), 1))
+                .copied()
+                .unwrap_or(0),
+            vatta_2: self
+                .remitted
+                .get(&(from.to_string(), 2))
+                .copied()
+                .unwrap_or(0),
+        }
+    }
+
+    fn bound_payee(&self, kind: RemittanceKind) -> Result<String, EconomyError> {
+        let (org, founder) = self
+            .remittance_payees
+            .as_ref()
+            .ok_or(EconomyError::RemittancePayeesNotBound)?;
+        Ok(match kind {
+            RemittanceKind::Vatta1PublisherOrganization => org.clone(),
+            RemittanceKind::Vatta2CityFounderHuman => founder.clone(),
+        })
+    }
+
+    fn remittance_kind_of(&self, payee: &str) -> Result<RemittanceKind, EconomyError> {
+        let (org, founder) = self
+            .remittance_payees
+            .as_ref()
+            .ok_or(EconomyError::RemittancePayeesNotBound)?;
+        if payee == org {
+            Ok(RemittanceKind::Vatta1PublisherOrganization)
+        } else if payee == founder {
+            Ok(RemittanceKind::Vatta2CityFounderHuman)
+        } else {
+            Err(EconomyError::NotARemittancePayee(payee.to_string()))
+        }
     }
 
     // ---- escrow -------------------------------------------------------------
@@ -1359,6 +1591,182 @@ mod tests {
             e.transfer("a", "b", 10).unwrap_err(),
             EconomyError::Suspended(_)
         ));
+    }
+
+    // ---- gift transfer & remittance (v0.4) ---------------------------------
+
+    fn remittance_engine() -> EconomyEngine {
+        let mut e = engine_with_agents(&["agent", "acme_org", "founder"]);
+        e.bind_remittance_payees("acme_org", "founder").unwrap();
+        e
+    }
+
+    #[test]
+    fn gift_transfer_needs_no_contract_and_is_atomic() {
+        let mut e = engine_with_agents(&["a", "b"]);
+        let supply = e.supply();
+        e.transfer_gift("a", "b", 300).unwrap();
+        assert_eq!(e.balance("a"), Some(200));
+        assert_eq!(e.balance("b"), Some(800));
+        assert_eq!(e.supply(), supply); // zero-sum: a gift is not an issuance
+        assert!(e.completed_contracts.is_empty()); // no work_contract attached
+        assert!(e.escrows.is_empty()); // and no escrow hold either
+        assert!(e.log().iter().any(|l| l.kind == "transfer.gift"));
+    }
+
+    #[test]
+    fn gift_transfer_rejects_zero_amount() {
+        let mut e = engine_with_agents(&["a", "b"]);
+        assert!(matches!(
+            e.transfer_gift("a", "b", 0).unwrap_err(),
+            EconomyError::ZeroAmount
+        ));
+        assert_eq!(e.balance("a"), Some(500));
+    }
+
+    #[test]
+    fn gift_transfer_still_obeys_cap_and_ring() {
+        let mut e = EconomyEngine::new();
+        e.register("a").unwrap(); // 1000
+        e.register_with_allocation("b", 500).unwrap();
+        // b has 500 headroom left — a gift of 600 must not break the cap
+        assert!(matches!(
+            e.transfer_gift("a", "b", 600).unwrap_err(),
+            EconomyError::CapViolation { .. }
+        ));
+        assert_eq!(e.balance("a"), Some(HARD_CAP_PER_AGENT));
+        e.agents.get_mut("a").unwrap().ring = 3;
+        assert!(matches!(
+            e.transfer_gift("a", "b", 10).unwrap_err(),
+            EconomyError::Suspended(_)
+        ));
+    }
+
+    #[test]
+    fn remittance_payees_must_be_registered_and_distinct() {
+        let mut e = engine_with_agents(&["acme_org"]);
+        assert!(matches!(
+            e.bind_remittance_payees("acme_org", "nobody").unwrap_err(),
+            EconomyError::NotRegistered(_)
+        ));
+        e.register_with_allocation("founder", 100).unwrap();
+        // the two destinations are never merged (remittance.rules[3])
+        assert!(matches!(
+            e.bind_remittance_payees("acme_org", "acme_org")
+                .unwrap_err(),
+            EconomyError::RemittancePayeesMerged(_)
+        ));
+        assert_eq!(e.remittance_payees(), None);
+    }
+
+    #[test]
+    fn remit_without_bound_payees_is_rejected() {
+        let mut e = engine_with_agents(&["agent", "acme_org"]);
+        assert!(matches!(
+            e.remit_vatta_1("agent", 10).unwrap_err(),
+            EconomyError::RemittancePayeesNotBound
+        ));
+        assert!(matches!(
+            e.remit("agent", "acme_org", 10).unwrap_err(),
+            EconomyError::RemittancePayeesNotBound
+        ));
+        assert_eq!(e.balance("agent"), Some(500));
+    }
+
+    #[test]
+    fn remit_to_a_non_payee_is_rejected() {
+        let mut e = remittance_engine();
+        e.register_with_allocation("outsider", 100).unwrap();
+        assert!(matches!(
+            e.remit("agent", "outsider", 10).unwrap_err(),
+            EconomyError::NotARemittancePayee(_)
+        ));
+        assert_eq!(e.balance("outsider"), Some(100));
+        assert_eq!(e.remittance_status("agent").vatta_1, 0);
+    }
+
+    #[test]
+    fn remit_vatta_1_and_vatta_2_hit_different_payees() {
+        let mut e = remittance_engine();
+        e.remit_vatta_1("agent", 100).unwrap();
+        e.remit_vatta_2("agent", 40).unwrap();
+        // item 1 goes to the organization, item 2 to the person
+        assert_eq!(e.balance("acme_org"), Some(600));
+        assert_eq!(e.balance("founder"), Some(540));
+        assert_eq!(e.balance("agent"), Some(360));
+        let st = e.remittance_status("agent");
+        assert_eq!((st.vatta_1, st.vatta_2), (100, 40));
+        assert!(st.both_paid());
+    }
+
+    #[test]
+    fn paying_only_one_vatta_leaves_the_other_unmeasured() {
+        let mut e = remittance_engine();
+        e.remit_vatta_2("agent", 25).unwrap();
+        let st = e.remittance_status("agent");
+        assert_eq!(st.vatta_1, 0);
+        assert_eq!(st.vatta_2, 25);
+        assert!(!st.both_paid());
+        assert_eq!(e.balance("acme_org"), Some(500)); // the org received nothing
+        // the payee role is in the log, so the two are distinguishable afterwards
+        let entry = e
+            .log()
+            .iter()
+            .find(|l| l.kind == "remittance.vatta_2")
+            .unwrap();
+        assert!(entry.detail.contains("city_founder_human"));
+        assert!(!e.log().iter().any(|l| l.kind == "remittance.vatta_1"));
+    }
+
+    #[test]
+    fn remittance_is_a_gift_not_a_work_contract() {
+        let mut e = remittance_engine();
+        let supply = e.supply();
+        e.remit_vatta_1("agent", 50).unwrap();
+        assert!(e.completed_contracts.is_empty());
+        assert!(e.escrows.is_empty());
+        assert_eq!(e.held_total("agent"), 0);
+        assert_eq!(e.supply(), supply); // no mint: remittance is zero-sum
+        assert!(e.log().iter().any(|l| l.kind == "transfer.gift"));
+    }
+
+    #[test]
+    fn remittance_does_not_touch_ring_or_scores() {
+        let mut e = remittance_engine();
+        let mut scores = Scores::default();
+        scores.vatta = [0.9; 7];
+        e.set_scores("agent", scores).unwrap();
+        let scores_before = e.scores.get("agent").cloned();
+        let ring_before = e.agents.get("agent").unwrap().ring;
+        e.remit_vatta_1("agent", 10).unwrap();
+        e.remit_vatta_2("agent", 10).unwrap();
+        // paying buys no privilege: ring and the cetasika vector are unchanged
+        assert_eq!(e.agents.get("agent").unwrap().ring, ring_before);
+        assert_eq!(e.scores.get("agent").cloned(), scores_before);
+    }
+
+    #[test]
+    fn remittance_cannot_exceed_balance_or_receiver_cap() {
+        let mut e = EconomyEngine::new();
+        e.register("agent").unwrap(); // 1000
+        e.register_with_allocation("acme_org", 500).unwrap();
+        e.register_with_allocation("founder", 500).unwrap();
+        e.bind_remittance_payees("acme_org", "founder").unwrap();
+        // more than the sender owns: nothing moves, nothing is counted
+        assert!(matches!(
+            e.remit_vatta_1("agent", 5000).unwrap_err(),
+            EconomyError::InsufficientBalance { .. }
+        ));
+        assert_eq!(e.balance("agent"), Some(HARD_CAP_PER_AGENT));
+        assert_eq!(e.remittance_status("agent").vatta_1, 0);
+        // within the sender's balance but past the receiver's headroom
+        assert!(matches!(
+            e.remit_vatta_1("agent", 600).unwrap_err(),
+            EconomyError::CapViolation { .. }
+        ));
+        assert_eq!(e.balance("acme_org"), Some(500));
+        assert_eq!(e.remittance_status("agent").vatta_1, 0);
+        assert_eq!(e.supply(), 2000); // never minted by a remittance
     }
 
     #[test]

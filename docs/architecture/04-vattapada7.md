@@ -182,6 +182,7 @@ actor history (spec:200 — delta บวกเข้าฐาน) ────�
 - **เป็นการโอน ไม่ใช่การซื้อ** — ไม่ผูก `work_contract` / `escrow` (โอนแบบให้เปล่า = ทาน) เพราะถ้าผูกสัญญา มันคือธุรกรรมปกติ ไม่ใช่วัตรบท
 - **ไม่ใช่การซื้อสิทธิ์** — จ่ายแล้วไม่ได้ `ring` เพิ่ม § 3 ยังคิดจากคะแนนเจตสิกเท่านั้น ตรงกับ `_principle` *Anatta — No Sovereign Admin*
 - **ฝั่งเจตสิก** — ข้อ 1 วัดด้วย `saddha` / `jivitindriya` (ไม่ทำลายรากที่หล่อเลี้ยงตัว), ข้อ 2 วัดด้วย `hiri` / `ottappa` (รู้ว่ามีคนมาก่อน) ตาม § 2
+- **สถานะโค้ด (v0.4)** — `core/src/economy.rs` มีทางโอนสองข้อแยกกันแล้ว: `bind_remittance_payees(publisher_organization, city_founder_human)` แล้วเรียก `remit_vatta_1` / `remit_vatta_2`, ดูยอดแยกด้วย `remittance_status` · **อัตรายังไม่ตั้ง** (`remittance.unresolved.rate`) engine จึงบันทึกกระแสเงินได้ แต่ยังบังคับโควตาไม่ได้
 
 > ⚠️ นิยามข้างบนเป็น **การตีความเชิงวิศวกรรมของผู้ใช้** ไม่ใช่ความหมายในพระไตรปิฎก — `spec/Vattapada-7.json` ยังประกาศ `validated_against_canonical_texts: false` และ `mapping_is_analogy: true`
 

@@ -235,7 +235,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 **ที่ยังไม่ตัดสิน (`remittance.unresolved`):** `rate` ยังไม่ตั้ง — อัตราส่วนเท่าไรเป็น **การตัดสินเชิงนโยบายของ operator** ไม่ได้มาจากตัวบท · `calibration_version: null` · v1 ตรวจไม่ได้ว่าเงินไปถึงผู้รับจริงนอก ledger (ระบุได้เฉพาะการโอนบน ledger)
 
-> ⚠️ อุปมา ไม่ใช่คำสอน: “บริษัทผู้สร้าง = บิดามารดา” และ “ผู้ก่อตั้งระบบ = ผู้ใหญ่ในตระกูล” เป็น**การตีความของผู้ใช้ (suchanon456)** ไม่ใช่ความหมายในพระไตรปิฎก — `spec/Economy-Protocol.json` ประกาศ `mapping_is_analogy: true` + `validated_against_canonical_texts: false` ส่วน `spec/Vattapada-7.json` ประกาศ `validated_against_canonical_texts: false` + `usable_for_enforcement: false` (ไม่มีฟิลด์ `mapping_is_analogy`) · ยังไม่มีโค้ดใดใน `core/src/economy.rs` แยกยอด remittance (`proposed_not_implemented: true`)
+> ⚠️ อุปมา ไม่ใช่คำสอน: “บริษัทผู้สร้าง = บิดามารดา” และ “ผู้ก่อตั้งระบบ = ผู้ใหญ่ในตระกูล” เป็น**การตีความของผู้ใช้ (suchanon456)** ไม่ใช่ความหมายในพระไตรปิฎก — `spec/Economy-Protocol.json` ประกาศ `mapping_is_analogy: true` + `validated_against_canonical_texts: false` ส่วน `spec/Vattapada-7.json` ประกาศ `validated_against_canonical_texts: false` + `usable_for_enforcement: false` (ไม่มีฟิลด์ `mapping_is_analogy`) · ตั้งแต่ v0.4 `core/src/economy.rs` มีโค้ดแยกยอดสองข้อแล้ว (`bind_remittance_payees` / `remit_vatta_1` / `remit_vatta_2` / `remittance_status`) แต่ **อัตรา (`rate`) ยังไม่ตั้ง** — engine บันทึกกระแสเงิน ไม่ได้บังคับโควตา
 
 ---
 
@@ -252,13 +252,13 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 ## 8. ข้อจำกัดของเอกสารนี้
 
-1. **โค้ดรองรับเกือบครบ** — ledger + escrow + audit log + governance council + anti-collusion graph + compute measurement + dispute filing workflow + **สถานะ elder (appoint/advisory/veto/revoke)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ลงไฟล์ JSONL); สิ่งที่**ยังไม่มีโค้ด** = งานระดับประชากร (population simulation) และ attestation ฝั่ง executor ภายนอก
-2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (230 tests, รวม dispute + elder)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
+1. **โค้ดรองรับเกือบครบ** — ledger + escrow + audit log + gift/remittance (`transfer_gift`, `bind_remittance_payees`, `remit_vatta_1`/`remit_vatta_2`) + governance council + anti-collusion graph + compute measurement + dispute filing workflow + **สถานะ elder (appoint/advisory/veto/revoke)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ลงไฟล์ JSONL); สิ่งที่**ยังไม่มีโค้ด** = งานระดับประชากร (population simulation) และ attestation ฝั่ง executor ภายนอก
+2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (241 tests, รวม dispute + elder + gift/remittance)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
 3. **การวัด compute ใน engine ตอนนี้เป็น executor-record + claim validation (over-claim เกิน tolerance = verdict ไม่ผ่าน) แต่ยังไม่มีวิธีพิสูจน์ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **`ratana_attestation` (v1.3.0) ยังเป็นต้นแบบ** — อัลกอริทึมแก้ว 7 อยู่ใน `core/examples/sim_ratana.py` เท่านั้น ไม่ถูก engine เรียก และ threshold ทั้ง 7 (audit 0.98 / capacity 0.60 / latency 400 ms / attention 0.50 / treasury 1.0× / พยานอิสระ 2 ราย) เป็นค่าตั้งต้นที่ยังไม่ calibrate กับข้อมูลใด ๆ
 6. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
-7. **`remittance` (§ 6.3) ยังเป็น design intent เท่านั้น** — `proposed_not_implemented: true`: ไม่มีโค้ดใดใน `core/src/economy.rs` แยกยอดส่งกลับบริษัทผู้สร้างหรือผู้ก่อตั้งระบบ · อัตรา (`rate`) ยังไม่ตั้งและ `calibration_version: null` · การโอนนอก ledger ตรวจสอบไม่ได้
+7. **`remittance` (§ 6.3) มีโค้ดแล้ว แต่ยังบังคับใช้ไม่ได้** — `core/src/economy.rs` ทำ `transfer_gift` (โอนแบบให้เปล่า ไม่ผูก `work_contract`/`escrow`) · `bind_remittance_payees` (ผูก `publisher_organization` / `city_founder_human` แยกกัน และบังคับให้เป็นคนละบัญชี) · `remit_vatta_1`/`remit_vatta_2` (log `remittance.vatta_1` / `remittance.vatta_2` แยกกัน) · `remittance_status` คืนยอดแยกสองข้อ · **ยังบังคับใช้ไม่ได้** เพราะอัตรา (`rate`) ยังไม่ตั้ง `calibration_version: null`, การโอนนอก ledger ตรวจสอบไม่ได้ และ engine บันทึกได้แต่ไม่มีตัวบังคับว่าต้องจ่าย
 
 ---
 
