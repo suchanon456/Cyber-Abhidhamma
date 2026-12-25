@@ -77,10 +77,10 @@
       "load_code": "start",
       "load_when": "เริ่มงานใด ๆ ในโปรเจกต์นี้ครั้งแรก / ต้องการภาพรวมสถาปัตยกรรมและชั้นของระบบ",
       "status": "stable",
-      "size_bytes": 8076,
-      "relative_links": 23,
+      "size_bytes": 9165,
+      "relative_links": 26,
       "external_links": 0,
-      "local_links": 23,
+      "local_links": 26,
       "external_links_unresolved": 0,
       "summary": "แผนที่สถาปัตยกรรม: หลักการเดียว ชั้นของระบบ เส้นทางอ่านเอกสาร และสิ่งที่ยังไม่เสร็จ",
       "depends_on": []
@@ -131,10 +131,10 @@
       "load_code": "check-policy",
       "load_when": "เช็ค Policy/Governance/คะแนน/สิทธิ์ หรือออกแบบ AI alignment rule",
       "status": "draft",
-      "size_bytes": 20514,
-      "relative_links": 15,
+      "size_bytes": 20564,
+      "relative_links": 16,
       "external_links": 0,
-      "local_links": 15,
+      "local_links": 16,
       "external_links_unresolved": 0,
       "summary": "วัตรบท 7 ในฐานะ policy-as-code / AI governance",
       "depends_on": [
@@ -193,7 +193,7 @@
   },
   "counts": {
     "docs": 8,
-    "relative_links_total": 191,
+    "relative_links_total": 197,
     "external_links_total": 0,
     "external_links_unresolved_total": 0
   },
