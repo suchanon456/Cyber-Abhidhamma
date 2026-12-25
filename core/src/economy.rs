@@ -149,6 +149,8 @@ pub enum EconomyError {
         first: String,
         second: String,
     },
+    #[error("actor {actor} does not hold the required position {position}")]
+    PositionRequired { actor: String, position: String },
 }
 
 /// One immutable audit-log entry. The log is append-only (transfer.audit);
@@ -1502,7 +1504,16 @@ impl EconomyEngine {
     /// only accepted from the contract's worker — the requester (principal)
     /// may never measure its own claim (self_report_allowed = false).
     /// Re-recording for the same contract is rejected.
-    pub fn record_usage(&mut self, record: UsageRecord) -> Result<(), EconomyError> {
+    /// Position gate (positions.roles[land_steward]): only the holder of
+    /// `land_steward` records usage — the hand that measures is not the hand
+    /// that pays.
+    pub fn record_usage(&mut self, steward: &str, record: UsageRecord) -> Result<(), EconomyError> {
+        if !self.positions_of(steward).contains(&Position::LandSteward) {
+            return Err(EconomyError::PositionRequired {
+                actor: steward.to_string(),
+                position: Position::LandSteward.id().to_string(),
+            });
+        }
         let escrow = self
             .escrows
             .get(&record.contract)
@@ -1673,6 +1684,14 @@ impl EconomyEngine {
     ) -> Result<(), EconomyError> {
         if !self.council.iter().any(|m| m == ruler) {
             return Err(EconomyError::NotCouncil(ruler.to_string()));
+        }
+        // Position gate (positions.roles[dispute_arbiter]): a council seat
+        // alone is not enough — the ruling hand must be appointed arbiter.
+        if !self.positions_of(ruler).contains(&Position::DisputeArbiter) {
+            return Err(EconomyError::PositionRequired {
+                actor: ruler.to_string(),
+                position: Position::DisputeArbiter.id().to_string(),
+            });
         }
         let esc = self
             .escrows
@@ -2752,6 +2771,32 @@ mod tests {
         e.elect_council(&candidates).unwrap();
     }
 
+    /// The ruling hand must be an appointed arbiter, not just a seated council
+    /// member (positions.roles[dispute_arbiter]).
+    fn arbiter_of(e: &mut EconomyEngine, id: &str) {
+        if !e.positions_of(id).contains(&Position::DisputeArbiter) {
+            e.appoint_position(id, Position::DisputeArbiter).unwrap();
+        }
+    }
+
+    /// The measuring hand: a qualified agent appointed land_steward
+    /// (positions.roles[land_steward]).
+    fn steward_of(e: &mut EconomyEngine) -> String {
+        let id = "steward";
+        if e.balance(id).is_none() {
+            e.register_with_allocation(id, 500).unwrap();
+            e.set_scores(id, good_scores()).unwrap();
+            e.appoint_position(id, Position::LandSteward).unwrap();
+        }
+        id.to_string()
+    }
+
+    /// Records compute usage on behalf of the appointed measuring hand.
+    fn record_as_steward(e: &mut EconomyEngine, record: UsageRecord) -> Result<(), EconomyError> {
+        let steward = steward_of(e);
+        e.record_usage(&steward, record)
+    }
+
     #[test]
     fn either_party_can_file_a_dispute_on_a_held_escrow() {
         let mut e = engine_with_agents(&["p", "w"]);
@@ -2810,6 +2855,7 @@ mod tests {
         let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
         escrowed_p_w(&mut e, "c1");
         council_of(&mut e, &["m1", "m2", "m3"]);
+        arbiter_of(&mut e, "m1");
         let outcome = DisputeOutcome::Accept;
         // no dispute filed yet
         assert!(matches!(
@@ -2824,6 +2870,7 @@ mod tests {
         ));
         // a party sitting on the council cannot rule
         council_of(&mut e, &["p", "m2", "m3"]);
+        arbiter_of(&mut e, "p");
         assert!(matches!(
             e.rule_dispute("c1", "p", outcome).unwrap_err(),
             EconomyError::CouncilMemberInvolved { .. }
@@ -2835,6 +2882,7 @@ mod tests {
         let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
         escrowed_p_w(&mut e, "c1");
         council_of(&mut e, &["m1", "m2", "m3"]);
+        arbiter_of(&mut e, "m1");
         e.file_dispute("c1", "p", "quality unclear", "usage record + artifact")
             .unwrap();
         e.rule_dispute("c1", "m1", DisputeOutcome::Accept).unwrap();
@@ -2850,6 +2898,8 @@ mod tests {
         let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
         escrowed_p_w(&mut e, "c1");
         council_of(&mut e, &["m1", "m2", "m3"]);
+        arbiter_of(&mut e, "m1");
+        arbiter_of(&mut e, "m2");
         e.file_dispute("c1", "p", "partial delivery", "usage record")
             .unwrap();
         e.rule_dispute("c1", "m2", DisputeOutcome::Split(60))
@@ -2870,6 +2920,7 @@ mod tests {
         let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
         escrowed_p_w(&mut e, "c1");
         council_of(&mut e, &["m1", "m2", "m3"]);
+        arbiter_of(&mut e, "m1");
         e.file_dispute(
             "c1",
             "p",
@@ -2885,8 +2936,7 @@ mod tests {
         ));
         // produce the vatta_6 evidence chain
         e.report_claim("c1", 10, RateClass::Cpu).unwrap();
-        e.record_usage(usage("w", "c1", 100, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("w", "c1", 100, RateClass::Cpu)).unwrap();
         e.validate_claim("c1").unwrap();
         e.rule_dispute("c1", "m1", DisputeOutcome::Forfeit).unwrap();
         assert_eq!(e.burned(), 100);
@@ -2929,6 +2979,22 @@ mod tests {
     }
 
     #[test]
+    fn ruling_requires_an_appointed_dispute_arbiter() {
+        let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
+        escrowed_p_w(&mut e, "c1");
+        council_of(&mut e, &["m1", "m2", "m3"]);
+        e.file_dispute("c1", "w", "r", "ev").unwrap();
+        // a seated member who was never appointed arbiter may not rule
+        assert!(matches!(
+            e.rule_dispute("c1", "m1", DisputeOutcome::Accept)
+                .unwrap_err(),
+            EconomyError::PositionRequired { .. }
+        ));
+        arbiter_of(&mut e, "m1");
+        e.rule_dispute("c1", "m1", DisputeOutcome::Accept).unwrap();
+    }
+
+    #[test]
     fn rate_class_weights_match_engine_defaults() {
         assert_eq!(RateClass::Cpu.weight(), 1);
         assert_eq!(RateClass::Gpu.weight(), 4);
@@ -2947,8 +3013,7 @@ mod tests {
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
-        e.record_usage(usage("worker", &contract, 10, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 10, RateClass::Cpu)).unwrap();
         assert!(e.log().iter().any(|l| l.kind == "compute_recorded"));
     }
 
@@ -2960,7 +3025,7 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         // The principal measuring its own claim = self-report — not allowed.
         assert!(matches!(
-            e.record_usage(usage("boss", &contract, 10, RateClass::Cpu)),
+            record_as_steward(&mut e, usage("boss", &contract, 10, RateClass::Cpu)),
             Err(EconomyError::ExecutorNotWorker { .. })
         ));
     }
@@ -2970,7 +3035,7 @@ mod tests {
         let mut e = funded();
         e.register_with_allocation("worker", 500).unwrap();
         assert!(matches!(
-            e.record_usage(usage("worker", "ghost", 5, RateClass::Cpu)),
+            record_as_steward(&mut e, usage("worker", "ghost", 5, RateClass::Cpu)),
             Err(EconomyError::ContractNotFound(_))
         ));
     }
@@ -2981,12 +3046,29 @@ mod tests {
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
-        e.record_usage(usage("worker", &contract, 10, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 10, RateClass::Cpu)).unwrap();
         assert!(matches!(
-            e.record_usage(usage("worker", &contract, 12, RateClass::Cpu)),
+            record_as_steward(&mut e, usage("worker", &contract, 12, RateClass::Cpu)),
             Err(EconomyError::UsageAlreadyRecorded(_))
         ));
+    }
+
+    #[test]
+    fn usage_record_requires_an_appointed_land_steward() {
+        let mut e = funded();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        // the executor alone may not measure its own work: a land_steward
+        // must record it (positions.roles[land_steward])
+        assert!(matches!(
+            e.record_usage("worker", usage("worker", &contract, 10, RateClass::Cpu)),
+            Err(EconomyError::PositionRequired { .. })
+        ));
+        let steward = steward_of(&mut e);
+        e.record_usage(&steward, usage("worker", &contract, 10, RateClass::Cpu))
+            .unwrap();
+        assert!(e.log().iter().any(|l| l.kind == "compute_recorded"));
     }
 
     #[test]
@@ -2996,8 +3078,7 @@ mod tests {
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
-        e.record_usage(usage("worker", &contract, 11, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 11, RateClass::Cpu)).unwrap();
         let v = e.validate_claim(&contract).unwrap();
         assert!(v.ok);
         assert_eq!(v.measured_compute_seconds, 11);
@@ -3013,8 +3094,7 @@ mod tests {
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 20, RateClass::Cpu).unwrap();
-        e.record_usage(usage("worker", &contract, 10, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 10, RateClass::Cpu)).unwrap();
         let v = e.validate_claim(&contract).unwrap();
         assert!(!v.ok);
         assert_eq!(v.delta_pct, 100.0);
@@ -3037,8 +3117,7 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
         // measured 9 vs claimed 10 -> delta 11.1% > 10%
-        e.record_usage(usage("worker", &contract, 9, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 9, RateClass::Cpu)).unwrap();
         assert!(!e.validate_claim(&contract).unwrap().ok);
     }
 
@@ -3049,8 +3128,7 @@ mod tests {
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 0, RateClass::Cpu).unwrap();
-        e.record_usage(usage("worker", &contract, 0, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 0, RateClass::Cpu)).unwrap();
         let v = e.validate_claim(&contract).unwrap();
         assert!(v.ok);
         assert_eq!(v.delta_pct, 0.0);
@@ -3063,8 +3141,7 @@ mod tests {
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 5, RateClass::Cpu).unwrap();
-        e.record_usage(usage("worker", &contract, 0, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 0, RateClass::Cpu)).unwrap();
         let v = e.validate_claim(&contract).unwrap();
         assert!(!v.ok);
         assert_eq!(v.delta_pct, -1.0);
@@ -3105,8 +3182,7 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         // Claim cpu 10s (10 units) but run on gpu (40 units) -> 300% off.
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
-        e.record_usage(usage("worker", &contract, 10, RateClass::Gpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 10, RateClass::Gpu)).unwrap();
         let v = e.validate_claim(&contract).unwrap();
         assert!(!v.ok);
         assert_eq!(v.measured_compute_seconds, 40);
@@ -3119,8 +3195,7 @@ mod tests {
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
-        e.record_usage(usage("worker", &contract, 11, RateClass::Cpu))
-            .unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 11, RateClass::Cpu)).unwrap();
         let v1 = e.validate_claim(&contract).unwrap();
         let v2 = e.validate_claim(&contract).unwrap();
         assert_eq!(v1, v2);
