@@ -2,13 +2,15 @@
   "_meta": {
     "model_name": "Cakkavatta-10 Imperial Duties",
     "schema_version": "1.0.0",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "author": "suchanon456 / Cyber-Abhidhamma",
     "license": "Apache-2.0",
     "created": "2026-01-03",
     "status": "draft",
     "validation_state": {
       "validated_against_canonical_texts": false,
+      "pali_citations_verified": true,
+      "pali_citations_verified_note": "เฉพาะตัวบท + การนับจำนวน 10 ข้อ (DN 26 §84 + Sumaṅgalavilāsinī §84) — ไม่ได้หมายความว่า system_mapping ผ่านการพิสูจน์",
       "validated_against_dataset": false,
       "calibration_version": null,
       "usable_for_enforcement": false
@@ -17,6 +19,7 @@
     "_source": [
       "user-provided compact logic (this conversation, 2026-01-03)",
       "DN 26 Cakkavattisihanāda-sutta §84 ariya-cakkavattivatta — tipitaka.org CSCD s0103m.mul2.xml (ยืนยันจากตัวบทจริง 1.1.0)",
+      "Sumaṅgalavilāsinī (DN-a) Cakkavattiariyavattavaṇṇanā §84 — tipitaka.org CSCD s0103a.att2.xml (เทียบใน 1.2.0)",
       "spec/Vattapada-7.json (structural template)",
       "spec/Economy-Protocol.json (system_mapping layer)"
     ],
@@ -36,7 +39,7 @@
       "จำนวนวัตร = 10",
       "id ครบ cakka_1..cakka_10 เรียงตาม order",
       "ทุก id เป็น ascii ล้วน",
-      "pali ข้อ 1-10 ยืนยันจากตัวบทจริง DN 26 §84 แล้ว (ตรวจใน 1.1.0)"
+      "pali ข้อ 1-10 ยืนยันจากตัวบทจริง DN 26 §84 + เทียบอรรถกถา Sumaṅgalavilāsinī §84 แล้ว (ตรวจใน 1.2.0)"
     ]
   },
 
@@ -263,8 +266,10 @@
     {
       "id": "cakka_10",
       "order": 10,
-      "pali": "dhammaṃyeva nissāya dhammaṃ sakkaronto dhammaṃ garuṃ karonto dhammaṃ mānento dhammaṃ pūjento dhammaddhajo dhammaketu dhammādhipateyyo",
-      "pali_source": "thai_translation_only",
+      "pali": "ye ca te, tāta, vijite samaṇabrāhmaṇā madappamādā paṭiviratā khantisoracce niviṭṭhā ... te kālena kālaṃ upasaṅkamitvā paripuccheyyāsi pariggaṇheyyāsi",
+      "pali_source": "DN 26 §84 (CSCD s0103m.mul2.xml) — ข้อ 10 ตามการนับของอรรถกถา Sumaṅgalavilāsinī §84",
+      "pali_frame": "dhammaṃyeva nissāya ... dhammikaṃ rakkhāvaraṇaguttiṃ saṃvidahassu",
+      "pali_frame_note": "ประโยค dhammaddhaja… เป็นบทนำครอบทั้ง 10 ข้อ ไม่ใช่เนื้อของข้อ 10 (ยืนยันจากอรรถกถา 1.2.0)",
       "thai": "การสำรวมและยึดธรรมเป็นธงชัย — ศึกษาธรรมกับผู้รู้ ระงับความโลภ และไม่ใช้อำนาจนอกกรอบธรรม",
       "english": "Dhamma as banner — self-restraint, learning from the wise, non-expansion beyond Dhamma",
       "core_principle": "ผู้ครองบัลลังก์ที่ใช้อำนาจล้ำกรอบธรรม พังจากตัวเองก่อนศัตรูภายนอก",
@@ -277,25 +282,59 @@
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
       "references": {
-        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml)"],
+        "canonical": [
+          "DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml)",
+          "Sumaṅgalavilāsinī (DN-a) Cakkavattiariyavattavaṇṇanā §84 (CSCD s0103a.att2.xml) — นับข้อ 10 = samaṇabrāhmaṇe upasaṅkamitvā pañhapucchanaṃ"
+        ],
         "citation_status": "verified",
-        "note": "pali เติมจากตัวบทจริงใน 1.1.0 (ก่อนหน้าเป็น null เพราะแหล่งเดิมให้เฉพาะคำแปลไทย) — ยังไม่ได้เทียบอรรถกถา"
+        "note": "1.2.0: pali เปลี่ยนเป็นช่อง paripucchā ตามการนับอรรถกถา — บทนำ dhammaddhaja ย้ายไป pali_frame"
       }
     }
   ],
+
+  "atthakatha_cross_check": {
+    "source": "Sumaṅgalavilāsinī (DN-a) Cakkavattiariyavattavaṇṇanā §84 — tipitaka.org CSCD s0103a.att2.xml (อ่านตัวบทจริง)",
+    "verdict": "จำนวน 10 ตรงกัน (อรรถกถา: 'evametaṃ dasavidhaṃ hoti') แต่รายละเอียด 2 จุดต่างจากที่ spec 1.1.0 บันทึก — แก้ใน 1.2.0",
+    "agrees": [
+      "โซ่ 7 กลุ่มตรงกับตัวบทและ spec: antojanaṃ balakāyaṃ / khattiyā / anuyantā / brāhmaṇagahapatikā / negamajānapadā / samaṇabrāhmaṇā / migapakkhī",
+      "อรรถกถารวม antojana + balakāya เป็นข้อเดียว — ตรงกับ spec cakka_1 ที่ใช้ 'antojanasmiṃ balakāyasmiṃ'",
+      "ข้อ 8 = adhammakārappaṭikkhepo ตรงกับ cakka_8",
+      "ข้อ 9 = adhanānaṃ dhanānuppadānaṃ ตรงกับ cakka_9",
+      "อรรถกถาใช้รูป anuyanta- (ไม่ใช่ anuyutta-) ในการอธิบาย — หนุนรูป pali anuyantesu ของ spec",
+      "อรรถกถาขยายข้อ 7 ว่า abhayadāna (ให้ความไม่กลัว) — หนุน mapping 'rate-limit ไม่ใช่ kill'"
+    ],
+    "differs": [
+      "ข้อ 10 ในอรรถกถาคือ samaṇabrāhmaṇe upasaṅkamitvā pañhapucchanaṃ — ไม่ใช่ประโยค dhammaddhaja ที่ spec 1.1.0 บันทึกไว้",
+      "ประโยค dhammaṃyeva nissāya … dhammādhipateyyo dhammikaṃ rakkhāvaraṇaguttiṃ saṃvidahassu เป็นบทนำครอบทั้ง 10 ข้อ ไม่ใช่เนื้อข้อ 10",
+      "อรรถกถาเปิดทางนับ 12 ข้อ (dvādasavidhaṃ): แยก gahapatikā และ pakkhī ออก หรือนับการละอธรรมราคะ+วิสมโลภะ — spec ยึด 10 ตามที่อรรถกถาระบุเป็นหลัก",
+      "อรรถกถานิยาม dhamma ในที่นี้ = dasakusalakammapathadhamma ไม่ใช่ 'ธรรม' กว้าง ๆ — spec ยังไม่ได้แปลงจุดนี้เป็น policy_as_code"
+    ],
+    "commentary_detail": {
+      "cakka_1": "antojana = ตั้งบุตร-ภรรยาในสีลลังวร + ให้ของหอม/ดอกไม้ + กันอุปัทวะ; balakāya = ให้ข้าวและค่าจ้างตามเวลา",
+      "cakka_2": "อภิเษกกษัตริย์ = รัตนสมบัติ (bhadrāssājāneyyādi)",
+      "cakka_3": "อนุยันต-กษัตริย์ = ยานพาหนะสมควร",
+      "cakka_4": "พราหมณี = ไทยทานอาหาร/น้า/ผ้า; คหบดี = ข้าว/พืช/ไถ/เครื่องมือ",
+      "cakka_5": "negamā = ชาวนิคม, jānapadā = ชาวชนบท — อรรถกถาแยกสองคำนี้"
+    },
+    "page_refs": { "P": "3.0850-3.0851", "M": "3.0034-3.0035", "V": "3.0031-3.0032" }
+  },
 
   "known_gaps": [
     "pali ข้อ 1-10 ยืนยันจากตัวบทจริง DN 26 §84 แล้ว — แก้ 3 จุดไม่ตรงตำรา: ข้อ 1 antojanasmiṃ (เดิม anujanasmim), ข้อ 3 anuyantesu (เดิม anuyuntesu), ข้อ 5 negamajānapadesu (เดิม nekamajjhana-padesu)",
     "variant readings ยังไม่สรุปฉบับใดฉบับหนึ่ง: anuyantesu/anuyuttesu, dhanamanuppadeyyāsi/dhanamanuppadajjeyyāsi (CSCD แทรก (sī. syā. pī.)) — ใช้รูปหลักในตัวพิมพ์",
     "ทุก policy_as_code ประกาศ proposed_not_implemented=true — ยังไม่มีโค้ดจริงใน core/",
     "ข้อ 5, 7, 9 ต้องรอ population-level simulation ใน core/examples จึงจะวัดผลได้จริง",
+    "1.2.0: pali ข้อ 10 = ช่อง paripucchā ตามการนับอรรถกถา แต่คำแปลไทย/อังกฤษของข้อ 10 ยังรวมเนื้อ dhammaddhaja (บทนำ) ไว้ — ต้องแยกข้อความภายหลัง",
+    "อรรถกถานิยาม dhamma = dasakusalakammapathadhamma — spec ยังไม่มี policy_as_code รองรับข้อนี้",
+    "อรรถกถาเปิดทางนับ 12 ข้อ (dvādasavidhaṃ) — spec เลือกนับ 10 ตามรูปหลัก ยังไม่ได้บันทึกเหตุผลเชิงบรรณาธิการ",
     "ทั้งไฟล์: mapping_is_analogy=true — ทุกการแปลกลุ่มบุคคลเป็น stakeholder เป็นอุปมา ไม่ใช่คำอธิบายวิศวกรรมที่พิสูจน์แล้ว"
   ],
 
   "validation": {
     "status": "not_started",
     "required_before_enforcement": [
-      "(ทำแล้ว 1.1.0) ตรวจตัวบทกับ DN 26 §84 แล้วเติม pali ทั้ง 10 — ยังเหลือเทียบอรรถกถา Sumaṅgalavilāsinī",
+      "(ทำแล้ว 1.1.0) ตรวจตัวบทกับ DN 26 §84 แล้วเติม pali ทั้ง 10",
+      "(ทำแล้ว 1.2.0) เทียบอรรถกถา Sumaṅgalavilāsinī §84 — จำนวน 10 ตรง, แก้ pali ข้อ 10 ตามการนับอรรถกถา",
       "วัดผลกับ population simulation จริง เทียบ baseline ก่อนใช้ตัดสินใจอะไร",
       "กำหนดค่า calibration_version และบันทึกวิธีปรับค่า"
     ],
@@ -320,6 +359,15 @@
         "เติม pali ข้อ 8-10 จากตัวบทจริง + แก้ข้อ 1/3/5 ให้ตรงตัวบท (antojanasmiṃ / anuyantesu / negamajānapadesu)",
         "เติม references.canonical ทั้ง 10 ข้อ + citation_status = verified",
         "ยังไม่แตะ engine — policy_as_code ทั้งหมดยัง proposed_not_implemented=true"
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "changes": [
+        "เทียบอรรถกถา Sumaṅgalavilāsinī (DN-a) Cakkavattiariyavattavaṇṇanā §84 จาก CSCD s0103a.att2.xml — เพิ่ม block atthakatha_cross_check",
+        "แก้ pali ข้อ 10: เดิมยกประโยค dhammaddhaja (บทนำ) → ใช้ช่อง paripucchā ตามการนับอรรถกถา + ย้ายบทนำไป pali_frame",
+        "บันทึกว่าอรรถกถาเปิดทางนับ 12 ข้อ และนิยาม dhamma = dasakusalakammapatha ลง known_gaps",
+        "ไม่แตะ engine — policy_as_code ยัง proposed_not_implemented=true ทั้งหมด"
       ]
     }
   ]
