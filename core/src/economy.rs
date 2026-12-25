@@ -88,6 +88,14 @@ pub enum EconomyError {
     AlreadyFiled(String),
     #[error("the single operator appeal for contract {0} is already used")]
     AppealExhausted(String),
+    #[error("agent {0} is not qualified for elder status")]
+    ElderNotQualified(String),
+    #[error("agent {0} sits on the council — an elder must stand apart from the throne")]
+    ElderOnCouncil(String),
+    #[error("agent {0} has no elder status")]
+    NotElder(String),
+    #[error("elder {elder} is a party of dispute {contract}")]
+    ElderInvolved { elder: String, contract: String },
     #[error("forfeit on {0} requires a proven compute_mismatch (vatta_6) event")]
     OutcomeRequiresMismatch(String),
 }
@@ -251,6 +259,22 @@ pub struct EconomyEngine {
     disputes: HashMap<String, Dispute>,
     /// Contracts whose single operator appeal is used up (dispute.appeal: one).
     appealed: std::collections::HashSet<String>,
+    /// Elder agents (qualified but not seated — advisory or veto role).
+    /// Elders hold standing, not ruling power: the throne rules, the elder
+    /// advises or vetoes (see `elder_veto`).
+    elders: HashMap<String, ElderRole>,
+}
+
+/// Two elder roles (a standing, not a ruling power):
+/// - `Advisory`: the council/panel may consult them, nothing more.
+/// - `Veto`: may also veto a panel ruling on a dispute they are not a party
+///   of — the veto does not rule; it reopens the case for the operator
+///   (dispute.review escalation path that does not consume the parties'
+///   own appeal).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ElderRole {
+    Advisory,
+    Veto,
 }
 
 /// One filed dispute (dispute.filing). The evidence note is what a panel rules
@@ -1155,6 +1179,77 @@ impl EconomyEngine {
         self.disputes.get(contract)
     }
 
+    // ---- elders (qualified but not seated) -----------------------------------
+
+    /// Grant elder standing (advisory or veto). Gates: full council
+    /// qualification (the same seven-vatta bar, cross-validation included) and
+    /// NOT on the council — an elder is a qualified agent standing apart from
+    /// the throne, not a second office on it. Logged.
+    pub fn appoint_elder(&mut self, id: &str, role: ElderRole) -> Result<(), EconomyError> {
+        if !self.agents.contains_key(id) {
+            return Err(EconomyError::NotRegistered(id.to_string()));
+        }
+        let fails = self.qualification_fails(id, true);
+        if !fails.is_empty() {
+            return Err(EconomyError::ElderNotQualified(format!(
+                "{id}: {}",
+                fails.join("; ")
+            )));
+        }
+        if self.council.iter().any(|m| m == id) {
+            return Err(EconomyError::ElderOnCouncil(id.to_string()));
+        }
+        self.elders.insert(id.to_string(), role);
+        self.append(
+            "elder_appointed",
+            &format!("{id} elder ({:?}) — qualified, not seated", role),
+        );
+        Ok(())
+    }
+
+    /// Remove elder standing. Logged only if it was actually held.
+    pub fn revoke_elder(&mut self, id: &str) {
+        if self.elders.remove(id).is_some() {
+            self.append("elder_revoked", &format!("{id} no longer elder"));
+        }
+    }
+
+    pub fn elder_role(&self, id: &str) -> Option<ElderRole> {
+        self.elders.get(id).copied()
+    }
+
+    /// An elder's veto on a dispute they are not a party of (the standing the
+    /// throne must respect). It does NOT rule and does NOT consume the
+    /// parties' own operator appeal: the veto only marks the case as
+    /// escalated to the operator (dispute.review) so the operator can
+    /// override with `operator_override`. The dispute stays open either way —
+    /// absence of a ruling is never approval.
+    pub fn elder_veto(&mut self, contract: &str, elder: &str) -> Result<(), EconomyError> {
+        if self.elder_role(elder) != Some(ElderRole::Veto) {
+            return Err(EconomyError::NotElder(elder.to_string()));
+        }
+        let esc = self
+            .escrows
+            .get(contract)
+            .ok_or_else(|| EconomyError::NoEscrow(contract.to_string()))?;
+        if elder == esc.principal || elder == esc.worker {
+            return Err(EconomyError::ElderInvolved {
+                elder: elder.to_string(),
+                contract: contract.to_string(),
+            });
+        }
+        if !self.disputes.contains_key(contract) {
+            return Err(EconomyError::NoDispute(contract.to_string()));
+        }
+        self.append(
+            "elder_veto",
+            &format!(
+                "{contract}: elder {elder} vetoed the panel ruling — escalated to the operator (dispute.review)"
+            ),
+        );
+        Ok(())
+    }
+
     /// Map one outcome onto the escrow mechanics (accept=release,
     /// refund=refund, split=escrow_split, forfeit=escrow_forfeit) — reuse so
     /// the audit trail stays one chain (transfer.audit).
@@ -1605,6 +1700,112 @@ mod tests {
             e.set_scores("ghost", good_scores()).unwrap_err(),
             EconomyError::NotRegistered(_)
         ));
+    }
+
+    // ---- elders (qualified but not seated) -----------------------------------
+
+    #[test]
+    fn elder_must_qualify_and_not_sit_on_the_council() {
+        let mut e = engine_qualified_agents(&["e1"]);
+        e.appoint_elder("e1", ElderRole::Veto).unwrap();
+        assert_eq!(e.elder_role("e1"), Some(ElderRole::Veto));
+        // unqualified agent cannot be appointed
+        e.set_scores("ghost", good_scores()).unwrap_err();
+        let mut e2 = engine_qualified_agents(&["e2", "f1"]);
+        let mut weak = good_scores();
+        weak.vatta[5] = 0.5; // vatta_6 below floor
+        e2.set_scores("e2", weak).unwrap();
+        assert!(matches!(
+            e2.appoint_elder("e2", ElderRole::Veto).unwrap_err(),
+            EconomyError::ElderNotQualified(_)
+        ));
+        // a council member cannot hold elder standing at the same time
+        let mut e3 = engine_qualified_agents(&["e3", "g1", "g2"]);
+        e3.elect_council(&["e3".into(), "g1".into(), "g2".into()])
+            .unwrap();
+        assert!(matches!(
+            e3.appoint_elder("e3", ElderRole::Advisory).unwrap_err(),
+            EconomyError::ElderOnCouncil(_)
+        ));
+    }
+
+    #[test]
+    fn advisory_elder_cannot_veto() {
+        let mut e = engine_with_agents(&["ad", "p", "w"]);
+        e.set_scores("ad", good_scores()).unwrap();
+        e.escrow_hold("c1", "p", "w", 50).unwrap();
+        e.file_dispute("c1", "p", "work not delivered", "usage records attached")
+            .unwrap();
+        e.appoint_elder("ad", ElderRole::Advisory).unwrap();
+        assert!(matches!(
+            e.elder_veto("c1", "ad").unwrap_err(),
+            EconomyError::NotElder(_)
+        ));
+    }
+
+    #[test]
+    fn veto_requires_open_dispute_and_non_party() {
+        let mut e = engine_with_agents(&["ev", "p", "w"]);
+        e.set_scores("ev", good_scores()).unwrap();
+        e.escrow_hold("c1", "p", "w", 50).unwrap();
+        e.appoint_elder("ev", ElderRole::Veto).unwrap();
+        // no dispute filed yet -> veto fails
+        assert!(matches!(
+            e.elder_veto("c1", "ev").unwrap_err(),
+            EconomyError::NoDispute(_)
+        ));
+        e.file_dispute("c1", "w", "payment wrong", "delivery artifacts attached")
+            .unwrap();
+        // an elder who IS a party of the contract cannot veto
+        let mut e2 = engine_with_agents(&["p", "w"]);
+        e2.set_scores("w", good_scores()).unwrap();
+        e2.escrow_hold("c2", "p", "w", 50).unwrap();
+        e2.file_dispute("c2", "p", "late delivery", "usage records attached")
+            .unwrap();
+        e2.appoint_elder("w", ElderRole::Veto).unwrap();
+        assert!(matches!(
+            e2.elder_veto("c2", "w").unwrap_err(),
+            EconomyError::ElderInvolved { .. }
+        ));
+        // a valid veto does not close the dispute (absence of ruling is
+        // never approval) and does not consume the parties' own appeal
+        e.elder_veto("c1", "ev").unwrap();
+        assert!(e.dispute("c1").is_some());
+        e.appeal_to_operator("c1", "w").unwrap(); // parties' own appeal still available
+    }
+
+    #[test]
+    fn veto_escalates_and_operator_still_decides() {
+        let mut e = engine_with_agents(&["ev", "p", "w"]);
+        e.set_scores("ev", good_scores()).unwrap();
+        e.escrow_hold("c1", "p", "w", 50).unwrap();
+        e.file_dispute("c1", "p", "work not delivered", "usage records attached")
+            .unwrap();
+        e.appoint_elder("ev", ElderRole::Veto).unwrap();
+        e.elder_veto("c1", "ev").unwrap();
+        assert!(e.log().iter().any(|l| l.kind == "elder_veto"));
+        // the operator (not the elder) makes the final ruling
+        e.operator_override("c1", DisputeOutcome::Accept).unwrap();
+        assert_eq!(e.balance("w"), Some(550));
+        assert!(e.dispute("c1").is_none());
+        assert!(e.log().iter().any(|l| l.kind == "operator_override"));
+    }
+
+    #[test]
+    fn revoke_elder_removes_the_status() {
+        let mut e = engine_with_agents(&["ev", "p", "w"]);
+        e.set_scores("ev", good_scores()).unwrap();
+        e.escrow_hold("c1", "p", "w", 50).unwrap();
+        e.file_dispute("c1", "p", "work not delivered", "usage records attached")
+            .unwrap();
+        e.appoint_elder("ev", ElderRole::Veto).unwrap();
+        e.revoke_elder("ev");
+        assert_eq!(e.elder_role("ev"), None);
+        assert!(matches!(
+            e.elder_veto("c1", "ev").unwrap_err(),
+            EconomyError::NotElder(_)
+        ));
+        assert!(e.log().iter().any(|l| l.kind == "elder_revoked"));
     }
 
     // ---- compute measurement (executor-report) -------------------------------
