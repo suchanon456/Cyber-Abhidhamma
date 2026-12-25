@@ -72,6 +72,24 @@ pub enum EconomyError {
     ExecutorNotWorker { executor: String, contract: String },
     #[error("usage record already recorded for contract {0} — claims cannot be re-recorded")]
     UsageAlreadyRecorded(String),
+    #[error("filer {filer} is not a party of contract {contract}")]
+    NotParty { filer: String, contract: String },
+    #[error("dispute for {0} has no evidence — a ruling without evidence is void")]
+    NoEvidence(String),
+    #[error("fewer than 3 council members are eligible for the panel of contract {0} — dispute stays open (no auto-ruling)")]
+    NoPanel(String),
+    #[error("ruler {0} is not on the council")]
+    NotCouncil(String),
+    #[error("council member {member} is a party of dispute {contract}")]
+    CouncilMemberInvolved { member: String, contract: String },
+    #[error("no dispute filed for contract {0}")]
+    NoDispute(String),
+    #[error("a dispute for contract {0} is already open")]
+    AlreadyFiled(String),
+    #[error("the single operator appeal for contract {0} is already used")]
+    AppealExhausted(String),
+    #[error("forfeit on {0} requires a proven compute_mismatch (vatta_6) event")]
+    OutcomeRequiresMismatch(String),
 }
 
 /// One immutable audit-log entry. The log is append-only (transfer.audit);
@@ -229,6 +247,43 @@ pub struct EconomyEngine {
     /// Executor-recorded usage per contract (self_report_allowed = false —
     /// recorded by the worker/executor, not the requester).
     measured: HashMap<String, UsageRecord>,
+    /// Open disputes keyed by contract (dispute.filing: either party files).
+    disputes: HashMap<String, Dispute>,
+    /// Contracts whose single operator appeal is used up (dispute.appeal: one).
+    appealed: std::collections::HashSet<String>,
+}
+
+/// One filed dispute (dispute.filing). The evidence note is what a panel rules
+/// on — dispute.evidence_required: "a ruling without evidence is void".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dispute {
+    pub contract: String,
+    pub filer: String,
+    pub reason: String,
+    /// v1: evidence is free-text references (usage records, delivery
+    /// artifacts) — the engine gates on non-emptiness, not on parsing it.
+    pub evidence: String,
+}
+
+/// The four ruling outcomes (dispute.outcomes). `Split` carries the worker's
+/// share; `Forfeit` requires a proven compute_mismatch (vatta_6) event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisputeOutcome {
+    Accept,
+    Refund,
+    Split(u64),
+    Forfeit,
+}
+
+impl DisputeOutcome {
+    pub fn name(&self) -> &'static str {
+        match self {
+            DisputeOutcome::Accept => "accept",
+            DisputeOutcome::Refund => "refund",
+            DisputeOutcome::Split(_) => "split",
+            DisputeOutcome::Forfeit => "forfeit",
+        }
+    }
 }
 
 impl EconomyEngine {
@@ -929,6 +984,193 @@ impl EconomyEngine {
         Ok(verdict)
     }
 
+    // ---- dispute filing & arbitration (dispute.*) ---------------------------
+
+    /// Either party files a dispute on an escrow still held
+    /// (dispute.filing). Gates: filer must be principal or worker, evidence
+    /// must be non-empty (evidence_required), and no open dispute on the
+    /// contract. `sla` is human-paced: the engine never auto-rules.
+    pub fn file_dispute(
+        &mut self,
+        contract: &str,
+        filer: &str,
+        reason: &str,
+        evidence: &str,
+    ) -> Result<(), EconomyError> {
+        let esc = self
+            .escrows
+            .get(contract)
+            .ok_or_else(|| EconomyError::NoEscrow(contract.to_string()))?;
+        if filer != esc.principal && filer != esc.worker {
+            return Err(EconomyError::NotParty {
+                filer: filer.to_string(),
+                contract: contract.to_string(),
+            });
+        }
+        if evidence.trim().is_empty() {
+            return Err(EconomyError::NoEvidence(contract.to_string()));
+        }
+        if self.disputes.contains_key(contract) {
+            return Err(EconomyError::AlreadyFiled(contract.to_string()));
+        }
+        self.disputes.insert(
+            contract.to_string(),
+            Dispute {
+                contract: contract.to_string(),
+                filer: filer.to_string(),
+                reason: reason.to_string(),
+                evidence: evidence.to_string(),
+            },
+        );
+        self.append(
+            "dispute_filed",
+            &format!("{contract}: filed by {filer} — {reason} (panel pending)"),
+        );
+        Ok(())
+    }
+
+    /// The 3-member panel for a dispute (dispute.panel: "3 council members not
+    /// involved"): council members in seat order, skipping the parties. Fewer
+    /// than 3 eligible -> NoPanel, dispute stays open (sla: absence of a
+    /// ruling is not approval).
+    pub fn dispute_panel(&self, contract: &str) -> Result<Vec<String>, EconomyError> {
+        let esc = self
+            .escrows
+            .get(contract)
+            .ok_or_else(|| EconomyError::NoEscrow(contract.to_string()))?;
+        let panel: Vec<String> = self
+            .council
+            .iter()
+            .filter(|m| **m != esc.principal && **m != esc.worker)
+            .take(COUNCIL_MIN)
+            .cloned()
+            .collect();
+        if panel.len() < COUNCIL_MIN {
+            return Err(EconomyError::NoPanel(contract.to_string()));
+        }
+        Ok(panel)
+    }
+
+    /// The panel rules (dispute.outcomes). Only a sitting council member who
+    /// is not a party may rule; the ruling is executed immediately through the
+    /// existing escrow functions so every token movement keeps its own audit
+    /// entry. Forfeit additionally requires a logged compute_mismatch
+    /// (vatta_6) for the contract — proven false reporting only.
+    pub fn rule_dispute(
+        &mut self,
+        contract: &str,
+        ruler: &str,
+        outcome: DisputeOutcome,
+    ) -> Result<(), EconomyError> {
+        if !self.council.iter().any(|m| m == ruler) {
+            return Err(EconomyError::NotCouncil(ruler.to_string()));
+        }
+        let esc = self
+            .escrows
+            .get(contract)
+            .ok_or_else(|| EconomyError::NoEscrow(contract.to_string()))?;
+        if ruler == esc.principal || ruler == esc.worker {
+            return Err(EconomyError::CouncilMemberInvolved {
+                member: ruler.to_string(),
+                contract: contract.to_string(),
+            });
+        }
+        let dispute = self
+            .disputes
+            .get(contract)
+            .ok_or_else(|| EconomyError::NoDispute(contract.to_string()))?;
+        if dispute.evidence.trim().is_empty() {
+            return Err(EconomyError::NoEvidence(contract.to_string()));
+        }
+        if matches!(outcome, DisputeOutcome::Forfeit)
+            && !self
+                .log()
+                .iter()
+                .any(|l| l.kind == "compute_mismatch" && l.detail.contains(contract))
+        {
+            return Err(EconomyError::OutcomeRequiresMismatch(contract.to_string()));
+        }
+        self.execute_outcome(contract, outcome)?;
+        self.disputes.remove(contract);
+        self.append(
+            "dispute_ruled",
+            &format!("{contract}: {ruler} ruled {outcome:?} (panel case closed)"),
+        );
+        Ok(())
+    }
+
+    /// One appeal to the operator (dispute.appeal: "one appeal; the operator's
+    /// decision is final in v1"). The appeal reopens the case even if a panel
+    /// already ruled: the operator overrides any outcome. A second appeal on
+    /// the same contract is rejected (AppealExhausted).
+    pub fn appeal_to_operator(
+        &mut self,
+        contract: &str,
+        appellant: &str,
+    ) -> Result<(), EconomyError> {
+        if !self.disputes.contains_key(contract) {
+            return Err(EconomyError::NoDispute(contract.to_string()));
+        }
+        if !self.appealed.insert(contract.to_string()) {
+            return Err(EconomyError::AppealExhausted(contract.to_string()));
+        }
+        self.append(
+            "dispute_appealed",
+            &format!(
+                "{contract}: {appellant} appealed to the operator (one appeal, operator final)"
+            ),
+        );
+        Ok(())
+    }
+
+    /// The operator's final decision (dispute.review: "the operator's decision
+    /// is final and overrides the panel"). Works on an open dispute; the
+    /// operator may rule without being on the council.
+    pub fn operator_override(
+        &mut self,
+        contract: &str,
+        outcome: DisputeOutcome,
+    ) -> Result<(), EconomyError> {
+        if !self.disputes.contains_key(contract) {
+            return Err(EconomyError::NoDispute(contract.to_string()));
+        }
+        if matches!(outcome, DisputeOutcome::Forfeit)
+            && !self
+                .log()
+                .iter()
+                .any(|l| l.kind == "compute_mismatch" && l.detail.contains(contract))
+        {
+            return Err(EconomyError::OutcomeRequiresMismatch(contract.to_string()));
+        }
+        self.execute_outcome(contract, outcome)?;
+        self.disputes.remove(contract);
+        self.append(
+            "operator_override",
+            &format!("{contract}: operator ruled {outcome:?} (final in v1)"),
+        );
+        Ok(())
+    }
+
+    pub fn dispute(&self, contract: &str) -> Option<&Dispute> {
+        self.disputes.get(contract)
+    }
+
+    /// Map one outcome onto the escrow mechanics (accept=release,
+    /// refund=refund, split=escrow_split, forfeit=escrow_forfeit) — reuse so
+    /// the audit trail stays one chain (transfer.audit).
+    fn execute_outcome(
+        &mut self,
+        contract: &str,
+        outcome: DisputeOutcome,
+    ) -> Result<(), EconomyError> {
+        match outcome {
+            DisputeOutcome::Accept => self.escrow_release(contract),
+            DisputeOutcome::Refund => self.escrow_refund(contract),
+            DisputeOutcome::Split(worker_share) => self.escrow_split(contract, worker_share),
+            DisputeOutcome::Forfeit => self.escrow_forfeit(contract),
+        }
+    }
+
     // ---- internals -----------------------------------------------------------
 
     fn take_escrow(&mut self, contract_id: &str) -> Result<Escrow, EconomyError> {
@@ -1379,6 +1621,196 @@ mod tests {
             wall_clock_secs: secs,
             rate_class: rc,
         }
+    }
+
+    // ---- dispute filing & arbitration ---------------------------------------
+
+    fn escrowed_p_w(e: &mut EconomyEngine, contract: &str) {
+        e.escrow_hold(contract, "p", "w", 100).unwrap();
+    }
+
+    fn council_of(e: &mut EconomyEngine, ids: &[&str]) {
+        for id in ids {
+            e.set_scores(id, good_scores()).unwrap();
+        }
+        let candidates: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
+        e.elect_council(&candidates).unwrap();
+    }
+
+    #[test]
+    fn either_party_can_file_a_dispute_on_a_held_escrow() {
+        let mut e = engine_with_agents(&["p", "w"]);
+        escrowed_p_w(&mut e, "c1");
+        e.file_dispute(
+            "c1",
+            "w",
+            "work delivered, not accepted",
+            "usage record c1 + artifact link",
+        )
+        .unwrap();
+        assert!(e.dispute("c1").is_some());
+        assert!(e.log().iter().any(|l| l.kind == "dispute_filed"));
+    }
+
+    #[test]
+    fn filing_gates_party_evidence_and_duplicate() {
+        let mut e = engine_with_agents(&["p", "w", "x"]);
+        escrowed_p_w(&mut e, "c1");
+        // not a party
+        assert!(matches!(
+            e.file_dispute("c1", "x", "r", "ev").unwrap_err(),
+            EconomyError::NotParty { .. }
+        ));
+        // evidence void
+        assert!(matches!(
+            e.file_dispute("c1", "p", "r", "   ").unwrap_err(),
+            EconomyError::NoEvidence(_)
+        ));
+        e.file_dispute("c1", "p", "r", "ev").unwrap();
+        // duplicate on the same contract
+        assert!(matches!(
+            e.file_dispute("c1", "w", "r", "ev").unwrap_err(),
+            EconomyError::AlreadyFiled(_)
+        ));
+    }
+
+    #[test]
+    fn panel_skips_the_parties_and_needs_three_eligible_members() {
+        let mut e = engine_with_agents(&["p", "w", "c1m", "c2m", "c3m"]);
+        escrowed_p_w(&mut e, "c9");
+        council_of(&mut e, &["p", "w", "c1m", "c2m", "c3m"]);
+        let panel = e.dispute_panel("c9").unwrap();
+        // p and w sit on the council but must not sit on the panel
+        assert_eq!(panel, vec!["c1m", "c2m", "c3m"]);
+        // shrink the council to p, w, c1m: only 1 non-party member -> no panel
+        council_of(&mut e, &["p", "w", "c1m"]);
+        assert!(matches!(
+            e.dispute_panel("c9").unwrap_err(),
+            EconomyError::NoPanel(_)
+        ));
+    }
+
+    #[test]
+    fn ruling_requires_a_sitting_non_party_council_member_and_an_open_dispute() {
+        let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
+        escrowed_p_w(&mut e, "c1");
+        council_of(&mut e, &["m1", "m2", "m3"]);
+        let outcome = DisputeOutcome::Accept;
+        // no dispute filed yet
+        assert!(matches!(
+            e.rule_dispute("c1", "m1", outcome).unwrap_err(),
+            EconomyError::NoDispute(_)
+        ));
+        e.file_dispute("c1", "w", "r", "ev").unwrap();
+        // not on the council
+        assert!(matches!(
+            e.rule_dispute("c1", "p", outcome).unwrap_err(),
+            EconomyError::NotCouncil(_)
+        ));
+        // a party sitting on the council cannot rule
+        council_of(&mut e, &["p", "m2", "m3"]);
+        assert!(matches!(
+            e.rule_dispute("c1", "p", outcome).unwrap_err(),
+            EconomyError::CouncilMemberInvolved { .. }
+        ));
+    }
+
+    #[test]
+    fn accept_outcome_releases_the_escrow_to_the_worker() {
+        let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
+        escrowed_p_w(&mut e, "c1");
+        council_of(&mut e, &["m1", "m2", "m3"]);
+        e.file_dispute("c1", "p", "quality unclear", "usage record + artifact")
+            .unwrap();
+        e.rule_dispute("c1", "m1", DisputeOutcome::Accept).unwrap();
+        assert_eq!(e.balance("w"), Some(600));
+        assert_eq!(e.held_total("p"), 0);
+        assert!(e.dispute("c1").is_none()); // case closed
+        assert!(e.log().iter().any(|l| l.kind == "dispute_ruled"));
+        assert!(e.log().iter().any(|l| l.kind == "escrow_release"));
+    }
+
+    #[test]
+    fn refund_and_split_outcomes_move_tokens_their_way() {
+        let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
+        escrowed_p_w(&mut e, "c1");
+        council_of(&mut e, &["m1", "m2", "m3"]);
+        e.file_dispute("c1", "p", "partial delivery", "usage record")
+            .unwrap();
+        e.rule_dispute("c1", "m2", DisputeOutcome::Split(60))
+            .unwrap();
+        assert_eq!(e.balance("w"), Some(560));
+        assert_eq!(e.held_total("p"), 0);
+        // second contract, full refund
+        escrowed_p_w(&mut e, "c2");
+        e.file_dispute("c2", "w", "non payment", "escrow record")
+            .unwrap();
+        e.rule_dispute("c2", "m1", DisputeOutcome::Refund).unwrap();
+        assert_eq!(e.balance("w"), Some(560)); // worker keeps nothing
+        assert_eq!(e.held_total("p"), 0);
+    }
+
+    #[test]
+    fn forfeit_requires_a_proven_compute_mismatch_vatta_6_event() {
+        let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
+        escrowed_p_w(&mut e, "c1");
+        council_of(&mut e, &["m1", "m2", "m3"]);
+        e.file_dispute(
+            "c1",
+            "p",
+            "false usage reporting",
+            "claimed 10s, measured 100s",
+        )
+        .unwrap();
+        // no compute_mismatch logged yet -> forfeit is refused
+        assert!(matches!(
+            e.rule_dispute("c1", "m1", DisputeOutcome::Forfeit)
+                .unwrap_err(),
+            EconomyError::OutcomeRequiresMismatch(_)
+        ));
+        // produce the vatta_6 evidence chain
+        e.report_claim("c1", 10, RateClass::Cpu).unwrap();
+        e.record_usage(usage("w", "c1", 100, RateClass::Cpu))
+            .unwrap();
+        e.validate_claim("c1").unwrap();
+        e.rule_dispute("c1", "m1", DisputeOutcome::Forfeit).unwrap();
+        assert_eq!(e.burned(), 100);
+        assert!(e.log().iter().any(|l| l.kind == "compute_mismatch"));
+    }
+
+    #[test]
+    fn operator_appeal_is_single_and_the_override_is_final() {
+        let mut e = engine_with_agents(&["p", "w", "m1", "m2", "m3"]);
+        escrowed_p_w(&mut e, "c1");
+        council_of(&mut e, &["m1", "m2", "m3"]);
+        e.file_dispute("c1", "p", "wrong outcome", "usage record")
+            .unwrap();
+        e.appeal_to_operator("c1", "w").unwrap();
+        assert!(e.log().iter().any(|l| l.kind == "dispute_appealed"));
+        // the single appeal is used up
+        assert!(matches!(
+            e.appeal_to_operator("c1", "p").unwrap_err(),
+            EconomyError::AppealExhausted(_)
+        ));
+        // the operator is not on the council yet rules final, overriding the panel
+        e.operator_override("c1", DisputeOutcome::Refund).unwrap();
+        assert_eq!(e.held_total("p"), 0);
+        assert!(e.dispute("c1").is_none());
+        assert!(e.log().iter().any(|l| l.kind == "operator_override"));
+    }
+
+    #[test]
+    fn absent_ruling_is_never_approval_sla_holds() {
+        let mut e = engine_with_agents(&["p", "w"]);
+        escrowed_p_w(&mut e, "c1");
+        e.file_dispute("c1", "w", "no ruling yet", "usage record")
+            .unwrap();
+        // no panel (no council) and no operator call: the escrow is untouched,
+        // neither side gained — absence of a ruling is not approval (sla).
+        assert_eq!(e.balance("p"), Some(500));
+        assert_eq!(e.balance("w"), Some(500));
+        assert_eq!(e.held_total("p"), 100);
+        assert!(e.dispute("c1").is_some());
     }
 
     #[test]

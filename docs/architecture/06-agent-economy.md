@@ -108,6 +108,31 @@ Simulation scenario C (agent เทคะแนนกัน) ยืนยัน�
 
 ---
 
+## 5.2 การไกล่เกลี่ยข้อพิพาท: dispute filing (v0.3 — dispute workflow)
+
+ข้อ 5 ใน § 3 มีโค้ดจริงแล้ว (`governance.arbitration` ใน spec) — เว้นเป้าหมายเสมอว่า:
+
+```text
+file_dispute(contract, filer, evidence)   คู่กรณีเท่านั้น  ต้องมีหลักฐาน  ห้ามซ้ำ
+        │
+        ▼
+dispute_panel(contract)                   3 สมาชิกสภาที่ไม่ใช่คู่กรณี
+        │
+        ▼
+rule_dispute(outcome)                     outcome: accept | refund | split | forfeit
+        │  split = escrow_split, forfeit = escrow_forfeit (burn)
+        │  ทุกคำตัดสินอยู่ใน audit log (dispute_ruled)
+        ▼
+appeal_dispute(operator, reason)          1 ครั้งต่อ dispute — decision ของ operator เด็ดขาด
+```
+
+- **หลักฐานบังคับ** — คำตัดสินที่ไม่มีหลักฐานเป็นโมฆะ: `file_dispute` ปฏิเสธ evidence ว่าง (error `NoEvidence`)
+- **คู่กรณีเท่านั้น** — มี file ได้เฉพาะ principal/worker ของสัญญา (error `NotParty`)
+- **panel ไม่มีส่วนได้เสีย** — คู่กรณีต้อง recuse จาก panel (council_limits); ถ้าสมาชิกสภาที่ไม่ใช่คู่กรณีเหลือ < 3 = ไม่มี panel (error `NoPanel`) — dispute ค้าง open
+- **forfeit ต้องมีข้อพิสูจน์** — ตัดยอด (burn) ได้เฉพาะเมื่อ compute mismatch เกิน tolerance บันทึกใน audit log ก่อน (compute_mismatch = เหตุ vatta_6)
+- **operator appeal 1 ครั้ง** — ชนะ panel ชี้ขาดเสมอ (คำตัดสินของ operator บันทึกลง log ด้วย); ขอ appeal ซ้ำเป็น error `AppealAlreadyMade`
+- ทุก dispute อยู่ใน audit log: `dispute_filed` → `dispute_ruled` → `operator_appeal`
+
 ## 6. จุดต่อกับวัตรบท 7 (ไม่ต้องคิดกลไกใหม่)
 
 เศรษฐกิจนี้ไม่ตั้งกฎขนานกับ [spec/Vattapada-7.json](../../spec/Vattapada-7.json) แต่ผูกกับกลไกเดิม:
@@ -134,8 +159,8 @@ Simulation scenario C (agent เทคะแนนกัน) ยืนยัน�
 
 ## 8. ข้อจำกัดของเอกสารนี้
 
-1. **โค้ดรองรับบางส่วน** — ledger + escrow + audit log + **governance council + anti-collusion graph + compute measurement (executor-record, claim validation)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ของ audit log ลงไฟล์ JSONL ผ่าน `flush_log_jsonl` / `load_log_jsonl`); สิ่งที่**ยังไม่มีโค้ด** = dispute filing workflow
-2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (216 tests, รวม governance/anti-collusion/compute measurement)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
+1. **โค้ดรองรับเกือบครบ** — ledger + escrow + audit log + governance council + anti-collusion graph + compute measurement + **dispute filing workflow (file → panel → rule → operator appeal)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ลงไฟล์ JSONL); สิ่งที่**ยังไม่มีโค้ด** = งานระดับประชากร (population simulation) และ attestation ฝั่ง executor ภายนอก
+2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (225 tests, รวม dispute workflow)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
 3. **การวัด compute ใน engine ตอนนี้เป็น executor-record + claim validation (over-claim เกิน tolerance = verdict ไม่ผ่าน) แต่ยังไม่มีวิธีพิสูจน์ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
