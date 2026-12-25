@@ -180,7 +180,7 @@ operator ตัดสินตาม review path ของ spec เดิม (�
 
 ### 6.2 ชั้นล่างของข้อ 8-10: แก้ว 7 (ratana) เป็นตัวชี้วัดการรับรอง (v1.3.0)
 
-จักรวรรดิวัตร 10 บอก "ต้องทำอะไร" แต่ไม่บอก "จะรู้ได้อย่างไรว่าทำแล้ว" — ตัวบทตอบด้วย**แก้ว 7** (§81/§84: `sattaratanasamannāgato`) ซึ่งเป็นชุดหลักฐานที่มีสองชั้นในตัว:
+จักรวรรดิวัตร 10 บอก "ต้องทำอะไร" แต่ไม่บอก "จะรู้ได้อย่างไรว่าทำแล้ว" — ตัวบทตอบด้วย**แก้ว 7** (§81/§84: `sattaratanasamannāgato`) ซึ่งเป็นชุดหลักฐานที่มีสองชั้นในตัว เก็บเป็น block [`ratana_attestation`](../../spec/Cakkavatta-10.json#L297-L410) ใน [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) v1.3.0:
 
 ```text
 ชั้นระบบ (2) — ไม่ใช่สิ่งมีชีวิต     ชั้น agent (5) — สิ่งมีชีวิต
@@ -200,6 +200,22 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 - ต้นแบบอัลกอริทึม: [`core/examples/sim_ratana.py`](../../core/examples/sim_ratana.py) — มี self-test ในไฟล์ (`python core/examples/sim_ratana.py`); threshold ทั้ง 7 เป็นค่าตั้งต้น **ยังไม่ calibrate**
 
 > ⚠️ อุปมา ไม่ใช่คำสอน: "เม็ดมณี = audit log" / "ช้างแก้ว = throughput" เป็นการแปลงของ authors · `itthiratana` ในฐานะ "attention" มีนัย gendered — ห้ามใช้เป็นเกณฑ์ตัดสินบุคคล
+
+#### 6.2.1 จุดอ้างอิงตรงใน spec
+
+ทุกข้อความใน § 6.2 ชี้ไปที่ block เดียวกันคือ `ratana_attestation` ใน [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json#L297-L410) **บรรทัด L297–L410 ของ v1.3.0** — ไฟล์ `.json` ไม่มี heading ให้ GitHub กระโดดได้เอง ลิงก์จึงใช้ line anchor (`#L…`) จุดตรงไปที่ key นั้นโดยตรง ไม่ใช่ชี้ที่หัวไฟล์:
+
+| ข้อความใน § 6.2 | key ใน spec | ลิงก์ตรงจุด |
+|---|---|---|
+| แก้ว 7 เรียงตาม §81 + ชั้น system/agent (`layer`, `living`) | `ratana_attestation.ratana_7` | [`#L325-L397`](../../spec/Cakkavatta-10.json#L325-L397) |
+| ระบบต้องผ่านก่อน agent (วงล้อไม่หมุน = ไม่ประเมิน) | `ratana_attestation.qualification_rule.system_before_agent` | [`#L400`](../../spec/Cakkavatta-10.json#L400) |
+| พยานอิสระ ≥ 2 ราย (ข้อ 7 = `sattamaṃ`) | `ratana_attestation.ratana_7[6]` = `parinayakaratan` | [`#L387-L396`](../../spec/Cakkavatta-10.json#L387-L396) |
+| โซ่เหตุความเสื่อม §91 (`dāliddiya` → ลักทรัพย์) | `ratana_attestation.causal_correction.decline_chain` | [`#L314-L319`](../../spec/Cakkavatta-10.json#L314-L319) |
+| `osakkati` ไม่ผูกกับ `adhammakāro` + วลีที่ค้นแล้วไม่พบ | `ratana_attestation.causal_correction` | [`#L312-L324`](../../spec/Cakkavatta-10.json#L312-L324) |
+| pali ที่ใช้อ้าง (§81/§84/§89 + อรรถกถา) | `ratana_attestation.pali_source` | [`#L307-L311`](../../spec/Cakkavatta-10.json#L307-L311) |
+| threshold ยังไม่ calibrate / ยังไม่ใช่โค้ด engine | `design_status` + `known_limits` | [`#L299-L306`](../../spec/Cakkavatta-10.json#L299-L306) · [`#L404-L409`](../../spec/Cakkavatta-10.json#L404-L409) |
+
+> **Line anchor จะเลื่อนถ้าไฟล์ถูกแก้** — เลขบรรทัดผูกกับ v1.3.0 (504 บรรทัด) ตรวจได้ด้วย `python -X utf8 scratch_paper/probe_anchor_check.py` (brace-match กับ spec/Cakkavatta-10.json แล้วเทียบทุก anchor ว่าเป็น extent ของ key ในคอลัมน์ที่สองจริง); ถ้าเลขไม่ตรง แก้ที่ตารางนี้ที่เดียว
 
 ---
 
@@ -231,4 +247,4 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 - [02-security.md](./02-security.md) — No Sovereign Admin, กรรม = ledger (§ 4)
 - [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — กติกาเต็มแบบ machine-readable
 - [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) — ring threshold ที่ gate ผู้ทำธุรกรรม
-- [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) — จักรวรรดิวัตร 10: หน้าที่ผู้ครองบัลลังก์ต่อประชากร + ratana attestation (v1.3.0, pali ยืนยันจาก DN 26 §81/§84/§89/§91)
+- [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) — จักรวรรดิวัตร 10: หน้าที่ผู้ครองบัลลังก์ต่อประชากร + ratana attestation (v1.3.0, pali ยืนยันจาก DN 26 §81/§84/§89/§91) · block [`ratana_attestation` (L297–L410)](../../spec/Cakkavatta-10.json#L297-L410)

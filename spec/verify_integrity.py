@@ -395,7 +395,11 @@ def main() -> int:
                 t = target.strip()
                 if not t or t.startswith(("http://", "https://", "#", "mailto:")):
                     continue
-                resolved = os.path.normpath(os.path.join(arch_dir, t))
+                # fragment (#anchor) ไม่ใช่ส่วนของ path — ตัดทิ้งก่อนตรวจว่ามีไฟล์จริง
+                path_part = t.split("#", 1)[0]
+                if not path_part:
+                    continue
+                resolved = os.path.normpath(os.path.join(arch_dir, path_part))
                 if not os.path.exists(resolved):
                     unresolved += 1
             total_unresolved += unresolved
