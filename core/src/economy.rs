@@ -1707,8 +1707,8 @@ mod tests {
         assert_eq!(st.vatta_1, 0);
         assert_eq!(st.vatta_2, 25);
         assert!(!st.both_paid());
-        assert_eq!(e.balance("acme_org"), Some(500)); // the org received nothing
-        // the payee role is in the log, so the two are distinguishable afterwards
+        // the org received nothing this round
+        assert_eq!(e.balance("acme_org"), Some(500));
         let entry = e
             .log()
             .iter()
@@ -1733,8 +1733,10 @@ mod tests {
     #[test]
     fn remittance_does_not_touch_ring_or_scores() {
         let mut e = remittance_engine();
-        let mut scores = Scores::default();
-        scores.vatta = [0.9; 7];
+        let scores = Scores {
+            vatta: [0.9; 7],
+            ..Scores::default()
+        };
         e.set_scores("agent", scores).unwrap();
         let scores_before = e.scores.get("agent").cloned();
         let ring_before = e.agents.get("agent").unwrap().ring;
