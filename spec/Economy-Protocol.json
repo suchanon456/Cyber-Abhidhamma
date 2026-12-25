@@ -1,8 +1,8 @@
 {
   "_meta": {
     "name": "Economy-Protocol",
-    "version": "0.5.0-draft",
-    "status": "v0.5 draft — ledger, escrow, gift/remittance and treasury reserve are implemented in core/src/economy.rs; population-level simulation, council-run minting and off-ledger verification are not",
+    "version": "0.6.0-draft",
+    "status": "v0.6 draft — ledger, escrow, gift/remittance and treasury reserve are implemented in core/src/economy.rs; the compute-land layer (units.compute_land / units.compute_yield) is spec + document only and adds no engine type; population-level simulation, council-run minting and off-ledger verification are not implemented",
     "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; agents may themselves govern and administer the economy when they meet the Vattapada-7 qualification (governance section). Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
@@ -12,6 +12,8 @@
       "Token is not money: it is a capped credit that only circulates between agents, cannot be exchanged on any market and is never redeemed to an agent for cash (see reserve).",
       "Token is not unbacked either: human money held in the treasury reserve is the gold in the vault and token is the note drawn against it (reserve.backing_gate) — no token may be issued that the vault does not cover.",
       "Compute is not reserve: compute is the rice that feeds the agent, consumed by work and never holdable as backing.",
+      "Hardware is not compute: GPU, RAM, CPU and the processing system around them are the land the rice grows on — capacity that yields compute but is never counted in a balance, transferred, or held as backing (units.compute_land).",
+      "Land is not value: the compute-land layer carries no ledger value and no price. An agent's access to it is a revocable capability of the operator, not an asset it owns, sells or borrows against (units.compute_land.properties).",
       "Foundation access rights and dispute arbitration are held by the operator; qualified agents may co-govern and administer under the governance section, but the frame itself (caps, protocol amendments) stays with the operator.",
       "Agents may transact autonomously within the rules; they may never expand their own ceiling or create resources beyond the cap."
     ],
@@ -34,10 +36,58 @@
     },
     "compute": {
       "role": "exchangeable resource",
+      "grows_on": "compute_land",
       "measurement": "measured, not claimed: wall-clock seconds x agreed rate class (cpu|gpu|memory), recorded by the executor, not the requester",
       "unit": "compute_seconds (weighted by rate_class)",
       "self_report_allowed": false,
       "proof": "executor emits a signed usage record per job; mismatch between claimed and measured usage is a vatta_6 event"
+    },
+    "compute_land": {
+      "role": "productive capacity — the ground that yields compute; not a currency and not a unit of account",
+      "analogy": "GPU, RAM, CPU and the processing system around them are the land: the land itself is never eaten, but the rice (compute) grows on it",
+      "measurement": "capacity, not consumption: never counted in compute_seconds, never held in an agent balance, never drawn from the treasury",
+      "hardware_binding": {
+        "pathavi": "storage (SSD/NVMe): holds and supports the working set",
+        "apo": "RAM / memory bus: cohesion — holds what is being processed",
+        "tejo": "CPU / GPU / PMIC: heat — cooks the work and gives the energy of computation",
+        "vayo": "network / PCIe / clock / fan: motion — carries the work in and out"
+      },
+      "hardware_binding_source": "spec/Rupa-Structure-Silicon.json categories[0] 'มหาภูตรูป 4 — Mahabhuta' (rupas pathavi/apo/tejo/vayo)",
+      "hardware_binding_is_analogy": true,
+      "properties": {
+        "has_balance": false,
+        "transferable": false,
+        "mintable": false,
+        "per_agent_cap": false,
+        "backs_token": false,
+        "counted_in_supply": false,
+        "value_in_ledger": false
+      },
+      "why_not_value": "land is not wealth in this protocol: it yields compute but carries no ledger value — an agent cannot sell it, hoard it as backing, borrow against it, or be paid in it",
+      "ownership": "the operator/foundation provides the ground; an agent's access to it is a revocable capability (hard_limits.rules), not an asset",
+      "gap_declared": "land with no rate class yet: pathavi (storage) and vayo (network) — RateClass is cpu|gpu|memory only; this is a declared gap, not a yield of zero",
+      "unresolved": {
+        "valuation": "no price per GPU-hour or per unit of capacity is defined anywhere, and none is invented here: pricing the land would turn capacity into an asset, which this block forbids",
+        "capacity_measurement": "v1 measures consumption (compute_seconds), never available capacity — there is no saturation, queue or headroom accounting",
+        "calibration_version": null
+      },
+      "usable_for_enforcement": false
+    },
+    "compute_yield": {
+      "definition": "how many compute_seconds one wall-clock second of work yields on a given kind of land (rate class) — the productivity of the ground, not a price of it",
+      "coefficients": {
+        "cpu": 1,
+        "gpu": 4,
+        "memory": 2
+      },
+      "coefficients_source": "core/src/economy.rs RateClass::weight() — engine defaults; no canonical text fixes these numbers",
+      "formula": "compute_seconds = wall_clock_secs x compute_yield.coefficients[rate_class]",
+      "rate_class_is_land_kind": "rate_class names the kind of ground the work ran on (cpu|gpu = tejo, memory = apo); the coefficient says how much rice that ground gives per second — it does not say what the ground is worth",
+      "not_a_price": "a higher coefficient is not a higher land value and grants no extra token: the yield only scales the measured usage that escrow and dispute already price, nothing more",
+      "unresolved": {
+        "basis": "the coefficients are implementer defaults, not measured from any hardware — no benchmark run backs them",
+        "calibration_version": null
+      }
     },
     "attention": {
       "role": "reputation signal, not currency",
@@ -58,11 +108,12 @@
 
   "reserve": {
     "concept": "the token in the agent world is a claim on real human money; the human money held in the treasury is what the token is drawn against, the way a country keeps gold in its vault. The human needs gold in the vault so the people trust the note; the agent system needs human money in the treasury so the token means something",
-    "operator_rule": "the three units are not the same kind of thing, and mixing them is the failure to avoid: human money = the gold, token = the note, compute = the rice",
+    "operator_rule": "the layers are not the same kind of thing, and mixing them is the failure to avoid: processing hardware (GPU, RAM, CPU) = the land, compute = the rice grown on the land, token = the note, human money = the gold in the vault. The rice is eaten, the land is not; the note is not the gold",
     "units": {
       "human_money": "real money of the human operator, held in the treasury; not an agent balance, has no per-agent cap, is not transferable between agents",
       "token": "the on-ledger note drawn against the treasury; the only unit agents transact in",
-      "compute": "the rice: consumed by work, never held as backing — compute cannot back a token because it spoils when it is not eaten"
+      "compute": "the rice: consumed by work, never held as backing — compute cannot back a token because it spoils when it is not eaten",
+      "compute_land": "the land: GPU/RAM/CPU capacity that yields compute (units.compute_land) — not in the treasury, cannot back a token, has no balance anywhere, is never deposited or withdrawn"
     },
     "tokens_per_human_money_unit": 1,
     "parity_note": "1:1 in v1 — a policy decision of the operator, not derivable from any text (see unresolved.parity)",
@@ -322,6 +373,11 @@
     "no inter-foundation transfer or bridge",
     "no council power over the protocol frame (caps, amendments) — operator only",
     "no futures, credit beyond escrow, or borrowing against future work",
-    "no smart-contract execution — contracts are data checked by the engine, not self-executing code"
+    "no smart-contract execution — contracts are data checked by the engine, not self-executing code",
+    "no hardware accounting and no capacity market — GPU/RAM/CPU is land (units.compute_land), not a ledger unit: capacity is not priced, not traded, not used as backing; only the compute grown on it is measured",
+    "no land value and no land-backed credit — compute_land.properties.value_in_ledger and .backs_token are both false, so capacity can never enlarge an agent's headroom or cover a token",
+    "no capacity measurement — v1 cannot report available, saturated or idle capacity; a job is measured after the fact, in compute_seconds consumed",
+    "no yield recalibration path — units.compute_yield.coefficients are fixed engine defaults with calibration_version null; changing them changes every measured usage, so they must not be tuned silently",
+    "no yield for storage (pathavi) or network (vayo) — land without a rate class stays a declared gap, not a zero-yield land"
   ]
 }

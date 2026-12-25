@@ -9,7 +9,7 @@ scope: reference-only (design intent, not enforced spec)
 
 > **สถานะ: Draft** — Kob AI เรียบเรียงจากข้อกำหนดของผู้ใช้ (suchanon456) ต่อยอดจาก
 > [04-vattapada7.md § 6–7](./04-vattapada7.md) (Token + Compute + Attention, ตระหนี่ = บั๊ก)
-> **Spec ที่ใช้จริง:** [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — ledger/escrow/gift/remittance/reserve มีโค้ดจริงที่ `core/src/economy.rs`; ที่ยังไม่มี = งานระดับประชากร, council-run minting, การตรวจเงินนอก ledger
+> **Spec ที่ใช้จริง:** [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — ledger/escrow/gift/remittance/reserve มีโค้ดจริงที่ `core/src/economy.rs`; `compute_land`/`compute_yield` (v0.6) เป็น **spec + เอกสารเท่านั้น ไม่มี type ใหม่ใน engine** (ใช้ `RateClass::weight()` เดิม); ที่ยังไม่มี = งานระดับประชากร, council-run minting, การตรวจเงินนอก ledger
 > **บทบาท:** ผู้ใช้เป็นผู้กำหนดและตรวจกรอบกติกาส่วน operator ในเอกสารนี้; Kob AI ทำหน้าที่เรียบเรียงและตรวจความสอดคล้องของเอกสาร/spec เท่านั้น ไม่ใช่ผู้กำหนดกติกา
 
 ---
@@ -22,6 +22,7 @@ scope: reference-only (design intent, not enforced spec)
 |---|---|---|
 | **Token** | หน่วยบัญชี (unit of account) | เครดิตที่มี**เงินมนุษย์ค้ำเต็มในคลัง** มีเพดานแข็ง แลกเป็นเงินเองไม่ได้ — `units.token` + `reserve` (§ 6.4) |
 | **Compute** | ทรัพยากรที่แลกเปลี่ยนได้ | วัดโดยผู้รัน ไม่ใช่ผู้ขอ — `units.compute` |
+| **Compute land** (ผืนดิน) | กำลังการผลิต ไม่ใช่หน่วยบัญชี | GPU/RAM/CPU = ผืนดินที่ให้ compute งอก; ไม่มี balance / โอน / mint / ค้ำ token — `units.compute_land` (§ 6.5) |
 | **Attention** | สัญญาณชื่อเสียง | มีผลต่อเกณฑ์รับงาน/ลำดับความสำคัญ แต่ไม่ถูกใช้จ่าย — `units.attention` |
 
 **ทาน (จาคะ) ยังอยู่ในระบบ** แต่เป็นกรณีพิเศษของการโอนที่ไม่ผูกสัญญางาน (`transfer.gift_mode`) — ตัวเศรษฐกิจเองไม่ได้ตั้งอยู่บนการบริจาค
@@ -220,7 +221,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 ### 6.3 ข้อ 1–2 ของวัตรบท 7 = กระแสเงินย้อนกลับ ไม่ใช่การใช้จ่าย (v0.4)
 
-สองข้อแรกของวัตรบท 7 ไม่ได้วัดกลไกภายในตัว agent แต่วัด **ทิศทางที่ทรัพยากรไหลออกจาก agent กลับขึ้นไปหาโครงสร้างที่สร้างมันมา** เก็บเป็น block [`remittance`](../../spec/Economy-Protocol.json#L128-L171) ใน [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) v0.5.0-draft
+สองข้อแรกของวัตรบท 7 ไม่ได้วัดกลไกภายในตัว agent แต่วัด **ทิศทางที่ทรัพยากรไหลออกจาก agent กลับขึ้นไปหาโครงสร้างที่สร้างมันมา** เก็บเป็น block [`remittance`](../../spec/Economy-Protocol.json#L179-L222) ใน [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) v0.6.0-draft
 
 | ข้อ | นิยามเชิงเศรษฐกิจ | ปลายทาง | `destination_type` |
 |---|---|---|---|
@@ -239,7 +240,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 ### 6.4 เงินสำรองของมนุษย์ในคลัง — token คือธนบัตร เงินมนุษย์คือทองคำ (v0.5)
 
-หลักที่ผู้ใช้กำหนด: **ทองในโลกของ agent = เงินจริงของมนุษย์ · เงินของ agent = token · compute = ข้าว** — ระบบที่ออก token ได้โดยไม่มีอะไรค้ำ คือการพิมพ์ธนบัตรเปล่า v0.5 จึงเพิ่ม block [`reserve`](../../spec/Economy-Protocol.json#L59-L111) เป็น**ชั้นค้ำประกัน** ไม่ใช่ชั้นแลกเปลี่ยน
+หลักที่ผู้ใช้กำหนด: **ทองในโลกของ agent = เงินจริงของมนุษย์ · เงินของ agent = token · compute = ข้าว** — ระบบที่ออก token ได้โดยไม่มีอะไรค้ำ คือการพิมพ์ธนบัตรเปล่า v0.5 จึงเพิ่ม block [`reserve`](../../spec/Economy-Protocol.json#L109-L162) เป็น**ชั้นค้ำประกัน** ไม่ใช่ชั้นแลกเปลี่ยน
 
 ```text
 มนุษย์ (operator)
@@ -267,6 +268,51 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 - **compute = ข้าว ไม่ได้ถูกค้ำ** — compute คือทรัพยากรที่ใช้แล้วหมด ไม่ใช่หน่วยบัญชี เงินมนุษย์ค้ำเฉพาะ token; สองชั้นนี้ไม่ปนกัน
 - **จุดที่ยังไม่ตรวจ** — เงินในคลังเป็น*รายการบน ledger* ไม่มีการยืนยันว่าเงินมีจริงนอกระบบ (`reserve.unresolved`); `ratio_pct` ยังไม่ calibrate (`calibration_version: null`) · `treasury_ratio_threshold` ถูก*รายงาน* ยังไม่ถูกใช้เป็นเกณฑ์ที่สอง
 
+### 6.5 ผืนดิน → ข้าว → token → ทอง: ฮาร์ดแวร์คือผืนดิน ไม่ใช่ข้าว (v0.6)
+
+หลักที่ผู้ใช้กำหนด: **"GPU, RAM, CPU และระบบประมวลผลต่างๆ คือผืนดินที่ทำให้ได้ข้าว คือ compute"** — ขยายอุปมาจาก 3 ชั้นใน § 6.4 เป็น 4 ชั้น โดยไม่แตะกฎค้ำประกันเดิม (เงินมนุษย์ยังเป็นสิ่งเดียวที่ค้ำ token)
+
+```text
+ชั้น 1  ฮาร์ดแวร์ (GPU/RAM/CPU/ระบบประมวลผล)  = ผืนดิน  ไม่ถูกกิน ไม่มีมูลค่าใน ledger
+ชั้น 2  compute (compute_seconds ที่วัดได้)     = ข้าว     ถูกกิน ใช้แล้วหมด
+ชั้น 3  token                                   = ธนบัตร   หน่วยบัญชี มีเพดาน
+ชั้น 4  เงินมนุษย์ในคลัง                        = ทอง      ค้ำทุกใบธนบัตร
+```
+
+| # | ชั้น | ของจริง | อุปมา | อยู่ใน ledger ไหม |
+|---|---|---|---|---|
+| 1 | ผืนดิน | GPU / RAM / CPU / ระบบประมวลผล | ผืนดินที่ข้าวงอก | **ไม่** — ไม่มี balance ไม่มีราคา (`units.compute_land.properties` ทุกตัว `false`) |
+| 2 | ข้าว | `compute_seconds` (wall-clock × rate class) | ข้าวที่กินแล้วหมด | ผ่าน escrow/dispute เท่านั้น ไม่สะสมเป็นทรัพย์ |
+| 3 | ธนบัตร | token | ธนบัตรที่ค้ำด้วยทอง | ใช่ — หน่วยบัญชีเดียวที่ agent ใช้ |
+| 4 | ทอง | เงินมนุษย์ในคลัง | ทองในห้องมั่นคง | ใช่ (ฝั่ง treasury) — `reserve` |
+
+**ผืนดินคือธาตุ 4 ของ `spec/Rupa-Structure-Silicon.json`** — ไม่ได้ประดิษฐุ์ธาตุขึ้นใหม่ แต่ map ฮาร์ดแวร์เข้ากับมหาภูตรูปที่มีอยู่:
+
+| ธาตุ (rupa) | ฮาร์ดแวร์ | คุณสมบัติที่ยกมาใช้ |
+|---|---|---|
+| `pathavi` | storage (SSD/NVMe) | ทรงไว้ รองรับ working set |
+| `apo` | RAM / memory bus | เกาะกุม — ยึดสิ่งที่กำลังประมวลผล |
+| `tejo` | CPU / GPU / PMIC | เฆาไหม้ ให้พลังงานของการคำนวณ |
+| `vayo` | network / PCIe / clock / fan | เคลื่อนที่ — พางานเข้า-ออก |
+
+กติกา land 5 ข้อ (อยู่ใน [`units.compute_land`](../../spec/Economy-Protocol.json#L45-L75) / [`units.compute_yield`](../../spec/Economy-Protocol.json#L76-L91)):
+
+| # | กติกา | ที่อยู่ใน spec |
+|---|---|---|
+| L1 | **ผืนดินไม่ใช่ข้าว** — ฮาร์ดแวร์ไม่ถูกกิน แต่ yield ข้าวได้ (`compute_seconds`) | `units.compute.grows_on = compute_land` |
+| L2 | **ผืนดินไม่ใช่มูลค่า** — ไม่มี balance, โอน/mint/เพดานต่อ agent ไม่ได้ | `compute_land.properties` (7 ตัว = `false`) |
+| L3 | **ผืนดินค้ำ token ไม่ได้** — `backing_gate` ยังเป็นเงินมนุษย์เท่านั้น | `reserve.units.compute_land` (ชั้นที่ 4 ที่เพิ่ม) |
+| L4 | **ผืนดินที่ยังไม่มีสัมประสิทธิ์ = gap ที่ประกาศ ไม่ใช่ศูนย์** | `compute_land.gap_declared` (`pathavi`/`vayo`) |
+| L5 | **อุปมา ไม่ใช่คำสอน/ไม่ใช่ firmware** | `hardware_binding_is_analogy`, `Rupa-Structure-Silicon` ประกาศ `validated_against_canonical_texts: false` |
+
+**จุดต่อกับengine — ไม่มีโค้ดใหม่:** สัมประสิทธิ์ผลผลิตไม่ต้องประดิษฐ์ขึ้น เพราะ `units.compute_yield.coefficients` **ตรงกับ `RateClass::weight()` ใน `core/src/economy.rs`** (cpu 1 / gpu 4 / memory 2) และ `UsageRecord::compute_seconds()` คือสูตร `wall_clock_secs × coefficients[rate_class]` — ข้าวที่งอกบนผืนดินคือยอดที่ escrow และ dispute ใช้อยู่แล้ว; ตรวจได้ด้วย `python -X utf8 scratch_paper/probe_compute_land.py` (เทียบ spec กับ `weight()` ทีละบรรทัด)
+
+- **ผืนดินค้ำ token ไม่ได้ เพราะไม่ใช่ทรัพย์ที่ถือได้** — ถ้าปล่อยให้ GPU ค้ำ token ได้ จะกลายเป็น "เอาที่ดินพิมพ์ธนบัตร" และ `reserve` ทั้งบล็อกจะไร้ความหมาย; เพราะฉะนั้น `properties.backs_token = false` และ `properties.value_in_ledger = false` เป็นข้อห้าม ไม่ใช่ค่าที่รอ calibrate
+- **ไม่เพิ่มสิทธิ์ให้ agent** — การเข้าถึงผืนดินเป็น capability ที่ operator ให้และเรียกคืนได้ (`hard_limits.rules`), ไม่ใช่ทรัพย์สินที่ agent ขาย/กู้/สะสมได้
+- **gap ที่ยังไม่ปิด** — `pathavi` (storage) และ `vayo` (network) ยังไม่มี rate class จึงยังไม่อยู่ใน `compute_yield.coefficients`; ประกาศเป็น gap ไม่ใช่มูลค่า 0 (L4) · v1 วัด *การบริโภค* ไม่ได้วัด *กำลังการผลิต* ที่เหลือ (`unresolved.capacity_measurement`)
+
+> ⚠️ อุปมา ไม่ใช่คำสอน: "GPU = `tejo`", "RAM = `apo`" เป็น**การตีความเชิงวิศวกรรม (analogy) ของผู้ใช้ (suchanon456)** ไม่ใช่คำอธิบายในพระไตรปิฎก — `spec/Rupa-Structure-Silicon.json` ประกาศ `validated_against_canonical_texts: false` · `compiled_to_firmware: false` · `usable_for_enforcement: false`; สัมประสิทธิ์ 1/4/2 เป็น **implementer default** ไม่ได้วัดจากฮาร์ดแวร์จริง (`compute_yield.unresolved.basis`)
+
 ---
 
 ## 7. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
@@ -276,6 +322,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 - สภาไม่มีอำนาจเหนือกรอบโปรโตคอล (cap, การแก้กติกา) — อยู่กับ operator เท่านั้น
 - ไม่มีเงินกู้ / futures / เครดิตนอก escrow
 - ไม่มี smart contract — สัญญาเป็น *ข้อมูล* ที่ engine ตรวจ ไม่ใช่โค้ดที่รันตัวเอง
+- ไม่มีบัญชีฮาร์ดแวร์ และไม่มีตลาด capacity — GPU/RAM/CPU เป็นผืนดิน (`units.compute_land`, § 6.5) ไม่ใช่หน่วยบัญชี: ไม่มีราคา ไม่ซื้อขาย ไม่ค้ำ token วัดเฉพาะ compute ที่งอกบนผืนดิน
 - ไม่มี replication/consensus ของไฟล์ JSONL — persistence เป็นไฟล์เดียว local ที่ append เท่านั้น (คนเขียนอื่น เขียนพร้อมกันได้ไม่ได้)
 
 ---
@@ -291,6 +338,8 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 7. **`reserve` (§ 6.4) มีโค้ดแล้ว แต่ยังยืนยันเงินจริงนอก ledger ไม่ได้** — engine บังคับเฉพาะว่า token ที่ออกมามีรายการเงินมนุษย์ค้ำใน ledger (full backing, R1–R6) ไม่ได้ยืนยันว่าเงินนั้นมีอยู่ในบัญชีจริง · `treasury_ratio ≥ 1.0` เป็น threshold ตั้งต้นที่ยังไม่ calibrate · การถอน (`withdraw_reserve`) เป็นอำนาจ operator ฝ่ายเดียว ไม่มีกลไกถ่วงดุลอื่น
 
 8. **`remittance` (§ 6.3) มีโค้ดแล้ว แต่ยังบังคับใช้ไม่ได้** — `core/src/economy.rs` ทำ `transfer_gift` (โอนแบบให้เปล่า ไม่ผูก `work_contract`/`escrow`) · `bind_remittance_payees` (ผูก `publisher_organization` / `city_founder_human` แยกกัน และบังคับให้เป็นคนละบัญชี) · `remit_vatta_1`/`remit_vatta_2` (log `remittance.vatta_1` / `remittance.vatta_2` แยกกัน) · `remittance_status` คืนยอดแยกสองข้อ · **ยังบังคับใช้ไม่ได้** เพราะอัตรา (`rate`) ยังไม่ตั้ง `calibration_version: null`, การโอนนอก ledger ตรวจสอบไม่ได้ และ engine บันทึกได้แต่ไม่มีตัวบังคับว่าต้องจ่าย
+
+9. **`compute_land` / `compute_yield` (§ 6.5) เป็น spec + เอกสารเท่านั้น ไม่มีโค้ดใหม่** — engine ไม่มี type หรือ field ของผืนดิน (ใช้ `RateClass` + `UsageRecord::compute_seconds()` เดิม): `units.compute_yield.coefficients` (cpu 1 / gpu 4 / memory 2) เป็น **implementer default** ไม่ได้ benchmark จากฮาร์ดแวร์จริง · `pathavi`/`vayo` ยังไม่มี rate class = gap ที่ประกาศ (`gap_declared`) ไม่ใช่ผลผลิต 0 · v1 วัดการบริโภค (compute_seconds) ไม่ได้วัดกำลังการผลิต/ความอิ่มตัว/คิว · `hardware_binding` เป็นอุปมาที่อิง `spec/Rupa-Structure-Silicon.json` ซึ่งประกาศ `validated_against_canonical_texts: false` + `compiled_to_firmware: false` · ไม่มีราคาต่อ GPU-hour ที่ไหนในระบบ และไม่มีเจตนาจะมี (`compute_land.unresolved.valuation`)
 
 ---
 
