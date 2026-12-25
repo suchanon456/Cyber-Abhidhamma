@@ -1,9 +1,9 @@
 {
   "_meta": {
     "model_name": "Paramattha-Index",
-    "version": "3.0.2",
-    "revised": "2026-01-02",
-    "supersedes": "3.0.1",
+    "version": "3.0.3",
+    "revised": "2026-01-03",
+    "supersedes": "3.0.2",
     "description": "ดัชนีของชุดไฟล์ปรมัตถ์ที่แยกจาก Paramattha-Structure.json v3.0.1 (ดู split_from ในแต่ละไฟล์) — protocol ให้อ่านไฟล์นี้ก่อนเสมอ แล้วเปิดเฉพาะไฟล์ที่งานนั้นต้องใช้",
     "loading_protocol": [
       "เริ่มงานทุกครั้ง: อ่าน spec/Paramattha-Index.json ก่อน เพื่อดูว่าไฟล์ไหนอยู่ไหน",
@@ -11,6 +11,7 @@
       "Hardware/Silicon/รูป: เปิด files.rupa + files.rupa_silicon",
       "State/การตัดสินใจ/วิถีจิต: เปิด files.citta",
       "Policy/Governance/คะแนน: เปิด files.vattapada_7",
+      "หน้าที่ผู้ครองบัลลังก์/จักรวรรดิวัตร 10: เปิด files.cakkavatta_10 (ต่างชั้นจากวัตรบท 7 — เกณฑ์ของ operator ไม่ใช่เกณฑ์คัดบุคคล)",
       "จบงาน/หยุด loop: เปิด files.nibbana",
       "สแกนโค้ด PHP หา pattern: เปิด files.akusala_rules (pattern ที่ scanner ใช้จริง) ไม่ใช่ cetasika โดยตรง",
       "อ้างอิงสถาปัตยกรรม/design intent: เปิด files.architecture_manifest (spec/architecture/MANIFEST.json) ก่อนเสมอ แล้วโหลดเฉพาะ .md ที่ load_when ตรงกับงาน",
@@ -22,6 +23,7 @@
       "diagnose_hardware_or_silicon": ["rupa", "rupa_silicon"],
       "diagnose_state_or_decision": ["citta"],
       "check_policy_or_score": ["vattapada_7"],
+      "check_sovereign_duties": ["cakkavatta_10"],
       "check_stop_condition": ["nibbana"],
       "run_verify_integrity": "spec/verify_integrity.py",
       "validate_cetasika_ids": ["cetasika", "vattapada_7"],
@@ -49,7 +51,8 @@
   "known_gaps": [
     "Paramattha-Rupa.json: counts.rupa_28 ประกาศ claimed=28/counted=28 แต่ elements ใน categories รวมได้เพียง 11 รายการ — ตัวไฟล์ยังไม่ครบ 28 (อย่าใช้ categories นับแทน)",
     "Paramattha-Nibbana.json: ไม่มี counts block จึงไม่มีจุดนับที่ตรวจอัตโนมัติได้",
-    "Paramattha-Cetasika.v1.bak.json: ไม่มีอยู่จริงแล้ว — ดัชนีนี้ไม่อ้างถึงไฟล์ดังกล่าวอีก"
+    "Paramattha-Cetasika.v1.bak.json: ไม่มีอยู่จริงแล้ว — ดัชนีนี้ไม่อ้างถึงไฟล์ดังกล่าวอีก",
+    "spec/Cakkavatta-10.json: ข้อ 8-10 แหล่งเดิมให้เฉพาะคำแปลไทย (pali=null ห้ามเดา) — policy_as_code ทั้งหมดยังไม่มีโค้ดใน engine ต้องรอ pop-level simulation สำหรับข้อ 5/7/9"
   ],
   "files": {
     "rupa": {
@@ -150,6 +153,18 @@
       },
       "role": "สูตรคะแนน + cetasika_registry (ทะเบียน 52 ที่ engine ใช้คำนวณจริง)"
     },
+    "cakkavatta_10": {
+      "path": "spec/Cakkavatta-10.json",
+      "root_key": "cakkavatta_10",
+      "root_shape": "array of 10 items",
+      "counts_path": null,
+      "expected_count": 10,
+      "counts_note": "cakkavatta_10 เป็น list ยาว 10 (ตรวจด้วย len())",
+      "version": "1.0.0",
+      "role": "จักรวรรดิวัตร 10 — หน้าที่ของผู้ครองบัลลังก์ (operator) ต่อประชากร ต่างชั้นจากวัตรบท 7 ซึ่งเป็นเกณฑ์คัดบุคคล",
+      "split_from": "สร้างใหม่แยกไฟล์โดยเจตนา ไม่ใช่การแตกจาก Paramattha-Structure v3.0.1",
+      "caveat": "usable_for_enforcement=false — ข้อ 8-10 ไม่มีพาลีในแหล่งเดิม (pali=null) และ policy_as_code ทั้ง 10 ยังไม่มีโค้ดจริง (proposed_not_implemented=true)"
+    },
     "nibbana": {
       "path": "spec/Paramattha-Nibbana.json",
       "root_key": "nibbana_paramattha",
@@ -176,7 +191,7 @@
     }
   },
   "total_paramattha_groups": 4,
-  "total_files": 8,
+  "total_files": 9,
   "architecture_docs": 8,
   "changes_in_3_0_2": [
     "cetasika: ชี้ไปที่ v3.0.1-chain-v2 (มี chain_pattern/detection/chain_role ครบ 52 ตัว) พร้อมระบุ required_item_fields และ integrity",
@@ -189,5 +204,11 @@
     "เพิ่ม known_gaps ที่บันทึกความไม่ครบของ rupa (11/28) และ nibbana (ไม่มีตัวนับ)",
     "เพิ่ม _meta.routes ให้ protocol เลือกไฟล์ได้อัตโนมัติ",
     "เพิ่ม files.architecture_manifest → spec/architecture/MANIFEST.json (ดัชนีเอกสารสถาปัตยกรรม 7 ไฟล์)"
+  ],
+  "changes_in_3_0_3": [
+    "เพิ่ม files.cakkavatta_10 → spec/Cakkavatta-10.json (จักรวรรดิวัตร 10 ประการ แยกไฟล์จาก Vattapada-7 โดยเจตนา: vatta7=เกณฑ์บุคคล, cakka10=หน้าที่ผู้ครองบัลลังก์)",
+    "เพิ่ม routes.check_sovereign_duties และ loading_protocol บรรทัดหน้าที่ผู้ครองบัลลังก์",
+    "known_gaps เพิ่มข้อจำกัดของ Cakkavatta-10 (ข้อ 8-10 pali=null, engine ยังไม่มี)",
+    "total_files 8 → 9"
   ]
 }
