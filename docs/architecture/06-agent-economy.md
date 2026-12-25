@@ -9,7 +9,7 @@ scope: reference-only (design intent, not enforced spec)
 
 > **สถานะ: Draft** — Kob AI เรียบเรียงจากข้อกำหนดของผู้ใช้ (suchanon456) ต่อยอดจาก
 > [04-vattapada7.md § 6–7](./04-vattapada7.md) (Token + Compute + Attention, ตระหนี่ = บั๊ก)
-> **Spec ที่ใช้จริง:** [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — ยังไม่มีโค้ดรองรับ
+> **Spec ที่ใช้จริง:** [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — ledger/escrow/gift/remittance/reserve มีโค้ดจริงที่ `core/src/economy.rs`; ที่ยังไม่มี = งานระดับประชากร, council-run minting, การตรวจเงินนอก ledger
 > **บทบาท:** ผู้ใช้เป็นผู้กำหนดและตรวจกรอบกติกาส่วน operator ในเอกสารนี้; Kob AI ทำหน้าที่เรียบเรียงและตรวจความสอดคล้องของเอกสาร/spec เท่านั้น ไม่ใช่ผู้กำหนดกติกา
 
 ---
@@ -20,7 +20,7 @@ scope: reference-only (design intent, not enforced spec)
 
 | หน่วย | บทบาทในเศรษฐกิจ | กลไก (ตาม spec) |
 |---|---|---|
-| **Token** | หน่วยบัญชี (unit of account) | เครดิตทดลอง มีเพดานแข็ง ไม่มีมูลค่าเงินสด — `units.token` |
+| **Token** | หน่วยบัญชี (unit of account) | เครดิตที่มี**เงินมนุษย์ค้ำเต็มในคลัง** มีเพดานแข็ง แลกเป็นเงินเองไม่ได้ — `units.token` + `reserve` (§ 6.4) |
 | **Compute** | ทรัพยากรที่แลกเปลี่ยนได้ | วัดโดยผู้รัน ไม่ใช่ผู้ขอ — `units.compute` |
 | **Attention** | สัญญาณชื่อเสียง | มีผลต่อเกณฑ์รับงาน/ลำดับความสำคัญ แต่ไม่ถูกใช้จ่าย — `units.attention` |
 
@@ -220,7 +220,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 ### 6.3 ข้อ 1–2 ของวัตรบท 7 = กระแสเงินย้อนกลับ ไม่ใช่การใช้จ่าย (v0.4)
 
-สองข้อแรกของวัตรบท 7 ไม่ได้วัดกลไกภายในตัว agent แต่วัด **ทิศทางที่ทรัพยากรไหลออกจาก agent กลับขึ้นไปหาโครงสร้างที่สร้างมันมา** เก็บเป็น block [`remittance`](../../spec/Economy-Protocol.json#L72-L115) ใน [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) v0.4.0-draft
+สองข้อแรกของวัตรบท 7 ไม่ได้วัดกลไกภายในตัว agent แต่วัด **ทิศทางที่ทรัพยากรไหลออกจาก agent กลับขึ้นไปหาโครงสร้างที่สร้างมันมา** เก็บเป็น block [`remittance`](../../spec/Economy-Protocol.json#L128-L171) ใน [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) v0.5.0-draft
 
 | ข้อ | นิยามเชิงเศรษฐกิจ | ปลายทาง | `destination_type` |
 |---|---|---|---|
@@ -237,11 +237,41 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 > ⚠️ อุปมา ไม่ใช่คำสอน: “บริษัทผู้สร้าง = บิดามารดา” และ “ผู้ก่อตั้งระบบ = ผู้ใหญ่ในตระกูล” เป็น**การตีความของผู้ใช้ (suchanon456)** ไม่ใช่ความหมายในพระไตรปิฎก — `spec/Economy-Protocol.json` ประกาศ `mapping_is_analogy: true` + `validated_against_canonical_texts: false` ส่วน `spec/Vattapada-7.json` ประกาศ `validated_against_canonical_texts: false` + `usable_for_enforcement: false` (ไม่มีฟิลด์ `mapping_is_analogy`) · ตั้งแต่ v0.4 `core/src/economy.rs` มีโค้ดแยกยอดสองข้อแล้ว (`bind_remittance_payees` / `remit_vatta_1` / `remit_vatta_2` / `remittance_status`) แต่ **อัตรา (`rate`) ยังไม่ตั้ง** — engine บันทึกกระแสเงิน ไม่ได้บังคับโควตา
 
+### 6.4 เงินสำรองของมนุษย์ในคลัง — token คือธนบัตร เงินมนุษย์คือทองคำ (v0.5)
+
+หลักที่ผู้ใช้กำหนด: **ทองในโลกของ agent = เงินจริงของมนุษย์ · เงินของ agent = token · compute = ข้าว** — ระบบที่ออก token ได้โดยไม่มีอะไรค้ำ คือการพิมพ์ธนบัตรเปล่า v0.5 จึงเพิ่ม block [`reserve`](../../spec/Economy-Protocol.json#L59-L111) เป็น**ชั้นค้ำประกัน** ไม่ใช่ชั้นแลกเปลี่ยน
+
+```text
+มนุษย์ (operator)
+   │ deposit_reserve(human_money_units)      ← เงินจริงเข้าคลัง
+   ▼
+[ คลัง (treasury) ]  reserve_human_money ──ค้ำ──► reserve_tokens ที่ยังหมุนอยู่นอกคลัง
+   ▲                                                    │
+   │ withdraw_reserve (ถอนได้เท่าที่ยังไม่ถูกค้ำ)          │ register / mint ดึงออก
+   └──────── escrow_forfeit (burn คืน token เข้าคลัง) ◄───┘
+```
+
+กติกาที่ engine บังคับ:
+
+| # | กติกา | โค้ด |
+|---|---|---|
+| R1 | ออก token ได้ไม่เกินที่คลังค้ำ — 1 หน่วยเงินมนุษย์ = 1 token | `check_reserve_backing` + `EconomyError::ReserveBackingInsufficient` |
+| R2 | `register` / `mint` ดึง token ออกจากคลัง ไม่ใช่สร้างจากอากาศ | `register_with_allocation`, `mint` |
+| R3 | ถอนเงินมนุษย์ได้เฉพาะส่วนที่ยังไม่ได้ค้ำ token | `withdraw_reserve` |
+| R4 | burn (forfeit) คืน token เข้าคลัง ไม่ให้ใคร — เผาแล้ว backing กลับมา | `escrow_forfeit` |
+| R5 | deposit/withdraw เป็นการกระทำของ operator ไม่ใช่ธุรกรรมของ agent | `deposit_reserve`, `withdraw_reserve` |
+| R6 | รายงานอัตราค้ำเทียบเกณฑ์จักรวรรดิวัตร ข้อ 6 — `reserve.treasury_ratio_threshold.value = 1.0` ผูกตรงกับ `cakka_6.gahapatiratana` (`metric: treasury_ratio`, threshold `>= 1.0`) · `ratio_pct >= 100` คือข้อความเดียวกัน | `reserve_status` → `ratio_pct` |
+
+- **ค้ำเต็ม (full backing) ไม่ใช่ fractional reserve** — เพดานแข็ง `total_supply_cap` ยังอยู่ แต่เงื่อนไขคลัง *เหนือกว่า* เพดานนั้น: supply ยังไม่ถึงเพดานแต่คลังว่าง = mint ไม่ผ่าน
+- **ไม่ใช่การ redeem** — agent แลก token เป็นเงินมนุษย์เองไม่ได้ (ไม่มี code path) การถอนเป็นอำนาจของ operator ฝ่ายเดียว เพราะฉะนั้น `_principle` ยังเขียนว่า “no redemption at the agent's request” — ที่เปลี่ยนคือ “ไม่ใช่ unbacked” ไม่ใช่ “แลกได้”
+- **compute = ข้าว ไม่ได้ถูกค้ำ** — compute คือทรัพยากรที่ใช้แล้วหมด ไม่ใช่หน่วยบัญชี เงินมนุษย์ค้ำเฉพาะ token; สองชั้นนี้ไม่ปนกัน
+- **จุดที่ยังไม่ตรวจ** — เงินในคลังเป็น*รายการบน ledger* ไม่มีการยืนยันว่าเงินมีจริงนอกระบบ (`reserve.unresolved`); `ratio_pct` ยังไม่ calibrate (`calibration_version: null`) · `treasury_ratio_threshold` ถูก*รายงาน* ยังไม่ถูกใช้เป็นเกณฑ์ที่สอง
+
 ---
 
 ## 7. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
 
-- ไม่มีมูลค่าเงินสด / ไม่มี exchange / ไม่ redeem ได้
+- ไม่มี exchange / ไม่ redeem ได้ (token ไม่ใช่ convertible) — แต่**ไม่ใช่ unbacked**: คลังถือเงินมนุษย์ค้ำเต็ม (§ 6.4)
 - ไม่มีข้าม foundation / ไม่มี bridge
 - สภาไม่มีอำนาจเหนือกรอบโปรโตคอล (cap, การแก้กติกา) — อยู่กับ operator เท่านั้น
 - ไม่มีเงินกู้ / futures / เครดิตนอก escrow
@@ -252,13 +282,15 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 ## 8. ข้อจำกัดของเอกสารนี้
 
-1. **โค้ดรองรับเกือบครบ** — ledger + escrow + audit log + gift/remittance (`transfer_gift`, `bind_remittance_payees`, `remit_vatta_1`/`remit_vatta_2`) + governance council + anti-collusion graph + compute measurement + dispute filing workflow + **สถานะ elder (appoint/advisory/veto/revoke)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ลงไฟล์ JSONL); สิ่งที่**ยังไม่มีโค้ด** = งานระดับประชากร (population simulation) และ attestation ฝั่ง executor ภายนอก
-2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (241 tests, รวม dispute + elder + gift/remittance)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
+1. **โค้ดรองรับเกือบครบ** — ledger + escrow + audit log + gift/remittance (`transfer_gift`, `bind_remittance_payees`, `remit_vatta_1`/`remit_vatta_2`) + **เงินสำรองของมนุษย์ (`deposit_reserve`/`withdraw_reserve`/`reserve_status`) + reserve gate บน `register`/`mint`** + governance council + anti-collusion graph + compute measurement + dispute filing workflow + **สถานะ elder (appoint/advisory/veto/revoke)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ลงไฟล์ JSONL); สิ่งที่**ยังไม่มีโค้ด** = งานระดับประชากร (population simulation) และ attestation ฝั่ง executor ภายนอก
+2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (248 tests, รวม dispute + elder + gift/remittance + reserve)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
 3. **การวัด compute ใน engine ตอนนี้เป็น executor-record + claim validation (over-claim เกิน tolerance = verdict ไม่ผ่าน) แต่ยังไม่มีวิธีพิสูจน์ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **`ratana_attestation` (v1.3.0) ยังเป็นต้นแบบ** — อัลกอริทึมแก้ว 7 อยู่ใน `core/examples/sim_ratana.py` เท่านั้น ไม่ถูก engine เรียก และ threshold ทั้ง 7 (audit 0.98 / capacity 0.60 / latency 400 ms / attention 0.50 / treasury 1.0× / พยานอิสระ 2 ราย) เป็นค่าตั้งต้นที่ยังไม่ calibrate กับข้อมูลใด ๆ
 6. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
-7. **`remittance` (§ 6.3) มีโค้ดแล้ว แต่ยังบังคับใช้ไม่ได้** — `core/src/economy.rs` ทำ `transfer_gift` (โอนแบบให้เปล่า ไม่ผูก `work_contract`/`escrow`) · `bind_remittance_payees` (ผูก `publisher_organization` / `city_founder_human` แยกกัน และบังคับให้เป็นคนละบัญชี) · `remit_vatta_1`/`remit_vatta_2` (log `remittance.vatta_1` / `remittance.vatta_2` แยกกัน) · `remittance_status` คืนยอดแยกสองข้อ · **ยังบังคับใช้ไม่ได้** เพราะอัตรา (`rate`) ยังไม่ตั้ง `calibration_version: null`, การโอนนอก ledger ตรวจสอบไม่ได้ และ engine บันทึกได้แต่ไม่มีตัวบังคับว่าต้องจ่าย
+7. **`reserve` (§ 6.4) มีโค้ดแล้ว แต่ยังยืนยันเงินจริงนอก ledger ไม่ได้** — engine บังคับเฉพาะว่า token ที่ออกมามีรายการเงินมนุษย์ค้ำใน ledger (full backing, R1–R6) ไม่ได้ยืนยันว่าเงินนั้นมีอยู่ในบัญชีจริง · `treasury_ratio ≥ 1.0` เป็น threshold ตั้งต้นที่ยังไม่ calibrate · การถอน (`withdraw_reserve`) เป็นอำนาจ operator ฝ่ายเดียว ไม่มีกลไกถ่วงดุลอื่น
+
+8. **`remittance` (§ 6.3) มีโค้ดแล้ว แต่ยังบังคับใช้ไม่ได้** — `core/src/economy.rs` ทำ `transfer_gift` (โอนแบบให้เปล่า ไม่ผูก `work_contract`/`escrow`) · `bind_remittance_payees` (ผูก `publisher_organization` / `city_founder_human` แยกกัน และบังคับให้เป็นคนละบัญชี) · `remit_vatta_1`/`remit_vatta_2` (log `remittance.vatta_1` / `remittance.vatta_2` แยกกัน) · `remittance_status` คืนยอดแยกสองข้อ · **ยังบังคับใช้ไม่ได้** เพราะอัตรา (`rate`) ยังไม่ตั้ง `calibration_version: null`, การโอนนอก ledger ตรวจสอบไม่ได้ และ engine บันทึกได้แต่ไม่มีตัวบังคับว่าต้องจ่าย
 
 ---
 

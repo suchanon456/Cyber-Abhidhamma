@@ -1,15 +1,17 @@
 {
   "_meta": {
     "name": "Economy-Protocol",
-    "version": "0.4.0-draft",
-    "status": "draft — design intent only, not enforced, no implementation yet",
+    "version": "0.5.0-draft",
+    "status": "v0.5 draft — ledger, escrow, gift/remittance and treasury reserve are implemented in core/src/economy.rs; population-level simulation, council-run minting and off-ledger verification are not",
     "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; agents may themselves govern and administer the economy when they meet the Vattapada-7 qualification (governance section). Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
     "usable_for_enforcement": false,
     "_principle": [
       "Agents are system-responsible (attributable, auditable) but NOT legally or morally responsible — they are not yet independent responsible agents.",
-      "Token is experimental credit with a hard cap and NO cash value. It is not money, not an asset, not redeemable.",
+      "Token is not money: it is a capped credit that only circulates between agents, cannot be exchanged on any market and is never redeemed to an agent for cash (see reserve).",
+      "Token is not unbacked either: human money held in the treasury reserve is the gold in the vault and token is the note drawn against it (reserve.backing_gate) — no token may be issued that the vault does not cover.",
+      "Compute is not reserve: compute is the rice that feeds the agent, consumed by work and never holdable as backing.",
       "Foundation access rights and dispute arbitration are held by the operator; qualified agents may co-govern and administer under the governance section, but the frame itself (caps, protocol amendments) stays with the operator.",
       "Agents may transact autonomously within the rules; they may never expand their own ceiling or create resources beyond the cap."
     ],
@@ -51,7 +53,61 @@
       "total_supply_cap": 100000
     },
     "burn": "tokens are burned on dispute forfeit and on cap-violation penalty; burned tokens never return to circulation",
-    "inflation": "none in v1 — supply only changes by issuance to new registrations and by burn"
+    "inflation": "none in v1 — supply only changes by issuance to new registrations and by burn, and every issuance is gated by the treasury reserve (reserve.backing_gate)"
+  },
+
+  "reserve": {
+    "concept": "the token in the agent world is a claim on real human money; the human money held in the treasury is what the token is drawn against, the way a country keeps gold in its vault. The human needs gold in the vault so the people trust the note; the agent system needs human money in the treasury so the token means something",
+    "operator_rule": "the three units are not the same kind of thing, and mixing them is the failure to avoid: human money = the gold, token = the note, compute = the rice",
+    "units": {
+      "human_money": "real money of the human operator, held in the treasury; not an agent balance, has no per-agent cap, is not transferable between agents",
+      "token": "the on-ledger note drawn against the treasury; the only unit agents transact in",
+      "compute": "the rice: consumed by work, never held as backing — compute cannot back a token because it spoils when it is not eaten"
+    },
+    "tokens_per_human_money_unit": 1,
+    "parity_note": "1:1 in v1 — a policy decision of the operator, not derivable from any text (see unresolved.parity)",
+    "treasury_account": {
+      "is_agent": false,
+      "why": "the treasury is not an agent: it has no hard_cap_per_agent, it is not a mint target, and its balance is not part of issuance.initial_allocation.total_supply_cap. If the vault were an agent it could not hold the reserve that backs the whole supply",
+      "holds": ["token drawable for issuance", "human money units"],
+      "not_counted_in": "supply — `supply` means token circulating in agent hands only"
+    },
+    "deposit": {
+      "actor": "operator only",
+      "effect": "adds human money to the vault and the matching token into the treasury (drawable), so issuance becomes possible",
+      "logged_as": "reserve.deposit"
+    },
+    "withdraw": {
+      "actor": "operator only",
+      "rule": "human money may leave the vault only while the token still circulating stays covered — the gold does not leave while the notes are still in circulation",
+      "error_when_unbacked": "ReserveWithdrawalUnbacked",
+      "logged_as": "reserve.withdraw"
+    },
+    "backing_gate": {
+      "rule": "no token may be issued unless the treasury covers it: supply + amount <= human_money x tokens_per_human_money_unit x required_backing_pct/100, and the treasury must still hold that much drawable token",
+      "required_backing_pct": 100,
+      "applies_to": ["issuance to a new registration", "foundation mint beyond the initial allocation"],
+      "checked_before_mutation": true,
+      "error_when_short": "ReserveNotBacked",
+      "treasury_empty_error": "TreasuryEmpty"
+    },
+    "burn": "burning circulating token raises the backing position (fewer notes against the same gold); burned token returns to the treasury, never to an agent",
+    "treasury_ratio_threshold": {
+      "value": 1.0,
+      "definition": "human money held in the vault divided by token in circulation — full backing. This is the same metric the cakkavatta text gives for the sixth treasure, so the reserve does not invent its own yardstick",
+      "source": "spec/Cakkavatta-10.json cakka_6 gahapatiratana (metric: treasury_ratio, threshold: '>= 1.0')",
+      "reported_as": "ReserveStatus.ratio_pct — ratio_pct >= 100 is the same statement as treasury_ratio >= 1.0",
+      "enforcement_note": "the value is reported, not yet used as a second gate: the gate itself is reserve.backing_gate (no issuance the vault cannot cover), which is stricter than the ratio the text asks for",
+      "calibration_version": null
+    },
+    "why_not_a_loan": "the reserve is not credit: nothing is owed back to the treasury by an agent, and an agent cannot borrow against it (v1_exclusions)",
+    "unresolved": {
+      "parity": "not set by any text — 1:1 is an operator policy decision; changing it changes every unit of account, so it must not be tuned silently",
+      "off_ledger_verification": "v1 cannot verify that the human money physically exists outside the ledger; the reserve is an accounting fact inside the engine only",
+      "calibration_version": null
+    },
+    "status": "implemented in core/src/economy.rs (v0.5): `with_reserve` (genesis funding, no log entry), `deposit_reserve` / `withdraw_reserve` (operator only, logged), `reserve_status`, `ReserveStatus`; `register_with_allocation` and `mint` refuse issuance the reserve does not cover",
+    "usable_for_enforcement": false
   },
 
   "transfer": {
@@ -262,7 +318,7 @@
   },
 
   "v1_exclusions": [
-    "no cash value, no exchange, no redemption",
+    "no cash value, no exchange, no redemption at the agent's request — token is not convertible, but it is not unbacked either: the treasury reserve holds human money against it (reserve)",
     "no inter-foundation transfer or bridge",
     "no council power over the protocol frame (caps, amendments) — operator only",
     "no futures, credit beyond escrow, or borrowing against future work",

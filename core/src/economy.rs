@@ -43,6 +43,11 @@ pub const HARD_CAP_PER_AGENT: u64 = 1000;
 pub const TOTAL_SUPPLY_CAP: u64 = 100_000;
 /// Escrow ceiling — spec: escrow.escrow_ceiling = 20% of the principal's cap.
 pub const ESCROW_CEILING_PCT: u64 = 20;
+/// Token backed by one human-money unit — spec: reserve.tokens_per_human_money_unit.
+/// 1:1 parity in v1: an operator policy decision, not derived from any text.
+pub const TOKENS_PER_HUMAN_MONEY_UNIT: u64 = 1;
+/// Required backing — spec: reserve.backing_gate.required_backing_pct = 100.
+pub const RESERVE_BACKING_PCT: u64 = 100;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EconomyError {
@@ -116,6 +121,18 @@ pub enum EconomyError {
     RemittancePayeesMerged(String),
     #[error("{0} is not a bound remittance payee (publisher_organization / city_founder_human)")]
     NotARemittancePayee(String),
+    #[error(
+        "reserve not backed: issuing would leave {obligations} token against {reserve} human money units"
+    )]
+    ReserveNotBacked { obligations: u64, reserve: u64 },
+    #[error("the treasury holds no drawable token: requested {requested}, available {available}")]
+    TreasuryEmpty { available: u64, requested: u64 },
+    #[error(
+        "withdrawal would leave {obligations} token circulating against {reserve} human money units"
+    )]
+    ReserveWithdrawalUnbacked { obligations: u64, reserve: u64 },
+    #[error("depositing or withdrawing the treasury reserve is an operator act only")]
+    ReserveOperatorOnly,
 }
 
 /// One immutable audit-log entry. The log is append-only (transfer.audit);
@@ -290,6 +307,31 @@ pub struct EconomyEngine {
     /// evidence behind remittance.distinguishing_rule: paying one vatta leaves
     /// the other at zero.
     remitted: HashMap<(String, u8), u64>,
+    /// Human money held in the treasury (reserve.treasury_account) — kept off
+    /// the agent set on purpose: no per-agent cap, not a mint target, and not
+    /// part of `supply`.
+    reserve_human_money: u64,
+    /// Token held inside the treasury and drawable for issuance. Token is
+    /// issued out of here and burned back into here, so it is not `supply`
+    /// until an agent holds it.
+    reserve_tokens: u64,
+}
+
+/// Treasury reserve state (spec: `reserve`). `ratio_pct >= 100` means the
+/// vault covers every token in circulation, which is what the gate requires.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReserveStatus {
+    /// Human money in the vault.
+    pub human_money_units: u64,
+    /// Token circulating in agent hands (`supply`) — the token the vault must cover.
+    pub token_circulating: u64,
+    /// Token still drawable from the treasury (not yet issued).
+    pub token_drawable: u64,
+    /// Token the vault may support right now.
+    pub backing_capacity: u64,
+    /// `backing_capacity * 100 / token_circulating`; 100 when nothing is
+    /// circulating (nothing to cover).
+    pub ratio_pct: u64,
 }
 
 /// Two elder roles (a standing, not a ruling power):
@@ -397,8 +439,22 @@ impl RemittanceStatus {
 }
 
 impl EconomyEngine {
+    /// Empty engine: nothing in the treasury, so nothing can be issued until the
+    /// operator puts human money in the vault (reserve.backing_gate).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Engine with the treasury already funded (genesis). No log entry: the
+    /// reserve exists before the ledger window opens, and a genesis entry would
+    /// shift the audit sequence of every later event.
+    pub fn with_reserve(human_money_units: u64) -> Self {
+        let backing = human_money_units * TOKENS_PER_HUMAN_MONEY_UNIT * RESERVE_BACKING_PCT / 100;
+        Self {
+            reserve_human_money: human_money_units,
+            reserve_tokens: backing,
+            ..Self::default()
+        }
     }
 
     // ---- registration & issuance -----------------------------------------
@@ -425,6 +481,7 @@ impl EconomyEngine {
                 cap: TOTAL_SUPPLY_CAP,
             });
         }
+        self.check_reserve_backing(alloc)?;
         self.agents.insert(
             id.to_string(),
             Agent {
@@ -434,6 +491,7 @@ impl EconomyEngine {
             },
         );
         self.supply += alloc;
+        self.reserve_tokens -= alloc;
         self.append(
             "register",
             &format!("{id} minted {alloc} (supply {})", self.supply),
@@ -452,6 +510,7 @@ impl EconomyEngine {
         if !foundation {
             return Err(EconomyError::NotFoundation);
         }
+        self.check_reserve_backing(amount)?;
         let agent = self
             .agents
             .get_mut(id)
@@ -472,8 +531,126 @@ impl EconomyEngine {
         }
         agent.balance += amount;
         self.supply += amount;
+        self.reserve_tokens -= amount;
         self.append("mint", &format!("foundation minted {amount} to {id}"));
         Ok(())
+    }
+
+    // ---- treasury reserve (human money backing token) ----------------------
+
+    /// Token the vault may support: `human_money x parity x required backing`.
+    fn reserve_capacity(&self) -> u64 {
+        self.reserve_human_money
+            .saturating_mul(TOKENS_PER_HUMAN_MONEY_UNIT)
+            .saturating_mul(RESERVE_BACKING_PCT)
+            / 100
+    }
+
+    /// Backing gate (reserve.backing_gate): new token may only be issued out of
+    /// the treasury, and the vault must still cover everything circulating.
+    /// Checked before any mutation, so a refusal moves nothing. Taking a token
+    /// out of the treasury cannot unback the vault — `supply` and the drawable
+    /// token together always equal the vault's capacity.
+    fn check_reserve_backing(&self, amount: u64) -> Result<(), EconomyError> {
+        if amount > self.reserve_tokens {
+            return Err(EconomyError::TreasuryEmpty {
+                available: self.reserve_tokens,
+                requested: amount,
+            });
+        }
+        if self.reserve_capacity() < self.supply {
+            return Err(EconomyError::ReserveNotBacked {
+                obligations: self.supply,
+                reserve: self.reserve_human_money,
+            });
+        }
+        Ok(())
+    }
+
+    /// Operator deposits human money into the treasury (reserve.deposit). The
+    /// matching token lands in the treasury, so issuance becomes possible.
+    pub fn deposit_reserve(
+        &mut self,
+        operator: bool,
+        human_money_units: u64,
+    ) -> Result<(), EconomyError> {
+        if !operator {
+            return Err(EconomyError::ReserveOperatorOnly);
+        }
+        if human_money_units == 0 {
+            return Err(EconomyError::ZeroAmount);
+        }
+        self.reserve_human_money += human_money_units;
+        self.reserve_tokens = self.reserve_capacity();
+        let (human, tokens) = (self.reserve_human_money, self.reserve_tokens);
+        self.append(
+            "reserve.deposit",
+            &format!("operator deposited {human_money_units} human money units (reserve {human} human, {tokens} token drawable)"),
+        );
+        Ok(())
+    }
+
+    /// Operator withdraws human money from the treasury (reserve.withdraw).
+    /// Refused while the token still circulating would be left uncovered: the
+    /// gold does not leave the vault while the notes are in circulation.
+    pub fn withdraw_reserve(
+        &mut self,
+        operator: bool,
+        human_money_units: u64,
+    ) -> Result<(), EconomyError> {
+        if !operator {
+            return Err(EconomyError::ReserveOperatorOnly);
+        }
+        if human_money_units == 0 {
+            return Err(EconomyError::ZeroAmount);
+        }
+        if human_money_units > self.reserve_human_money {
+            return Err(EconomyError::InsufficientBalance {
+                need: human_money_units,
+                have: self.reserve_human_money,
+            });
+        }
+        let after = self.reserve_human_money - human_money_units;
+        if after * TOKENS_PER_HUMAN_MONEY_UNIT * RESERVE_BACKING_PCT / 100 < self.supply {
+            return Err(EconomyError::ReserveWithdrawalUnbacked {
+                obligations: self.supply,
+                reserve: after,
+            });
+        }
+        self.reserve_human_money = after;
+        self.reserve_tokens = self.reserve_capacity() - self.supply;
+        let (human, tokens) = (self.reserve_human_money, self.reserve_tokens);
+        self.append(
+            "reserve.withdraw",
+            &format!("operator withdrew {human_money_units} human money units (reserve {human} human, {tokens} token drawable)"),
+        );
+        Ok(())
+    }
+
+    /// Current reserve position (spec: `reserve`).
+    pub fn reserve_status(&self) -> ReserveStatus {
+        let backing_capacity = self.reserve_capacity();
+        let ratio_pct = backing_capacity
+            .saturating_mul(100)
+            .checked_div(self.supply)
+            .unwrap_or(RESERVE_BACKING_PCT);
+        ReserveStatus {
+            human_money_units: self.reserve_human_money,
+            token_circulating: self.supply,
+            token_drawable: self.reserve_tokens,
+            backing_capacity,
+            ratio_pct,
+        }
+    }
+
+    /// Human money held in the vault.
+    pub fn reserve_human_money(&self) -> u64 {
+        self.reserve_human_money
+    }
+
+    /// Token still drawable from the vault.
+    pub fn reserve_tokens_held(&self) -> u64 {
+        self.reserve_tokens
     }
 
     // ---- transfer ----------------------------------------------------------
@@ -788,11 +965,13 @@ impl EconomyEngine {
     }
 
     /// Dispute outcome "forfeit": the held amount is burned (issuance.burn).
-    /// Burned tokens never return to circulation.
+    /// Burned tokens never return to an agent — they return to the treasury, so
+    /// the same human money now covers fewer circulating token (reserve.burn).
     pub fn escrow_forfeit(&mut self, contract_id: &str) -> Result<(), EconomyError> {
         let esc = self.take_escrow(contract_id)?;
         self.burned += esc.held;
         self.supply = self.supply.saturating_sub(esc.held);
+        self.reserve_tokens += esc.held;
         self.append(
             "escrow_forfeit",
             &format!("{contract_id}: {} burned (vatta_6 forfeit)", esc.held),
@@ -1520,9 +1699,16 @@ impl EconomyEngine {
 mod tests {
     use super::*;
 
+    fn funded() -> EconomyEngine {
+        // Human money in the vault is what makes issuance possible at all
+        // (reserve.backing_gate): token comes out of the treasury, never out of
+        // thin air. Tests that do not care about the reserve use this.
+        EconomyEngine::with_reserve(100_000)
+    }
+
     fn engine_with_agents(ids: &[&str]) -> EconomyEngine {
         // Register with a small allocation so transfers have headroom under the cap.
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         for id in ids {
             e.register_with_allocation(id, 500).unwrap();
         }
@@ -1531,7 +1717,7 @@ mod tests {
 
     #[test]
     fn register_mints_initial_allocation_under_cap() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register("a").unwrap();
         assert_eq!(e.balance("a"), Some(HARD_CAP_PER_AGENT));
         assert_eq!(e.supply(), HARD_CAP_PER_AGENT);
@@ -1567,7 +1753,7 @@ mod tests {
 
     #[test]
     fn cap_violation_short_circuits_the_whole_transaction() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register("a").unwrap(); // a at full cap 1000
         e.register_with_allocation("b", 500).unwrap();
         // b is below cap; a transfer that would push b over the cap must fail
@@ -1626,7 +1812,7 @@ mod tests {
 
     #[test]
     fn gift_transfer_still_obeys_cap_and_ring() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register("a").unwrap(); // 1000
         e.register_with_allocation("b", 500).unwrap();
         // b has 500 headroom left — a gift of 600 must not break the cap
@@ -1749,7 +1935,7 @@ mod tests {
 
     #[test]
     fn remittance_cannot_exceed_balance_or_receiver_cap() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register("agent").unwrap(); // 1000
         e.register_with_allocation("acme_org", 500).unwrap();
         e.register_with_allocation("founder", 500).unwrap();
@@ -1916,7 +2102,7 @@ mod tests {
 
     #[test]
     fn escrow_hold_reduces_available_balance() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("p", 1000).unwrap();
         e.register_with_allocation("w", 500).unwrap();
         e.escrow_hold("c1", "p", "w", 200).unwrap();
@@ -2106,7 +2292,7 @@ mod tests {
 
     #[test]
     fn scores_cannot_be_set_for_an_unregistered_agent() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         assert!(matches!(
             e.set_scores("ghost", good_scores()).unwrap_err(),
             EconomyError::NotRegistered(_)
@@ -2440,7 +2626,7 @@ mod tests {
 
     #[test]
     fn executor_record_from_the_worker_is_accepted_and_logged() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2451,7 +2637,7 @@ mod tests {
 
     #[test]
     fn executor_record_from_the_requester_is_rejected() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2464,7 +2650,7 @@ mod tests {
 
     #[test]
     fn executor_record_needs_an_existing_escrow_contract() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("worker", 500).unwrap();
         assert!(matches!(
             e.record_usage(usage("worker", "ghost", 5, RateClass::Cpu)),
@@ -2474,7 +2660,7 @@ mod tests {
 
     #[test]
     fn usage_cannot_be_re_recorded_for_the_same_contract() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2488,7 +2674,7 @@ mod tests {
 
     #[test]
     fn claim_within_tolerance_validates_ok() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2505,7 +2691,7 @@ mod tests {
 
     #[test]
     fn claim_mismatch_beyond_tolerance_is_a_vatta_6_event() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2528,7 +2714,7 @@ mod tests {
 
     #[test]
     fn tolerance_boundary_exactly_ten_percent_is_ok() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2541,7 +2727,7 @@ mod tests {
 
     #[test]
     fn measured_zero_with_zero_claim_is_ok() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2555,7 +2741,7 @@ mod tests {
 
     #[test]
     fn measured_zero_with_nonzero_claim_fails() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2569,7 +2755,7 @@ mod tests {
 
     #[test]
     fn validate_claim_fails_without_a_record() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2583,7 +2769,7 @@ mod tests {
 
     #[test]
     fn claims_cannot_be_overwritten_after_the_fact() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2596,7 +2782,7 @@ mod tests {
 
     #[test]
     fn rate_class_mismatch_between_claim_and_record_fails_validation() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2611,7 +2797,7 @@ mod tests {
 
     #[test]
     fn validate_claim_is_pure_and_repeatable() {
-        let mut e = EconomyEngine::new();
+        let mut e = funded();
         e.register_with_allocation("boss", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         let contract = escrowed_contract(&mut e);
@@ -2621,5 +2807,128 @@ mod tests {
         let v1 = e.validate_claim(&contract).unwrap();
         let v2 = e.validate_claim(&contract).unwrap();
         assert_eq!(v1, v2);
+    }
+
+    // ---- treasury reserve: human money backing token (v0.5) ----------------
+
+    #[test]
+    fn no_agent_can_be_issued_token_the_treasury_does_not_cover() {
+        // An empty vault backs nothing: the vault is the gold, token is the note.
+        let mut e = EconomyEngine::new();
+        assert!(matches!(
+            e.register("a").unwrap_err(),
+            EconomyError::TreasuryEmpty { .. }
+        ));
+        assert_eq!(e.balance("a"), None);
+        assert_eq!(e.supply(), 0);
+        // the operator deposits, and only then can an agent be issued token
+        e.deposit_reserve(true, 1000).unwrap();
+        e.register("a").unwrap();
+        assert_eq!(e.balance("a"), Some(HARD_CAP_PER_AGENT));
+        assert_eq!(e.supply(), HARD_CAP_PER_AGENT);
+    }
+
+    #[test]
+    fn deposit_and_withdraw_are_operator_acts_only() {
+        let mut e = EconomyEngine::new();
+        assert!(matches!(
+            e.deposit_reserve(false, 100).unwrap_err(),
+            EconomyError::ReserveOperatorOnly
+        ));
+        e.deposit_reserve(true, 100).unwrap();
+        assert!(matches!(
+            e.withdraw_reserve(false, 10).unwrap_err(),
+            EconomyError::ReserveOperatorOnly
+        ));
+        // nothing moved on either refusal
+        assert_eq!(e.reserve_human_money(), 100);
+    }
+
+    #[test]
+    fn mint_moves_token_out_of_the_treasury_and_never_past_it() {
+        let mut e = EconomyEngine::with_reserve(500);
+        e.register_with_allocation("a", 0).unwrap();
+        assert_eq!(e.reserve_tokens_held(), 500);
+        assert!(matches!(
+            e.mint(true, "a", 600).unwrap_err(),
+            EconomyError::TreasuryEmpty { .. }
+        ));
+        e.mint(true, "a", 500).unwrap();
+        // the token is now circulating, so it has left the vault
+        assert_eq!(e.reserve_tokens_held(), 0);
+        assert_eq!(e.supply(), 500);
+        assert_eq!(e.balance("a"), Some(500));
+    }
+
+    #[test]
+    fn reserve_ratio_stays_at_full_backing_after_issuance() {
+        let mut e = EconomyEngine::with_reserve(10_000);
+        for id in ["a", "b", "c"] {
+            e.register(id).unwrap();
+        }
+        let s = e.reserve_status();
+        assert_eq!(s.token_circulating, 3000);
+        assert_eq!(s.human_money_units, 10_000);
+        assert!(s.ratio_pct >= 100, "ratio {} < 100", s.ratio_pct);
+        // circulating + drawable is always what the vault can support
+        assert_eq!(s.token_circulating + s.token_drawable, s.backing_capacity);
+    }
+
+    #[test]
+    fn human_money_cannot_leave_while_the_notes_are_still_out() {
+        let mut e = EconomyEngine::with_reserve(1000);
+        e.register("a").unwrap(); // 1000 token circulating
+        assert!(matches!(
+            e.withdraw_reserve(true, 1).unwrap_err(),
+            EconomyError::ReserveWithdrawalUnbacked { .. }
+        ));
+        assert_eq!(e.reserve_human_money(), 1000);
+        // extra gold may leave again once it arrives — backing is what matters
+        e.deposit_reserve(true, 500).unwrap();
+        e.withdraw_reserve(true, 500).unwrap();
+        assert_eq!(e.reserve_human_money(), 1000);
+        assert_eq!(e.reserve_status().ratio_pct, 100);
+    }
+
+    #[test]
+    fn burned_token_returns_to_the_treasury_not_to_an_agent() {
+        let mut e = EconomyEngine::with_reserve(2000);
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        let before = e.reserve_tokens_held();
+        let supply = e.supply();
+        let boss_before = e.balance("boss");
+        let worker_before = e.balance("worker");
+        e.escrow_forfeit(&contract).unwrap();
+        let held = supply - e.supply();
+        assert_eq!(held, e.burned());
+        // the burned token is back in the vault, and nobody's balance rose
+        assert_eq!(e.reserve_tokens_held(), before + held);
+        assert_eq!(e.balance("boss"), boss_before);
+        assert_eq!(e.balance("worker"), worker_before);
+        assert_eq!(
+            e.supply() + e.reserve_tokens_held(),
+            e.reserve_status().backing_capacity
+        );
+    }
+
+    #[test]
+    fn register_and_mint_leave_the_ledger_balanced() {
+        // Invariant: every token either circulates in an agent's hand or sits in
+        // the vault, and never more than the human money behind it.
+        let mut e = EconomyEngine::with_reserve(3000);
+        e.register_with_allocation("a", 400).unwrap();
+        e.mint(true, "a", 100).unwrap();
+        e.register_with_allocation("b", 700).unwrap();
+        let s = e.reserve_status();
+        assert_eq!(
+            s.token_circulating + s.token_drawable,
+            s.backing_capacity,
+            "vault accounting must close"
+        );
+        assert_eq!(e.balance("a"), Some(500));
+        // 3000 human money against 1200 circulating token
+        assert_eq!(s.ratio_pct, 250);
     }
 }

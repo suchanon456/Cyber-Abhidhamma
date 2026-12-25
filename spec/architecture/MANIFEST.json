@@ -179,12 +179,12 @@
       "load_code": "check-economy",
       "load_when": "ออกแบบ/ตรวจเศรษฐกิจทรัพยากรระหว่าง agents, token, compute exchange, escrow, dispute",
       "status": "draft",
-      "size_bytes": 38429,
-      "relative_links": 28,
+      "size_bytes": 44208,
+      "relative_links": 29,
       "external_links": 0,
-      "local_links": 28,
+      "local_links": 29,
       "external_links_unresolved": 0,
-      "summary": "เศรษฐกิจทรัพยากรระหว่าง agents — token = หน่วยบัญชี, compute = ทรัพยากรแลกเปลี่ยน; escrow + dispute + สภาวัตรบท 7 + anti-collusion + ratana attestation (ต้นแบบ; § 6.2.1 มีตาราง JSON path ชี้ตรงไป block ratana_attestation ใน Cakkavatta-10.json); เพดานแข็งอยู่กับ operator",
+      "summary": "เศรษฐกิจทรัพยากรระหว่าง agents — token = หน่วยบัญชีที่มีเงินมนุษย์ค้ำเต็มในคลัง (reserve § 6.4), compute = ทรัพยากรแลกเปลี่ยน; escrow + dispute + gift/remittance + สภาวัตรบท 7 + anti-collusion + ratana attestation (ต้นแบบ; § 6.2.1 มีตาราง JSON path ชี้ตรงไป block ratana_attestation ใน Cakkavatta-10.json); เพดานแข็งอยู่กับ operator",
       "depends_on": [
         "02-security.md",
         "04-vattapada7.md"
@@ -193,7 +193,7 @@
   },
   "counts": {
     "docs": 8,
-    "relative_links_total": 204,
+    "relative_links_total": 205,
     "external_links_total": 0,
     "external_links_unresolved_total": 0
   },
