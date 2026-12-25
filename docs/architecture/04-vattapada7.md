@@ -207,4 +207,5 @@ actor history (spec:200 — delta บวกเข้าฐาน) ────�
 - [02-security.md](./02-security.md) — มรรค 8 ↔ Firewall, วิถีจิต ↔ Scheduler
 - [03-firmware.md](./03-firmware.md) — `sila_check` ของมหาภูตรูป 4
 - [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) — สูตรและ threshold ทั้งหมด
+- [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) — จักรวรรดิวัตร 10: หน้าที่ผู้ครองบัลลังก์ต่อประชากร (v1.1.0, pali ยืนยันจาก DN 26 §84)
 - [../GLOSSARY.md](../GLOSSARY.md) — อภิธานศัพท์
