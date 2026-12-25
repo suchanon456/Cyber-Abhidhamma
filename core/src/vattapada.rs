@@ -183,15 +183,8 @@ impl VattapadaEngine {
                     ring_transition: None,
                     extra_trigger: None,
                 });
-                let ring_threshold = policy
-                    .ring_transition
-                    .as_deref()
-                    .and_then(|text| parse_number_after(text, &format!("{} <", v.id)));
-                let ring_target = policy
-                    .ring_transition
-                    .as_deref()
-                    .and_then(parse_ring_target);
-                Rule {
+                let (ring_threshold, ring_target) = read_policy(&v.id, &policy)?;
+                Ok(Rule {
                     id: v.id,
                     weights: v.cetasika_formula.weights,
                     penalties: v.cetasika_formula.penalties,
@@ -199,9 +192,9 @@ impl VattapadaEngine {
                     ring_threshold,
                     ring_target,
                     extra_trigger: policy.extra_trigger,
-                }
+                })
             })
-            .collect();
+            .collect::<Result<Vec<Rule>, VattapadaError>>()?;
 
         Ok(Self { rules, tiers })
     }
@@ -277,6 +270,38 @@ fn weighted_harmonic_mean(values: &[f64]) -> f64 {
     }
     let reciprocal_sum: f64 = values.iter().map(|v| 1.0 / v).sum();
     values.len() as f64 / reciprocal_sum
+}
+
+/// Reads the load-bearing numbers out of a vatta's `policy_as_code`.
+///
+/// A vatta that declares a `ring_transition` but whose sentence cannot be read
+/// is an **error**, not a silently disabled rule. The ring transition is the
+/// only part of the policy that actually demotes an agent, so quietly dropping
+/// it would leave the engine reporting "nothing triggered" for a spec it did
+/// not understand — the failure would look like good conduct.
+fn read_policy(
+    id: &str,
+    policy: &PolicyAsCode,
+) -> Result<(Option<f64>, Option<u8>), VattapadaError> {
+    if let Some(trigger) = policy.extra_trigger.as_ref() {
+        let known = matches!(trigger.operator.as_str(), ">" | "<" | ">=" | "<=");
+        if !known {
+            return Err(VattapadaError::Spec(format!(
+                "{id}: unknown extra_trigger operator `{}`",
+                trigger.operator
+            )));
+        }
+    }
+
+    let Some(text) = policy.ring_transition.as_deref() else {
+        return Ok((None, None));
+    };
+    let threshold = parse_number_after(text, &format!("{id} <")).ok_or_else(|| {
+        VattapadaError::Spec(format!("{id}: no bound after `{id} <` in `{text}`"))
+    })?;
+    let target = parse_ring_target(text)
+        .ok_or_else(|| VattapadaError::Spec(format!("{id}: no `-> Ring N` in `{text}`")))?;
+    Ok((Some(threshold), Some(target)))
 }
 
 /// Reads the number right after `prefix` in `text`,
@@ -416,6 +441,69 @@ mod tests {
         assert!(matches!(err, VattapadaError::OutOfRange { .. }));
         let err = e.evaluate(&input(&[("saddha", f64::NAN)])).unwrap_err();
         assert!(matches!(err, VattapadaError::OutOfRange { .. }));
+    }
+
+    #[test]
+    fn a_ring_transition_without_a_parseable_bound_is_an_error() {
+        let policy = PolicyAsCode {
+            ring_transition: Some("Ring 0 -> Ring 3 if dosa > 0.5".to_string()),
+            extra_trigger: None,
+        };
+        assert!(matches!(
+            read_policy("vatta_1", &policy),
+            Err(VattapadaError::Spec(_))
+        ));
+    }
+
+    #[test]
+    fn a_ring_transition_without_a_target_ring_is_an_error() {
+        let policy = PolicyAsCode {
+            ring_transition: Some("Ring 0 if vatta_1 < 0.3".to_string()),
+            extra_trigger: None,
+        };
+        assert!(matches!(
+            read_policy("vatta_1", &policy),
+            Err(VattapadaError::Spec(_))
+        ));
+    }
+
+    #[test]
+    fn a_policy_without_a_ring_transition_is_not_an_error() {
+        let policy = PolicyAsCode {
+            ring_transition: None,
+            extra_trigger: None,
+        };
+        assert_eq!(read_policy("vatta_1", &policy).unwrap(), (None, None));
+    }
+
+    #[test]
+    fn read_policy_reads_the_canonical_sentence() {
+        let policy = PolicyAsCode {
+            ring_transition: Some("Ring 0 -> Ring 3 if vatta_1 < 0.3".to_string()),
+            extra_trigger: None,
+        };
+        assert_eq!(
+            read_policy("vatta_1", &policy).unwrap(),
+            (Some(0.3), Some(3))
+        );
+    }
+
+    #[test]
+    fn an_unknown_extra_trigger_operator_is_an_error() {
+        let policy = PolicyAsCode {
+            ring_transition: None,
+            extra_trigger: Some(ExtraTriggerSpec {
+                condition_field: "dosa".to_string(),
+                operator: "!=".to_string(),
+                value: 0.7,
+                to_ring: 2,
+                timing: None,
+            }),
+        };
+        assert!(matches!(
+            read_policy("vatta_3", &policy),
+            Err(VattapadaError::Spec(_))
+        ));
     }
 
     #[test]

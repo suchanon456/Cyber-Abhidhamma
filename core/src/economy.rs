@@ -48,12 +48,18 @@ pub const ESCROW_CEILING_PCT: u64 = 20;
 pub const TOKENS_PER_HUMAN_MONEY_UNIT: u64 = 1;
 /// Required backing — spec: reserve.backing_gate.required_backing_pct = 100.
 pub const RESERVE_BACKING_PCT: u64 = 100;
+/// Ring at (or above) which a Vattapada-7 agent counts as suspended: ring 3 is
+/// the sandbox ring, so every gate that must refuse a suspended account compares
+/// against this one number instead of repeating the literal.
+pub const SUSPENDED_RING: u8 = 3;
+/// Highest ring a council candidate may hold (governance.qualification).
+pub const COUNCIL_MAX_RING: u8 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EconomyError {
     #[error("agent not registered: {0}")]
     NotRegistered(String),
-    #[error("agent suspended (ring >= 3): {0}")]
+    #[error("agent suspended (ring >= {SUSPENDED_RING}): {0}")]
     Suspended(String),
     #[error("insufficient balance: need {need}, have {have}")]
     InsufficientBalance { need: u64, have: u64 },
@@ -159,8 +165,15 @@ pub struct LogEntry {
 pub struct Agent {
     pub id: String,
     pub balance: u64,
-    /// Ring number from Vattapada-7 terms; ring >= 3 (or Quarantine) = suspended.
+    /// Ring number from Vattapada-7 terms; `SUSPENDED_RING` and above = suspended.
     pub ring: u8,
+}
+
+impl Agent {
+    /// True when this account sits at or above the sandbox ring.
+    pub fn is_suspended(&self) -> bool {
+        self.ring >= SUSPENDED_RING
+    }
 }
 
 /// An escrow hold on a work contract. Tokens stay owned by the principal
@@ -811,20 +824,20 @@ impl EconomyEngine {
 
     /// Double-entry transfer. Atomic: debit and credit both move or nothing
     /// does (transfer.atomicity). Precondition: receiver registered and not
-    /// suspended (ring < 3); sender has enough balance after escrow holds.
+    /// suspended (`ring < SUSPENDED_RING`); sender has enough balance after escrow holds.
     pub fn transfer(&mut self, from: &str, to: &str, amount: u64) -> Result<(), EconomyError> {
         let src = self
             .agents
             .get(from)
             .ok_or_else(|| EconomyError::NotRegistered(from.to_string()))?;
-        if src.ring >= 3 {
+        if src.is_suspended() {
             return Err(EconomyError::Suspended(from.to_string()));
         }
         let dst = self
             .agents
             .get(to)
             .ok_or_else(|| EconomyError::NotRegistered(to.to_string()))?;
-        if dst.ring >= 3 {
+        if dst.is_suspended() {
             return Err(EconomyError::Suspended(to.to_string()));
         }
         let held = self.held_total(from);
@@ -863,7 +876,7 @@ impl EconomyEngine {
 
     /// Gift transfer — `transfer.gift_mode`: "a special case of transfer with no
     /// work contract attached". It runs through the same audited double-entry
-    /// path as `transfer` (atomicity, ring >= 3, sender balance after holds,
+    /// path as `transfer` (atomicity, suspension gate, sender balance after holds,
     /// receiver cap) and adds one log entry, so a donation can never be mistaken
     /// for a paid job afterwards. No escrow is opened and no contract recorded.
     pub fn transfer_gift(&mut self, from: &str, to: &str, amount: u64) -> Result<(), EconomyError> {
@@ -1390,10 +1403,16 @@ impl EconomyEngine {
                 fails.push(format!("vatta_{n} {v} < {floor}"));
             }
         }
-        let ring = self.agents.get(id).map(|a| a.ring).unwrap_or(3);
-        if ring > 1 {
+        // An id we know nothing about is scored as suspended: deny by default,
+        // the same direction the governor takes when it holds no grant.
+        let ring = self
+            .agents
+            .get(id)
+            .map(|a| a.ring)
+            .unwrap_or(SUSPENDED_RING);
+        if ring > COUNCIL_MAX_RING {
             fails.push(format!(
-                "ring {ring} > 1 (council members must hold ring <= 1)"
+                "ring {ring} > {COUNCIL_MAX_RING} (council members must hold ring <= {COUNCIL_MAX_RING})"
             ));
         }
         if s.forfeit_pending {
@@ -1834,7 +1853,7 @@ impl EconomyEngine {
         let Some(agent) = self.agents.get(id) else {
             return Err(EconomyError::NotRegistered(id.to_string()));
         };
-        if agent.ring >= 3 {
+        if agent.is_suspended() {
             return Err(EconomyError::Suspended(id.to_string()));
         }
         let held = self.positions.get(id).cloned().unwrap_or_default();

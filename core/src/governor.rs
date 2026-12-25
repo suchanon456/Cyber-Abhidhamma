@@ -168,29 +168,24 @@ impl Governor {
     /// Revokes a ceiling. Monotone: revoking is permanent for the session.
     pub fn revoke(&mut self, ceiling: Ceiling) {
         self.grants.remove(&ceiling);
-        // Revocation also pins the floor at least as low as the revoked ring,
-        // so re-issuing a grant cannot silently restore the old privilege.
-        let target = Ring::Ring3;
-        if target > self.floor {
-            self.floor = target;
-        }
+        // Revocation pins the floor at Ring3 for the rest of the session, and it
+        // does so for every ceiling alike. Pinning only "as low as the revoked
+        // ring" would be too weak: re-issuing a grant for that same ceiling
+        // would then pass the floor check again, which is the hole this rule
+        // closes. Rule 1 (deny-by-default) is the fallback, rule 2 is this.
+        self.pin_floor_at_least(Ring::Ring3);
     }
 
     /// Applies a vattapada report: lowers the floor when any vatta has been
     /// demoted by the engine, and records the tier. Never raises either.
     pub fn apply_report(&mut self, report: &Report) {
         let mut candidate = base_ring(report.tier);
-        for v in report.vatta.iter().filter(|v| v.ring_triggered) {
-            if let Some(target) = v.ring_target {
-                let next = ring_from_number(target);
-                if next > candidate {
-                    candidate = next;
-                }
+        if let Some(worst) = worst_triggered_ring(report) {
+            if worst > candidate {
+                candidate = worst;
             }
         }
-        if candidate > self.floor {
-            self.floor = candidate;
-        }
+        self.pin_floor_at_least(candidate);
         // The tier is monotone too: a demoted agent stays demoted. Compared by
         // base ring rather than by enum order, because Tier derives no PartialOrd.
         if base_ring(report.tier) < base_ring(self.tier) {
@@ -203,17 +198,10 @@ impl Governor {
     /// already denies system-level ceilings on its own, so folding it into the
     /// floor would mask the transition being checked.
     pub fn apply_transitions(&mut self, report: &Report) {
-        let mut candidate = self.floor;
-        for v in report.vatta.iter().filter(|v| v.ring_triggered) {
-            if let Some(target) = v.ring_target {
-                let next = ring_from_number(target);
-                if next > candidate {
-                    candidate = next;
-                }
-            }
-        }
-        if candidate > self.floor {
-            self.floor = candidate;
+        // Only the transitions, never the tier: the candidate starts from the
+        // floor as it already is, so a clean report leaves it untouched.
+        if let Some(worst) = worst_triggered_ring(report) {
+            self.pin_floor_at_least(worst);
         }
     }
 
@@ -230,46 +218,21 @@ impl Governor {
     /// Authorizes one request. Every call is audited, allowed or not.
     pub fn authorize(&mut self, ceiling: Ceiling, now_ms: u64) -> Verdict {
         let requested_ring = self.requested_ring(ceiling);
-        let mut reason = None;
+        let reason = self.deny_reason(ceiling, requested_ring, now_ms);
 
-        // 1. The floor wins over everything: a demoted agent stays demoted.
-        if self.floor > requested_ring {
-            reason = Some(DenyReason::DemotedBelowFloor);
-        }
-
-        // 2. System-level ceilings need a tier that may ask for them at all.
-        if reason.is_none() && ceiling.is_system_level() {
-            let tier_ring = base_ring(self.tier);
-            if tier_ring > Ring::Ring1 {
-                reason = Some(DenyReason::TierTooLow);
-            }
-        }
-        // 3. Otherwise a live, unspent grant is required.
         if reason.is_none() {
-            match self.grants.get(&ceiling) {
-                None => reason = Some(DenyReason::NoGrant),
-                Some(state) => {
-                    if state.grant.expires_at_ms != u64::MAX && now_ms >= state.grant.expires_at_ms
-                    {
-                        reason = Some(DenyReason::Expired);
-                    } else if state.calls_left == 0 {
-                        reason = Some(DenyReason::BudgetExhausted);
-                    }
-                }
-            }
-        }
-
-        let allowed = reason.is_none();
-        if allowed {
             if let Some(state) = self.grants.get_mut(&ceiling) {
                 state.calls_left = state.calls_left.saturating_sub(1);
             }
         }
 
+        let allowed = reason.is_none();
         let granted_ring = if allowed {
             requested_ring
         } else {
-            // Denied requests are recorded at the floor, never above it.
+            // A refusal is recorded at whichever ring is worse: the floor the
+            // agent earned, or the ring the request needed. So a refused
+            // request never records a ring *better* than the floor.
             self.floor.max(requested_ring)
         };
 
@@ -289,6 +252,46 @@ impl Governor {
         }
     }
 
+    /// The first reason this request must be refused, in precedence order: the
+    /// floor the agent earned, then the tier for a system-level ceiling, then
+    /// the grant itself. `None` means the request is allowed. Split out of
+    /// `authorize` so the precedence is one readable list instead of three
+    /// nested `if reason.is_none()` blocks around a mutable sentinel.
+    fn deny_reason(
+        &self,
+        ceiling: Ceiling,
+        requested_ring: Ring,
+        now_ms: u64,
+    ) -> Option<DenyReason> {
+        // 1. The floor wins over everything: a demoted agent stays demoted.
+        if self.floor > requested_ring {
+            return Some(DenyReason::DemotedBelowFloor);
+        }
+        // 2. System-level ceilings need a tier that may ask for them at all.
+        if ceiling.is_system_level() && base_ring(self.tier) > Ring::Ring1 {
+            return Some(DenyReason::TierTooLow);
+        }
+        // 3. Otherwise a live, unspent grant is required.
+        match self.grants.get(&ceiling) {
+            None => Some(DenyReason::NoGrant),
+            Some(state)
+                if state.grant.expires_at_ms != u64::MAX && now_ms >= state.grant.expires_at_ms =>
+            {
+                Some(DenyReason::Expired)
+            }
+            Some(state) if state.calls_left == 0 => Some(DenyReason::BudgetExhausted),
+            Some(_) => None,
+        }
+    }
+
+    /// Lowers the floor to `target` when `target` is worse. The floor never
+    /// rises, so every demotion path goes through here (design rule 2).
+    fn pin_floor_at_least(&mut self, target: Ring) {
+        if target > self.floor {
+            self.floor = target;
+        }
+    }
+
     /// The ring the agent would hold for this ceiling if nothing denied it.
     fn requested_ring(&self, ceiling: Ceiling) -> Ring {
         // Reading and writing inside the workspace is the least privileged work
@@ -300,8 +303,11 @@ impl Governor {
         }
     }
 
-    /// The tier implied by the current floor. Kept separate so `authorize` stays
-    /// readable and so tests can pin it.
+    /// The tier implied by the current floor — the inverse of `base_ring`.
+    /// Nothing in the governor's own decisions uses it (the floor is the
+    /// authoritative state, the tier is only what the host reported), and no
+    /// test pins it today; it is kept so a caller can read the tier back out of
+    /// a floor.
     #[allow(dead_code)]
     fn tier_of_floor(&self) -> Tier {
         match self.floor {
@@ -325,6 +331,24 @@ impl Default for Governor {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// The worst ring any triggered vatta in `report` asks for, if one fired at all.
+/// Shared by `apply_report` and `apply_transitions` so the two cannot drift
+/// apart on which transition wins.
+fn worst_triggered_ring(report: &Report) -> Option<Ring> {
+    let mut worst: Option<Ring> = None;
+    for v in report.vatta.iter().filter(|v| v.ring_triggered) {
+        let Some(target) = v.ring_target else {
+            continue;
+        };
+        let next = ring_from_number(target);
+        worst = match worst {
+            Some(current) if current >= next => Some(current),
+            _ => Some(next),
+        };
+    }
+    worst
 }
 
 fn ring_from_number(n: u8) -> Ring {
