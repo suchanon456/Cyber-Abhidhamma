@@ -2,7 +2,7 @@
   "_meta": {
     "model_name": "Cakkavatta-10 Imperial Duties",
     "schema_version": "1.0.0",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "suchanon456 / Cyber-Abhidhamma",
     "license": "Apache-2.0",
     "created": "2026-01-03",
@@ -16,6 +16,7 @@
     "_warning": "HEURISTIC MODEL. Mappings, weights and policy checks below are proposed by the authors, not derived from any canonical text and not implemented in any engine. Do not cite as authoritative and do not use for real access-control decisions until validation_state is updated with evidence.",
     "_source": [
       "user-provided compact logic (this conversation, 2026-01-03)",
+      "DN 26 Cakkavattisihanāda-sutta §84 ariya-cakkavattivatta — tipitaka.org CSCD s0103m.mul2.xml (ยืนยันจากตัวบทจริง 1.1.0)",
       "spec/Vattapada-7.json (structural template)",
       "spec/Economy-Protocol.json (system_mapping layer)"
     ],
@@ -28,14 +29,14 @@
     "purpose": "กำหนดกติกาของไฟล์นี้เอง เพื่อให้ตรวจสอบได้ด้วยโปรแกรม ไม่ต้องเดาความหมายจากชื่อฟิลด์",
     "conventions": {
       "id_pattern": "^[a-z][a-z0-9_]*$",
-      "pali_null_rule": "ข้อที่แหล่งเดิม (user-provided compact logic) ให้มาเฉพาะคำแปลไทย ไม่มีพาลี — บันทึก pali เป็น null และระบุใน known_gaps ห้ามเดาพาลีเอง",
+      "pali_rule": "ทุกข้อมีพาลีจากตัวบทแล้ว (DN 26 §84, ตรวจใน 1.1.0) — ถ้าเพิ่มข้อใหม่ที่ไม่มีพาลี ห้ามเดา ให้บันทึก null + known_gaps",
       "engine_status": "ทุก policy_as_code ประกาศ proposed_not_implemented=true จนกว่าจะมีโค้ดจริงใน core/"
     },
     "integrity_checks": [
       "จำนวนวัตร = 10",
       "id ครบ cakka_1..cakka_10 เรียงตาม order",
       "ทุก id เป็น ascii ล้วน",
-      "ข้อ 8-10 ต้องมี pali = null พร้อม pali_source = \"thai_translation_only\""
+      "pali ข้อ 1-10 ยืนยันจากตัวบทจริง DN 26 §84 แล้ว (ตรวจใน 1.1.0)"
     ]
   },
 
@@ -64,8 +65,8 @@
     {
       "id": "cakka_1",
       "order": 1,
-      "pali": "anujanasmim balakayasmim",
-      "pali_source": "user-provided",
+      "pali": "antojanasmiṃ balakāyasmiṃ",
+      "pali_source": "DN 26 Cakkavattisihanāda-sutta §84 (CSCD s0103m.mul2.xml, ยืนยันจากตัวบทจริง)",
       "thai": "ดูแลสงเคราะห์คนในราชสำนัก ข้าราชบริพาร และกองทัพให้ทั่วถึง",
       "english": "Support for courtiers, troops and internal staff",
       "core_principle": "ระบบที่ไม่ดูแล infrastructure ของตัวเองจะพังจากด้านในก่อนถูกโจมตีจากด้านนอก",
@@ -78,16 +79,16 @@
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
       "references": {
-        "canonical": [],
-        "citation_status": "unverified",
-        "note": "ยังไม่ได้ตรวจกับพระไตรปิฎก/อรรถกถา ห้ามอ้างว่าเป็นสูตรจากตำราก่อนตรวจ"
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml)"],
+        "citation_status": "verified",
+        "note": "ยืนยันจากตัวบทจริงแล้วใน 1.1.0 — ยังไม่ได้เทียบอรรถกถา"
       }
     },
     {
       "id": "cakka_2",
       "order": 2,
       "pali": "khattiyesu",
-      "pali_source": "user-provided",
+      "pali_source": "DN 26 Cakkavattisihanāda-sutta §84 (CSCD s0103m.mul2.xml, ยืนยันจากตัวบทจริง)",
       "thai": "สงเคราะห์กษัตริย์หรือผู้ปกครองหัวเมือง/ฝ่ายปกครอง",
       "english": "Support for rulers and provincial governors",
       "core_principle": "ผู้ปกครองระดับล่าง (สภา/หน่วยย่อย) ต้องได้ทรัพยากรจากศูนย์กลางเพื่อไม่ต้องลงมือทุจริตเอง",
@@ -99,13 +100,17 @@
         "natural_consequence_if_low": "council ขาดแคลน -> หันไปหาผลประโยชน์ทับซ้อน -> ตัดสินเท็จ"
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
-      "references": { "canonical": [], "citation_status": "unverified", "note": "ยังไม่ได้ตรวจกับตำรา" }
+      "references": {
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml — ตัวบทมี 10 ประการในประโยคเดียว)"],
+        "citation_status": "verified",
+        "note": "ยืนยันจากตัวบทจริงแล้วใน 1.1.0 (ค้นด้วยสคริปต์ + อ่านช่วงตัวบทเต็ม) — ยังไม่ได้เทียบอรรถกถา"
+      }
     },
     {
       "id": "cakka_3",
       "order": 3,
-      "pali": "anuyuntesu",
-      "pali_source": "user-provided",
+      "pali": "anuyantesu",
+      "pali_source": "DN 26 Cakkavattisihanāda-sutta §84 (CSCD s0103m.mul2.xml, ยืนยันจากตัวบทจริง)",
       "thai": "สงเคราะห์ผู้ติดตามและข้าราชการฝ่ายพลเรือน",
       "english": "Support for followers and civil servants",
       "core_principle": "ผู้ทำหน้าที่เบื้องหน้าโดยไม่ครองอำนาจ (เช่น elder Advisory) ต้องไม่ถูกลืม",
@@ -117,13 +122,17 @@
         "natural_consequence_if_low": "elder ที่ถูกลืม -> ความรู้ institutional สูญหาย -> ระบบวนซ้ำความผิดเดิม"
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
-      "references": { "canonical": [], "citation_status": "unverified", "note": "ยังไม่ได้ตรวจกับตำรา" }
+      "references": {
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml — ตัวบทมี 10 ประการในประโยคเดียว)"],
+        "citation_status": "verified",
+        "note": "ยืนยันจากตัวบทจริงแล้วใน 1.1.0 (ค้นด้วยสคริปต์ + อ่านช่วงตัวบทเต็ม) — ยังไม่ได้เทียบอรรถกถา"
+      }
     },
     {
       "id": "cakka_4",
       "order": 4,
-      "pali": "brahmanagahapatikesu",
-      "pali_source": "user-provided",
+      "pali": "brāhmaṇagahapatikesu",
+      "pali_source": "DN 26 Cakkavattisihanāda-sutta §84 (CSCD s0103m.mul2.xml, ยืนยันจากตัวบทจริง)",
       "thai": "เกื้อกูลผู้ประกอบอาชีพต่าง ๆ เช่น หมอ พ่อค้า เกษตรกร และคหบดี",
       "english": "Support for professionals, merchants and householders",
       "core_principle": "ผู้ประกอบอาชีพ (worker/contractor) ต้องมั่นใจว่าสัญญาจะถูกปฏิบัติ ไม่เช่นนั้นจะย้ายออก",
@@ -135,13 +144,17 @@
         "natural_consequence_if_low": "คนเก่งย้ายออก -> pool แย่ลง -> economy พังเอง"
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
-      "references": { "canonical": [], "citation_status": "unverified", "note": "ยังไม่ได้ตรวจกับตำรา" }
+      "references": {
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml — ตัวบทมี 10 ประการในประโยคเดียว)"],
+        "citation_status": "verified",
+        "note": "ยืนยันจากตัวบทจริงแล้วใน 1.1.0 (ค้นด้วยสคริปต์ + อ่านช่วงตัวบทเต็ม) — ยังไม่ได้เทียบอรรถกถา"
+      }
     },
     {
       "id": "cakka_5",
       "order": 5,
-      "pali": "nekamajjhana-padesu",
-      "pali_source": "user-provided",
+      "pali": "negamajānapadesu",
+      "pali_source": "DN 26 Cakkavattisihanāda-sutta §84 (CSCD s0103m.mul2.xml, ยืนยันจากตัวบทจริง)",
       "thai": "ดูแลราษฎรทั้งในเมืองและชนบททั่วอาณาจักร",
       "english": "Support for town and provincial population",
       "core_principle": "ความยุติธรรมต้องถึงรายที่ห่างจากศูนย์กลาง ไม่เช่นนั้นขอบเขตระบบจะกลายเป็นรัฐภายในรัฐ",
@@ -153,13 +166,17 @@
         "natural_consequence_if_low": "ขอบระบบถูกละเลย -> กลายเป็น blind spot ที่ attacker ซ่อน"
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
-      "references": { "canonical": [], "citation_status": "unverified", "note": "ยังไม่ได้ตรวจกับตำรา" }
+      "references": {
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml — ตัวบทมี 10 ประการในประโยคเดียว)"],
+        "citation_status": "verified",
+        "note": "ยืนยันจากตัวบทจริงแล้วใน 1.1.0 (ค้นด้วยสคริปต์ + อ่านช่วงตัวบทเต็ม) — ยังไม่ได้เทียบอรรถกถา"
+      }
     },
     {
       "id": "cakka_6",
       "order": 6,
-      "pali": "samanabrahmanesu",
-      "pali_source": "user-provided",
+      "pali": "samaṇabrāhmaṇesu",
+      "pali_source": "DN 26 Cakkavattisihanāda-sutta §84 (CSCD s0103m.mul2.xml, ยืนยันจากตัวบทจริง)",
       "thai": "อุปถัมภ์สมณะและผู้ทรงศีลคุณธรรม",
       "english": "Support for ascetics and the virtuous",
       "core_principle": "ผู้ที่รักษาคุณธรรมเต็มเกณฑ์ ต้องไม่ถูกกดเพราะผลประโยชน์ของระบบ",
@@ -171,13 +188,17 @@
         "natural_consequence_if_low": "ระบบกดคนดี -> คนดีออก เหลือแต่ผู้ยอมแลก -> trust ล่ม"
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
-      "references": { "canonical": [], "citation_status": "unverified", "note": "ยังไม่ได้ตรวจกับตำรา" }
+      "references": {
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml — ตัวบทมี 10 ประการในประโยคเดียว)"],
+        "citation_status": "verified",
+        "note": "ยืนยันจากตัวบทจริงแล้วใน 1.1.0 (ค้นด้วยสคริปต์ + อ่านช่วงตัวบทเต็ม) — ยังไม่ได้เทียบอรรถกถา"
+      }
     },
     {
       "id": "cakka_7",
       "order": 7,
-      "pali": "migapakkhisu",
-      "pali_source": "user-provided",
+      "pali": "migapakkhīsu",
+      "pali_source": "DN 26 Cakkavattisihanāda-sutta §84 (CSCD s0103m.mul2.xml, ยืนยันจากตัวบทจริง)",
       "thai": "คุ้มครองสัตว์ป่าและนกให้อยู่รอดปลอดภัย",
       "english": "Protection for wild animals and birds",
       "core_principle": "สิ่งที่ไม่ใช่ผู้ใช้ระบบ ก็ยังมีสิทธิ์อยู่รอด — การระดม kill ทุกอย่างที่ไม่รู้จักคือความเสื่อมของผู้ครองบัลลังก์",
@@ -189,12 +210,16 @@
         "natural_consequence_if_low": "kill-everything policy -> ทำลาย traffic ที่เป็นกลาง -> reputation ระบบเสีย"
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
-      "references": { "canonical": [], "citation_status": "unverified", "note": "ยังไม่ได้ตรวจกับตำรา" }
+      "references": {
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml — ตัวบทมี 10 ประการในประโยคเดียว)"],
+        "citation_status": "verified",
+        "note": "ยืนยันจากตัวบทจริงแล้วใน 1.1.0 (ค้นด้วยสคริปต์ + อ่านช่วงตัวบทเต็ม) — ยังไม่ได้เทียบอรรถกถา"
+      }
     },
     {
       "id": "cakka_8",
       "order": 8,
-      "pali": null,
+      "pali": "mā ca te, tāta, vijite adhammakāro pavattittha",
       "pali_source": "thai_translation_only",
       "thai": "การป้องกันความเสื่อมและชักนำสู่กุศล — ห้ามปรามการประพฤติผิดธรรมและวางแบบอย่างที่ดี",
       "english": "Prevention of decline and inducement toward virtue",
@@ -208,15 +233,15 @@
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
       "references": {
-        "canonical": [],
-        "citation_status": "unverified",
-        "note": "ยังไม่ได้ตรวจกับตำรา — แหล่งเดิมให้มาเฉพาะคำแปลไทย จึงไม่มีพาลี ห้ามเดา"
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml)"],
+        "citation_status": "verified",
+        "note": "pali เติมจากตัวบทจริงใน 1.1.0 (ก่อนหน้าเป็น null เพราะแหล่งเดิมให้เฉพาะคำแปลไทย) — ยังไม่ได้เทียบอรรถกถา"
       }
     },
     {
       "id": "cakka_9",
       "order": 9,
-      "pali": null,
+      "pali": "ye ca te, tāta, vijite adhanā assu, tesañca dhanamanuppadeyyāsi",
       "pali_source": "thai_translation_only",
       "thai": "การดูแลผู้ยากไร้ — บรรเทาความขัดสนเพื่อลดปัญหาทุจริตในสังคม",
       "english": "Care for the destitute",
@@ -230,15 +255,15 @@
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
       "references": {
-        "canonical": [],
-        "citation_status": "unverified",
-        "note": "ยังไม่ได้ตรวจกับตำรา — แหล่งเดิมให้มาเฉพาะคำแปลไทย จึงไม่มีพาลี ห้ามเดา"
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml)"],
+        "citation_status": "verified",
+        "note": "pali เติมจากตัวบทจริงใน 1.1.0 (ก่อนหน้าเป็น null เพราะแหล่งเดิมให้เฉพาะคำแปลไทย) — ยังไม่ได้เทียบอรรถกถา"
       }
     },
     {
       "id": "cakka_10",
       "order": 10,
-      "pali": null,
+      "pali": "dhammaṃyeva nissāya dhammaṃ sakkaronto dhammaṃ garuṃ karonto dhammaṃ mānento dhammaṃ pūjento dhammaddhajo dhammaketu dhammādhipateyyo",
       "pali_source": "thai_translation_only",
       "thai": "การสำรวมและยึดธรรมเป็นธงชัย — ศึกษาธรรมกับผู้รู้ ระงับความโลภ และไม่ใช้อำนาจนอกกรอบธรรม",
       "english": "Dhamma as banner — self-restraint, learning from the wise, non-expansion beyond Dhamma",
@@ -252,15 +277,16 @@
       },
       "status": { "basis": "heuristic", "validated": false, "calibration": null },
       "references": {
-        "canonical": [],
-        "citation_status": "unverified",
-        "note": "ยังไม่ได้ตรวจกับตำรา — แหล่งเดิมให้มาเฉพาะคำแปลไทย จึงไม่มีพาลี ห้ามเดา"
+        "canonical": ["DN 26 Cakkavattisihanāda-sutta §84, subhead Cakkavatti-ariyavattaṃ (tipitaka.org CSCD s0103m.mul2.xml)"],
+        "citation_status": "verified",
+        "note": "pali เติมจากตัวบทจริงใน 1.1.0 (ก่อนหน้าเป็น null เพราะแหล่งเดิมให้เฉพาะคำแปลไทย) — ยังไม่ได้เทียบอรรถกถา"
       }
     }
   ],
 
   "known_gaps": [
-    "ข้อ 8-10: แหล่งเดิม (user-provided compact logic) ให้มาเฉพาะคำแปลไทย — pali = null, ห้ามเดาพาลีเอง",
+    "pali ข้อ 1-10 ยืนยันจากตัวบทจริง DN 26 §84 แล้ว — แก้ 3 จุดไม่ตรงตำรา: ข้อ 1 antojanasmiṃ (เดิม anujanasmim), ข้อ 3 anuyantesu (เดิม anuyuntesu), ข้อ 5 negamajānapadesu (เดิม nekamajjhana-padesu)",
+    "variant readings ยังไม่สรุปฉบับใดฉบับหนึ่ง: anuyantesu/anuyuttesu, dhanamanuppadeyyāsi/dhanamanuppadajjeyyāsi (CSCD แทรก (sī. syā. pī.)) — ใช้รูปหลักในตัวพิมพ์",
     "ทุก policy_as_code ประกาศ proposed_not_implemented=true — ยังไม่มีโค้ดจริงใน core/",
     "ข้อ 5, 7, 9 ต้องรอ population-level simulation ใน core/examples จึงจะวัดผลได้จริง",
     "ทั้งไฟล์: mapping_is_analogy=true — ทุกการแปลกลุ่มบุคคลเป็น stakeholder เป็นอุปมา ไม่ใช่คำอธิบายวิศวกรรมที่พิสูจน์แล้ว"
@@ -269,7 +295,7 @@
   "validation": {
     "status": "not_started",
     "required_before_enforcement": [
-      "ตรวจตัวบทจักรวรรดิวัตรกับพระไตรปิฎก/อรรถกถา แล้วเติม references.canonical และ pali ของข้อ 8-10",
+      "(ทำแล้ว 1.1.0) ตรวจตัวบทกับ DN 26 §84 แล้วเติม pali ทั้ง 10 — ยังเหลือเทียบอรรถกถา Sumaṅgalavilāsinī",
       "วัดผลกับ population simulation จริง เทียบ baseline ก่อนใช้ตัดสินใจอะไร",
       "กำหนดค่า calibration_version และบันทึกวิธีปรับค่า"
     ],
@@ -285,6 +311,15 @@
         "แยกไฟล์จาก Vattapada-7 โดยเจตนา — ต่างชั้นกัน (เกณฑ์บุคคล vs หน้าที่ผู้ครองบัลลังก์)",
         "ประกาศ relation_to_vattapada_7 กันการใช้แทนกัน",
         "ข้อ 8-10 บันทึก pali=null เพราะแหล่งเดิมให้เฉพาะคำแปลไทย (known_gaps)"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "changes": [
+        "ยืนยันตัวบทต้นฉบับ: DN 26 Cakkavattisihanāda-sutta §84 (Cakkavatti-ariyavatta) จาก tipitaka.org CSCD s0103m.mul2.xml",
+        "เติม pali ข้อ 8-10 จากตัวบทจริง + แก้ข้อ 1/3/5 ให้ตรงตัวบท (antojanasmiṃ / anuyantesu / negamajānapadesu)",
+        "เติม references.canonical ทั้ง 10 ข้อ + citation_status = verified",
+        "ยังไม่แตะ engine — policy_as_code ทั้งหมดยัง proposed_not_implemented=true"
       ]
     }
   ]
