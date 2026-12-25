@@ -5,7 +5,7 @@ status: draft
 scope: reference-only (design intent, not enforced spec)
 ---
 
-# 06 — เศรษฐกิจทรัพยากรระหว่าง Agents: Token = หน่วยบัญชี, Compute = ทรัพยากรแลกเปลี่ยน
+# 07 — เศรษฐกิจทรัพยากรระหว่าง Agents: Token = หน่วยบัญชี, Compute = ทรัพยากรแลกเปลี่ยน
 
 > **สถานะ: Draft** — Kob AI เรียบเรียงจากข้อกำหนดของผู้ใช้ (suchanon456) ต่อยอดจาก
 > [04-vattapada7.md § 6–7](./04-vattapada7.md) (Token + Compute + Attention, ตระหนี่ = บั๊ก)

@@ -32,7 +32,7 @@ scope: reference-only (design intent, not enforced spec)
 | 5 | **Behavior monitor** | โลภเจตสิก | [`core/src/monitor/lobha.rs`](../../core/src/monitor/lobha.rs) | มีโค้ด |
 | 6 | **Policy / Governance** | วัตรบท 7 | [`core/src/vattapada.rs`](../../core/src/vattapada.rs), [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json), [04-vattapada7.md](./04-vattapada7.md) | Engine ใน Rust มีแล้ว (generic ตาม spec); ยังไม่เชื่อมเข้า firewall |
 | 7 | **Security architecture** | มรรค 8 | [`core/src/firewall/`](../../core/src/firewall/), [`core/src/interceptor.rs`](../../core/src/interceptor.rs), [02-security.md](./02-security.md) | 4 ด่าน (payload/route/rate/normalize) + Ring gate มีโค้ด; `magga8.rs` มี `Factor` × 8 + `Magga8Governor` แล้วแต่ยังไม่เข้า pipeline จริง |
-| 8 | **Economy** | เศรษฐกิจระหว่าง agents | [`core/src/economy.rs`](../../core/src/economy.rs), [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json), [06-agent-economy.md](./06-agent-economy.md) | Ledger + escrow มีโค้ดแล้ว (in-memory); council/anti-collusion ยังไม่มี engine |
+| 8 | **Economy** | เศรษฐกิจระหว่าง agents | [`core/src/economy.rs`](../../core/src/economy.rs), [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json), [07-agent-economy.md](./07-agent-economy.md) | Ledger + escrow มีโค้ดแล้ว (in-memory); council/anti-collusion ยังไม่มี engine |
 | 9 | **Causal engine** | ปฏิจจสมุปบาท | — | ยังไม่มีโค้ด |
 
 ---
@@ -49,8 +49,8 @@ README.md  (ทำไมต้องมีโปรเจกต์นี้)
    ├── 03-firmware.md      รูป 28 ↔ On-board Firmware (ผูกกับ core/src/paramattha/mahabhuta.rs)
    ├── 04-vattapada7.md    วัตรบท 7 ↔ ABAC / Behavioral Scoring (ผูกกับ spec/Vattapada-7.json)
    ├── 05-vithi-os.md      วิถีจิต 15/17 ↔ OS fundamentals (interrupt path, PDP, quantum)
-   ├── 06-agent-economy.md เศรษฐกิจระหว่าง agents ↔ token/compute/escrow
    ├── 06-ordination.md    การบวชของ AI agent ↔ มรรค 8 เป็นแกนปฏิบัติ
+   ├── 07-agent-economy.md เศรษฐกิจระหว่าง agents ↔ token/compute/escrow
    │
    └── conversations/      ต้นฉบับดิบของทั้งหมดข้างบน (ห้ามอ้างเป็น spec)
 ```

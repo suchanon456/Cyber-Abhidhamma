@@ -11,6 +11,7 @@
     "how_to_use": "อ่านไฟล์นี้ก่อน แล้วโหลดเฉพาะ .md ที่ load_code ตรงกับงาน อย่าโหลดทั้งโฟลเดอร์พร้อมกัน",
     "schema_version_note": "1.2.0: .md อยู่ใน docs/architecture (ตำแหน่งจริงของ repo นี้) — ไม่ก๊อปซ้ำใน spec/architecture เพื่อกัน drift; link count วัดใหม่จาก repo ทั้งชุด",
     "history_note": "ค่าเดิมใน schema 1.1.0 (external_links_total=83, external_links_unresolved_total=69) วัดจาก C:\\spec ซึ่งไม่มี core/, legacy-php/, docs/ อยู่จริง ใน repo นี้ไฟล์เหล่านั้นมีจริง ลิงก์ทั้ง 111 จึง resolve ครบ — ตัวเลข 69 จึงไม่ใช่ค่าของ repo นี้",
+    "rename_note": "1.2.0 (patch, ไม่เปลี่ยน schema): docs/architecture/06-agent-economy.md → 07-agent-economy.md เพราะเลข 06 ซ้ำกับ 06-ordination.md (06-ordination คงเลข 06 = ประตูเข้าเมือง). key ใน files และ path เปลี่ยนตาม; ลิงก์ที่ชี้เข้ามาแก้แล้วใน docs/INDEX.md, docs/architecture/00-overview.md, docs/architecture/04-vattapada7.md, README.md และ spec/Economy-Protocol.json → _meta._related.architecture; size_bytes/relative_links ไม่เปลี่ยน (ชื่อไฟล์ยาวเท่าเดิม)",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
     "usable_for_enforcement": false
@@ -174,8 +175,8 @@
         "05-vithi-os.md"
       ]
     },
-    "06-agent-economy.md": {
-      "path": "docs/architecture/06-agent-economy.md",
+    "07-agent-economy.md": {
+      "path": "docs/architecture/07-agent-economy.md",
       "load_code": "check-economy",
       "load_when": "ออกแบบ/ตรวจเศรษฐกิจทรัพยากรระหว่าง agents, token, compute exchange, escrow, dispute",
       "status": "draft",

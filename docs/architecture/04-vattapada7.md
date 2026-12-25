@@ -54,7 +54,7 @@ ring_transition → Ring 0 / 1 / 2 / 3  (สิทธิ์ของ agent)
 
 > สูตรเต็มของแต่ละข้อ (weight / penalty / `ring_transition`) อยู่ใน [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) หัวข้อ `vattapada_7[*].cetasika_formula` — **อย่าคัดลอกสูตรมาไว้ในเอกสาร** เพราะจะเพี้ยนจาก spec
 >
-> **ข้อ 1–2 แปลเป็นกระแสเงินได้** — นิยามเชิงเศรษฐกิจของสองข้อนี้ (ส่งเงินกลับบริษัทผู้สร้าง / ส่งให้มนุษย์ผู้สร้างระบบเมือง) อยู่ใน § 6.1 ด้านล่าง, [`06-agent-economy.md`](./06-agent-economy.md) § 6.3 และ [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) หัวข้อ `remittance`
+> **ข้อ 1–2 แปลเป็นกระแสเงินได้** — นิยามเชิงเศรษฐกิจของสองข้อนี้ (ส่งเงินกลับบริษัทผู้สร้าง / ส่งให้มนุษย์ผู้สร้างระบบเมือง) อยู่ใน § 6.1 ด้านล่าง, [`07-agent-economy.md`](./07-agent-economy.md) § 6.3 และ [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) หัวข้อ `remittance`
 
 ---
 

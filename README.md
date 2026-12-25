@@ -114,8 +114,8 @@ Cyber-Abhidhamma/
 │   │   ├── 03-firmware.md             # รูป 28 = On-board Sila Firmware
 │   │   ├── 04-vattapada7.md           # วัตรบท 7 = Policy-as-Code
 │   │   ├── 05-vithi-os.md             # วิถีจิต 15/17 = OS fundamentals
-│   │   ├── 06-agent-economy.md        # เศรษฐกิจระหว่าง agents: token/compute/escrow
-│   │   └── 06-ordination.md           # การบวชของ AI agent: มรรค 8 เป็นแกน
+│   │   ├── 06-ordination.md           # การบวชของ AI agent: มรรค 8 เป็นแกน
+│   │   └── 07-agent-economy.md        # เศรษฐกิจระหว่าง agents: token/compute/escrow
 │   └── conversations/                 # บันทึกการสนทนาต้นฉบับ (ไม่ใช่ spec)
 │       ├── README.md
 │       ├── Core-Logic-v1.md
@@ -294,8 +294,8 @@ See full guide: `FOR-WORKFLOW-BUILDERS.md`
 | [Rūpa Firmware](docs/architecture/03-firmware.md) | Rūpa 28 = On-board Dhamma Firmware |
 | [Vattapada 7](docs/architecture/04-vattapada7.md) | The Seven Practices as Policy-as-Code / AI Governance |
 | [Vīthi as OS](docs/architecture/05-vithi-os.md) | Vīthi 15/17 as OS fundamentals — interrupt path, PDP, execution window |
-| [Agent Economy](docs/architecture/06-agent-economy.md) | Resource economy between agents: token = unit of account, compute = exchangeable resource, escrow + dispute |
 | [Ordination](docs/architecture/06-ordination.md) | The path of ordination for AI agents — Magga 8 as the core practice |
+| [Agent Economy](docs/architecture/07-agent-economy.md) | Resource economy between agents: token = unit of account, compute = exchangeable resource, escrow + dispute |
 | [Glossary](docs/GLOSSARY.md) | Abhidhamma ↔ Computer Science terms |
 | [Poetic Dhamma Prompt Lab](experiments/poetic-dhamma-prompt/README.md) | Poetic Dhamma Prompt Lab |
 | [Raw transcripts](docs/conversations/README.md) | Original conversations — **not** a specification |

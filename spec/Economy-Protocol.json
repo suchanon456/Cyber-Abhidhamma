@@ -19,7 +19,7 @@
     ],
     "_related": {
       "governance": "spec/Vattapada-7.json (ring thresholds gate who may transact)",
-      "architecture": "docs/architecture/06-agent-economy.md",
+      "architecture": "docs/architecture/07-agent-economy.md",
       "ledger_analogy": "docs/architecture/02-security.md §4 (karma = append-only ledger)"
     }
   },
