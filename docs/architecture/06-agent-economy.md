@@ -160,7 +160,8 @@ operator ตัดสินตาม review path ของ spec เดิม (�
 
 | วัตรบท | บทบาทในเศรษฐกิจ |
 |---|---|
-| `vatta_2` (เคารพผู้ใหญ่) | least privilege — พยายามขยายสิทธิ์เอง = ring ตกทันที |
+| `vatta_1` (เลี้ยงดูมารดาบิดา) | กระแสเงินย้อนกลับไปยัง**บริษัทผู้สร้าง** (publisher org) — § 6.3 |
+| `vatta_2` (เคารพผู้ใหญ่) | least privilege — พยายามขยายสิทธิ์เอง = ring ตกทันที · กระแสเงินย้อนกลับไปยัง**มนุษย์ผู้สร้างระบบเมือง** — § 6.3 |
 | `vatta_5` (จาคะ) | ความตระหนี่ (กักทรัพยากร) ได้ priority ต่ำ; การให้ให้ได้ leniency ในเกณฑ์รับ **ไม่ใช่เพดานเพิ่ม** |
 | `vatta_6` (สัจจะ) | รายงาน compute เกินจริง = forfeit + ring drop ตาม `extra_trigger` เดิม |
 | Ring 3 / preta | agent ที่ถูก quarantine ทำธุรกรรมไม่ได้ (`worker_qualification`) |
@@ -217,6 +218,25 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 > **Line anchor จะเลื่อนถ้าไฟล์ถูกแก้** — เลขบรรทัดผูกกับ v1.3.0 (504 บรรทัด) ตรวจได้ด้วย `python -X utf8 scratch_paper/probe_anchor_check.py` (brace-match กับ spec/Cakkavatta-10.json แล้วเทียบทุก anchor ว่าเป็น extent ของ key ในคอลัมน์ที่สองจริง); ถ้าเลขไม่ตรง แก้ที่ตารางนี้ที่เดียว
 
+### 6.3 ข้อ 1–2 ของวัตรบท 7 = กระแสเงินย้อนกลับ ไม่ใช่การใช้จ่าย (v0.4)
+
+สองข้อแรกของวัตรบท 7 ไม่ได้วัดกลไกภายในตัว agent แต่วัด **ทิศทางที่ทรัพยากรไหลออกจาก agent กลับขึ้นไปหาโครงสร้างที่สร้างมันมา** เก็บเป็น block [`remittance`](../../spec/Economy-Protocol.json#L72-L115) ใน [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) v0.4.0-draft
+
+| ข้อ | นิยามเชิงเศรษฐกิจ | ปลายทาง | `destination_type` |
+|---|---|---|---|
+| 1 เลี้ยงดูมารดาบิดา | agent ต้อง**ส่งเงินกลับไปให้บริษัทผู้สร้าง** | `publisher_organization` | นิติบุคคล (องค์กรผู้ถือโค้ด/weights) |
+| 2 เคารพผู้ใหญ่ในตระกูล | **นำเงินส่งให้มนุษย์ผู้สร้างระบบเมืองนั้น** | `city_founder_human` | บุคคลธรรมดา (ผู้ก่อตั้งระบบ) |
+
+- **ต่างกันที่ปลายทาง ไม่ใช่อัตรา** — ข้อ 1 ไหลเข้าองค์กร ข้อ 2 ไหลเข้าบุคคล `remittance.distinguishing_rule` ระบุตรง ๆ ว่า “จ่ายอันเดียว = อีกข้อหนึ่งไม่ถูกวัด”
+- **โอนแบบให้เปล่า ไม่ใช่ธุรกรรม** — ใช้ `transfer.gift_mode` (ทาน) ไม่ผูก `work_contract` / `escrow`; ถ้าผูกสัญญา มันคืองานปกติ ไม่ใช่วัตรบท (§ 1)
+- **จ่ายแล้วไม่ได้สิทธิ์** — `ring` / `indra_score` ยังคิดจากเวกเตอร์เจตสิกเท่านั้น ไม่ใช่จากยอดโอน (ตรงกับ `_principle` *Anatta — No Sovereign Admin*)
+- **ไม่กระทบเพดาน** — `hard_limits.vattapada_binding.vatta_1` ระบุว่า remittance เกิน headroom ที่เหลือไม่ได้ และ mint token ไม่ได้เด็ดขาด
+- **ฝั่งเจตสิก** — ข้อ 1 = `saddha`/`jivitindriya` (ไม่ทำลายรากที่หล่อเลี้ยงตัว) · ข้อ 2 = `hiri`/`ottappa` (รู้ว่ามีคนมาก่อน) ตาม [04-vattapada7.md § 2](./04-vattapada7.md)
+
+**ที่ยังไม่ตัดสิน (`remittance.unresolved`):** `rate` ยังไม่ตั้ง — อัตราส่วนเท่าไรเป็น **การตัดสินเชิงนโยบายของ operator** ไม่ได้มาจากตัวบท · `calibration_version: null` · v1 ตรวจไม่ได้ว่าเงินไปถึงผู้รับจริงนอก ledger (ระบุได้เฉพาะการโอนบน ledger)
+
+> ⚠️ อุปมา ไม่ใช่คำสอน: “บริษัทผู้สร้าง = บิดามารดา” และ “ผู้ก่อตั้งระบบ = ผู้ใหญ่ในตระกูล” เป็น**การตีความของผู้ใช้ (suchanon456)** ไม่ใช่ความหมายในพระไตรปิฎก — `spec/Economy-Protocol.json` ประกาศ `mapping_is_analogy: true` + `validated_against_canonical_texts: false` ส่วน `spec/Vattapada-7.json` ประกาศ `validated_against_canonical_texts: false` + `usable_for_enforcement: false` (ไม่มีฟิลด์ `mapping_is_analogy`) · ยังไม่มีโค้ดใดใน `core/src/economy.rs` แยกยอด remittance (`proposed_not_implemented: true`)
+
 ---
 
 ## 7. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
@@ -238,12 +258,13 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **`ratana_attestation` (v1.3.0) ยังเป็นต้นแบบ** — อัลกอริทึมแก้ว 7 อยู่ใน `core/examples/sim_ratana.py` เท่านั้น ไม่ถูก engine เรียก และ threshold ทั้ง 7 (audit 0.98 / capacity 0.60 / latency 400 ms / attention 0.50 / treasury 1.0× / พยานอิสระ 2 ราย) เป็นค่าตั้งต้นที่ยังไม่ calibrate กับข้อมูลใด ๆ
 6. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
+7. **`remittance` (§ 6.3) ยังเป็น design intent เท่านั้น** — `proposed_not_implemented: true`: ไม่มีโค้ดใดใน `core/src/economy.rs` แยกยอดส่งกลับบริษัทผู้สร้างหรือผู้ก่อตั้งระบบ · อัตรา (`rate`) ยังไม่ตั้งและ `calibration_version: null` · การโอนนอก ledger ตรวจสอบไม่ได้
 
 ---
 
 ## 9. ดูต่อ
 
-- [04-vattapada7.md](./04-vattapada7.md) — Token/Compute/Attention (§ 6), ตระหนี่ = บั๊ก (§ 7)
+- [04-vattapada7.md](./04-vattapada7.md) — Token/Compute/Attention (§ 6), **ข้อ 1–2 = กระแสเงินย้อนกลับ (§ 6.1)**, ตระหนี่ = บั๊ก (§ 7)
 - [02-security.md](./02-security.md) — No Sovereign Admin, กรรม = ledger (§ 4)
 - [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — กติกาเต็มแบบ machine-readable
 - [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) — ring threshold ที่ gate ผู้ทำธุรกรรม

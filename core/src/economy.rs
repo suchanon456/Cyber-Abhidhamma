@@ -1,5 +1,6 @@
 // core/src/economy.rs
-// Economy engine v1 — implements spec/Economy-Protocol.json v0.3 (ledger + escrow).
+// Economy engine v1 — implements the v0.3 blocks of spec/Economy-Protocol.json (ledger + escrow).
+// The v0.4 block `remittance` is design intent only and is NOT implemented here.
 //
 // Scope of this first engine (deliberately narrow):
 //   - double-entry token ledger with append-only audit log (transfer.model)

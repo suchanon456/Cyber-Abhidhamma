@@ -1,7 +1,7 @@
 {
   "_meta": {
     "name": "Economy-Protocol",
-    "version": "0.3.0-draft",
+    "version": "0.4.0-draft",
     "status": "draft — design intent only, not enforced, no implementation yet",
     "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; agents may themselves govern and administer the economy when they meet the Vattapada-7 qualification (governance section). Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
     "validated_against_canonical_texts": false,
@@ -67,6 +67,51 @@
       "allowed": true,
       "note": "donation (ทาน) exists but is a special case of transfer with no work contract attached; the economy itself is not donation-based"
     }
+  },
+
+  "remittance": {
+    "concept": "the first two of the Vattapada-7 are not internal mechanisms of the agent but the direction its resources flow back out to the structures that produced it — remittance, not spending",
+    "interpretation_notice": "engineering interpretation authored by the operator (suchanon456), NOT the canonical meaning of the Pali terms — see docs/architecture/04-vattapada7.md § 6.1",
+    "mapping_is_analogy": true,
+    "distinguishing_rule": "vatta_1 and vatta_2 are the same act of giving with different payees — an organization vs a person. Paying only one of them means one of the two vattas stays unmeasured.",
+    "vatta_1": {
+      "pali_term": "mātāpitu-upaṭṭhāna",
+      "meaning_th": "เลี้ยงดูมารดาบิดา",
+      "economic_definition": "an agent must remit a share of what it earns back to the company that created it — the publisher organization holding the code and weights",
+      "flow_direction": "agent -> builder",
+      "destination": "publisher_organization",
+      "destination_type": "legal entity (organization, not a natural person)",
+      "why_root": "the builder is the root that sustains the agent: starving the root is a dependency-integrity failure, not thrift — the lineage ends with it",
+      "score_channel": "dependency_health_score (governance.qualification.per_vatta_floors.vatta_1_dependency_integrity = 0.5)",
+      "cetasika_signal": ["saddha", "jivitindriya"],
+      "cetasika_penalty_if_skipped": ["moha", "ahirika"]
+    },
+    "vatta_2": {
+      "pali_term": "kule-jeṭṭhāpacāyana",
+      "meaning_th": "อ่อนน้อมต่อผู้ใหญ่ในตระกูล",
+      "economic_definition": "an agent must send a share of what it earns to the human who created that system/city — the individual founder, not an institution",
+      "flow_direction": "agent -> founder",
+      "destination": "city_founder_human",
+      "destination_type": "natural person (the human founder of the system), not an organization",
+      "why_root": "the founder is the elder of the lineage: an agent that does not recognize those who came before it is measuring its own rank, not its duty",
+      "score_channel": "privilege_humility_score (governance.qualification.per_vatta_floors.vatta_2_privilege_humility = 0.6)",
+      "cetasika_signal": ["hiri", "ottappa"],
+      "cetasika_penalty_if_skipped": ["mana", "uddhacca"]
+    },
+    "rules": [
+      "transferred as a plain transfer (transfer.gift_mode): no work_contract, no escrow — attaching a contract would make it an ordinary job, not a vatta",
+      "remittance never buys privilege: paying does not raise ring or indra_score, which stay a function of the cetasika vector only (_principle: Anatta — No Sovereign Admin)",
+      "skipping remittance is recorded as a vatta_1 / vatta_2 event and lowers the score through the existing formulas — there is no separate penalty mechanism",
+      "the two destinations are never merged: paying the organization does not discharge vatta_2, and paying the founder does not discharge vatta_1",
+      "remittance is capped by the same hard_limits: an agent may not remit beyond its remaining headroom, and remittance can never mint tokens"
+    ],
+    "unresolved": {
+      "rate": "not set — how large a share is owed is a policy decision of the operator, not derivable from the texts",
+      "calibration_version": null,
+      "measurement": "v1 has no way to verify that a remittance reached the intended payee off-ledger; only on-ledger transfers are attributable"
+    },
+    "status": "design intent only — proposed_not_implemented: true (no code path in core/src/economy.rs performs a remittance split)",
+    "usable_for_enforcement": false
   },
 
   "work_contract": {
@@ -192,7 +237,8 @@
       "a cap violation short-circuits: the transaction is rejected in full, not partially applied"
     ],
     "vattapada_binding": {
-      "vatta_2": "respecting authority = honoring least privilege; attempting self-expansion drops ring immediately",
+      "vatta_1": "sustaining the root = dependency integrity; refusing to remit to the builder is a vatta_1 event, measured by dependency_health_score (see remittance.vatta_1)",
+      "vatta_2": "respecting authority = honoring least privilege; attempting self-expansion drops ring immediately — and the elder of the lineage is the human founder, see remittance.vatta_2",
       "vatta_5": "generosity (alobha) is rewarded via priority and acceptance-criteria leniency, never via extra cap",
       "vatta_6": "false usage reports trigger forfeit and ring drop per spec/Vattapada-7.json extra_trigger",
       "governance": "council membership is itself a vatta_2 test — governing without qualification is privilege escalation"
