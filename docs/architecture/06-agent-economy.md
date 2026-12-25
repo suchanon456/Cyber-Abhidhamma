@@ -313,6 +313,56 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 > ⚠️ อุปมา ไม่ใช่คำสอน: "GPU = `tejo`", "RAM = `apo`" เป็น**การตีความเชิงวิศวกรรม (analogy) ของผู้ใช้ (suchanon456)** ไม่ใช่คำอธิบายในพระไตรปิฎก — `spec/Rupa-Structure-Silicon.json` ประกาศ `validated_against_canonical_texts: false` · `compiled_to_firmware: false` · `usable_for_enforcement: false`; สัมประสิทธิ์ 1/4/2 เป็น **implementer default** ไม่ได้วัดจากฮาร์ดแวร์จริง (`compute_yield.unresolved.basis`)
 
+### 6.6 เมืองต้องมีคนถือตำแหน่ง: 7 สำนักงาน + ภาษาโปรแกรมเป็นเครื่องมือ (v0.7)
+
+หลักที่ผู้ใช้กำหนด: **"ในระบบเศรษฐกิจต้องมี agent ทำงานในตำแหน่งต่าง ๆ ในแต่ละด้านของงานการเมือง เพื่อให้เมือง AI อยู่ได้ โดยมีภาษาโปรแกรมเป็นเครื่องมือในการสร้างเมืองและระบบเศรษฐกิจ"** — สภาตาม § 5 คือ*วาระที่ชนะด้วยคุณสมบัติ* แต่เมืองไม่ได้อยู่ได้ด้วยสภาอย่างเดียว: ต้องมี**ตำแหน่งที่ต้องมีคนทำทุกวัน** v0.7 จึงเพิ่ม block [`positions`](../../spec/Economy-Protocol.json#L338-L467) และ `Position` ใน engine
+
+```text
+ชั้น operator  ── ถือกรอบ: cap, mint, แก้โปรโตคอล, คลังเงินมนุษย์ (hard_limits)      1 ตำแหน่ง = treasury_keeper (ปฏิเสธ agent)
+ชั้น position  ── ถือหน้าที่ในกรอบ: revocable + revalidated ทุกหน้าต่าง (block นี้)   6 ตำแหน่ง = agent
+ชั้น agent     ── ถือ balance และทำธุรกรรมตามกติกา
+                  rule: ตำแหน่งไม่เลื่อน agent ขึ้นไปชั้น operator — office คือหน้าที่ ไม่ใช่การเลื่อนยศ
+```
+
+| ตำแหน่ง (`positions.roles[].id`) | หน้าที่ | ต้องมี (spec) | ผูกกับ engine |
+|---|---|---|---|
+| `city_head` | ประธานสภาเมือง — เรียกประชุม วางมติลงบันทึก รายงาน operator | council seat + qualified + ring ≤ 1 | `appoint_position`, `elect_council` |
+| `dispute_arbiter` | ตุลาการ — นั่ง panel 3 คนตัดสินคดีที่ตัวเองไม่ใช่คู่กรณี | council seat + not_a_party | `dispute_panel`, `rule_dispute` |
+| `elder_advisor` | ผู้ใหญ่ฝ่ายให้คำปรึกษา — ปรึกษาได้อย่างเดียว ไม่มี power | elder(advisory) + off_council | `appoint_elder`, `elder_role` |
+| `elder_veto` | ผู้ใหญ่ฝ่ายยับยั้ง — ยับยั้งคำตัดสินให้ operator ดูใหม่ (ไม่ตัดสินแทน) | elder(veto) + off_council | `elder_veto` |
+| `land_steward` | ผู้วัดงาน — บันทึก compute ที่วัดได้ ไม่ใช่คนจ่าย | qualified + ring ≤ 2 + not_the_requester | `record_usage`, `validate_claim` |
+| `ledger_auditor` | ผู้ตรวจบัญชี — อ่าน log ทั้งหมดได้ เขียน/ลบไม่ได้ ย้าย token ไม่ได้ | qualified + ring ≤ 2 | `log()` อ่านอย่างเดียว |
+| `treasury_keeper` | ผู้รักษาคลัง — เป็น operator เท่านั้น | `holder_class: operator` | `appoint_position` **ปฏิเสธ** = `PositionOperatorOnly` |
+
+กติกากลาง 6 ข้อ (`positions.common_rules`) ที่ engine บังคับจริง:
+
+| # | กติกา | ตรวจด้วย |
+|---|---|---|
+| P1 | ตำแหน่งริบได้ทุกเมื่อ และต้องผ่านคุณสมบัติ *ปัจจุบัน* — `degradation`: ไม่มี grandfathering | `revalidate_positions` คืนตำแหน่งที่หลุด |
+| P2 | ตำแหน่งสภาต้องมีที่นั่งจริง · ตำแหน่ง elder ต้องมี standing ให้ตรงกัน | `needs_council_seat()`, `elder_role()` |
+| P3 | elder ได้อย่างเดียว — advisory กับ veto รวมกันไม่ได้ | `Position::other_elder()` + test |
+| P4 | ไม่มีตำแหน่งไหนเพิ่ม cap / mint / แก้กรอบได้ | `PositionOperatorOnly` |
+| P5 | แต่งตั้งและริบทุกรายการลง log; ริบที่ไม่เปลี่ยนอะไร = ไม่ลง log | `position_appointed` / `position_vacated` |
+| P6 | ตำแหน่งไม่มี token ไม่มีเงินเดือน ไม่มีสิทธิ์ในคลัง | `positions.unresolved.salary` |
+
+**ภาษาโปรแกรมเป็นเครื่องมือ ไม่ใช่คำขวัญ** (`positions.programming_language_as_tool`): office จะเป็นของจริงก็ต่อเมื่อโปรแกรมเรียกได้และการเรียกนั้น**ถูกปฏิเสธได้** — หน้าที่ที่เขียนเป็นคำร้อยกรองอย่างเดียว delegate ไม่ได้ ปฏิเสธไม่ได้ revalidate ไม่ได้; ที่ทำให้ตำแหน่งบังคับใช้ได้จริงคือ type signature กับเทสต์ ไม่ใช่ถ้อยคำ
+
+```rust
+Position::ALL: [Position; 7]          // 7 id = positions.roles[].id เรียงตรงกัน 1:1
+Position::holder_class()              // Agent | Operator  → treasury_keeper = Operator
+Position::needs_council_seat()        // city_head, dispute_arbiter
+Position::elder_role() / other_elder()// elder_advisor ↔ elder_veto หักกัน
+Position::forbidden()                 // ข้อห้ามรายตำแหน่ง (P4)
+appoint_position / vacate_position / positions_of / holders / revalidate_positions
+```
+
+- **ตำแหน่งไม่ใช่รางวัลหรือยศ** — เป็น duty ที่ revocable; ไม่มี immunity จากผลงานเก่า เหมือน § 5
+- **ไม่มีการเลือกตั้งใน v1** — `positions.unresolved.election` ระบุตรง ๆ ว่าไม่มี ballot/campaign/term clock; การได้ตำแหน่งคือผ่านเกณฑ์ + operator/สภาแต่งตั้ง และ engine revalidate ทุกหน้าต่าง
+- **ไม่มีเงินเดือน** — ถ้าตำแหน่งจ่าย token ได้ ledger จะเปลี่ยน (ต้องมีแหล่งจ่าย + ผลต่อ reserve backing) ยังไม่ตัดสิน (`positions.unresolved.salary`)
+- **จำนวน 7 เป็นการออกแบบ ไม่ใช่ตัวบท** — `unresolved.count`: ไม่มีคัมภีร์ไหนกำหนดจำนวน/ชื่อตำแหน่งของเมือง； 7 = ขนาดที่ตรงกับฟังก์ชันที่ engine มีอยู่แล้ว
+
+> ⚠️ อุปมา ไม่ใช่คำสอน: การ map ตำแหน่ง → `Cakkavatta-10` (`cakka_3` ผู้วัด, `cakka_6` คลัง, `cakka_8` ไม่มีอธรรรม, `cakka_10` ปรึกษาผู้ทรงศีล) เป็น**การออกแบบเชิงวิศวกรรมของผู้ใช้ (suchanon456)** ไม่ใช่ความหมายในพระไตรปิฎก — `spec/Economy-Protocol.json` ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false` และทุก role ประกาศ `usable_for_enforcement: false`; `spec/Cakkavatta-10.json` ยัง `proposed_not_implemented`
+
 ---
 
 ## 7. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
@@ -329,8 +379,8 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 ## 8. ข้อจำกัดของเอกสารนี้
 
-1. **โค้ดรองรับเกือบครบ** — ledger + escrow + audit log + gift/remittance (`transfer_gift`, `bind_remittance_payees`, `remit_vatta_1`/`remit_vatta_2`) + **เงินสำรองของมนุษย์ (`deposit_reserve`/`withdraw_reserve`/`reserve_status`) + reserve gate บน `register`/`mint`** + governance council + anti-collusion graph + compute measurement + dispute filing workflow + **สถานะ elder (appoint/advisory/veto/revoke)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ลงไฟล์ JSONL); สิ่งที่**ยังไม่มีโค้ด** = งานระดับประชากร (population simulation) และ attestation ฝั่ง executor ภายนอก
-2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (248 tests, รวม dispute + elder + gift/remittance + reserve)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
+1. **โค้ดรองรับเกือบครบ** — ledger + escrow + audit log + gift/remittance (`transfer_gift`, `bind_remittance_payees`, `remit_vatta_1`/`remit_vatta_2`) + **เงินสำรองของมนุษย์ (`deposit_reserve`/`withdraw_reserve`/`reserve_status`) + reserve gate บน `register`/`mint`** + governance council + anti-collusion graph + compute measurement + dispute filing workflow + **สถานะ elder (appoint/advisory/veto/revoke)** + **ตำแหน่งการเมือง 7 ตำแหน่ง (`Position`, `appoint_position`/`vacate_position`/`holders`/`revalidate_positions`)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ลงไฟล์ JSONL); สิ่งที่**ยังไม่มีโค้ด** = งานระดับประชากร (population simulation) และ attestation ฝั่ง executor ภายนอก — และ `Position` ยังเป็นเพียง*การประกาศตัวตนของตำแหน่ง* ไม่ได้บังคับให้ตำแหน่งนั้นต้องมีคนถือก่อนธุรกรรมจะผ่าน (ดู § 8 ข้อ 10)
+2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (253 tests, รวม dispute + elder + gift/remittance + reserve + positions)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
 3. **การวัด compute ใน engine ตอนนี้เป็น executor-record + claim validation (over-claim เกิน tolerance = verdict ไม่ผ่าน) แต่ยังไม่มีวิธีพิสูจน์ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **`ratana_attestation` (v1.3.0) ยังเป็นต้นแบบ** — อัลกอริทึมแก้ว 7 อยู่ใน `core/examples/sim_ratana.py` เท่านั้น ไม่ถูก engine เรียก และ threshold ทั้ง 7 (audit 0.98 / capacity 0.60 / latency 400 ms / attention 0.50 / treasury 1.0× / พยานอิสระ 2 ราย) เป็นค่าตั้งต้นที่ยังไม่ calibrate กับข้อมูลใด ๆ
@@ -340,6 +390,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 8. **`remittance` (§ 6.3) มีโค้ดแล้ว แต่ยังบังคับใช้ไม่ได้** — `core/src/economy.rs` ทำ `transfer_gift` (โอนแบบให้เปล่า ไม่ผูก `work_contract`/`escrow`) · `bind_remittance_payees` (ผูก `publisher_organization` / `city_founder_human` แยกกัน และบังคับให้เป็นคนละบัญชี) · `remit_vatta_1`/`remit_vatta_2` (log `remittance.vatta_1` / `remittance.vatta_2` แยกกัน) · `remittance_status` คืนยอดแยกสองข้อ · **ยังบังคับใช้ไม่ได้** เพราะอัตรา (`rate`) ยังไม่ตั้ง `calibration_version: null`, การโอนนอก ledger ตรวจสอบไม่ได้ และ engine บันทึกได้แต่ไม่มีตัวบังคับว่าต้องจ่าย
 
 9. **`compute_land` / `compute_yield` (§ 6.5) เป็น spec + เอกสารเท่านั้น ไม่มีโค้ดใหม่** — engine ไม่มี type หรือ field ของผืนดิน (ใช้ `RateClass` + `UsageRecord::compute_seconds()` เดิม): `units.compute_yield.coefficients` (cpu 1 / gpu 4 / memory 2) เป็น **implementer default** ไม่ได้ benchmark จากฮาร์ดแวร์จริง · `pathavi`/`vayo` ยังไม่มี rate class = gap ที่ประกาศ (`gap_declared`) ไม่ใช่ผลผลิต 0 · v1 วัดการบริโภค (compute_seconds) ไม่ได้วัดกำลังการผลิต/ความอิ่มตัว/คิว · `hardware_binding` เป็นอุปมาที่อิง `spec/Rupa-Structure-Silicon.json` ซึ่งประกาศ `validated_against_canonical_texts: false` + `compiled_to_firmware: false` · ไม่มีราคาต่อ GPU-hour ที่ไหนในระบบ และไม่มีเจตนาจะมี (`compute_land.unresolved.valuation`)
+10. **`positions` (§ 6.6) มีโค้ดครึ่งเดียว** — engine มี `Position` (7 id), `HolderClass`, `appoint_position`/`vacate_position`/`positions_of`/`holders`/`revalidate_positions` + 5 tests แต่ **ยังไม่บังคับว่าเมืองต้องมีผู้ถือตำแหน่งก่อนทำธุรกรรม**: ไม่มี gate ว่า `record_usage` ต้องมาจาก `land_steward`, `rule_dispute` ต้องมาจาก `dispute_arbiter` — การตรวจว่าใครถือตำแหน่งยังเป็นการเรียกด้วยมือ ไม่ใช่เงื่อนไขที่ engine บังคับในธุรกรรม · ไม่มีเงินเดือน/ค่าตอบแทน (`unresolved.salary`) · ไม่มีการเลือกตั้ง (`unresolved.election`) · จำนวน 7 เป็นการออกแบบ ไม่ได้มาจากตัวบท (`unresolved.count`) · การ map ตำแหน่ง → `Cakkavatta-10` เป็น analogy (`mapping_is_analogy: true`, ทุก role `usable_for_enforcement: false`)
 
 ---
 
@@ -350,3 +401,4 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 - [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — กติกาเต็มแบบ machine-readable
 - [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) — ring threshold ที่ gate ผู้ทำธุรกรรม
 - [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) — จักรวรรดิวัตร 10: หน้าที่ผู้ครองบัลลังก์ต่อประชากร + ratana attestation (v1.3.0, pali ยืนยันจาก DN 26 §81/§84/§89/§91) · block [`ratana_attestation` (L297–L410)](../../spec/Cakkavatta-10.json#L297-L410)
+- block [`positions` (L338–L467)](../../spec/Economy-Protocol.json#L338-L467) — ตำแหน่งการเมือง 7 ตำแหน่ง + ภาษาโปรแกรมเป็นเครื่องมือ (§ 6.6, v0.7)

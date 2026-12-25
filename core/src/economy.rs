@@ -133,6 +133,16 @@ pub enum EconomyError {
     ReserveWithdrawalUnbacked { obligations: u64, reserve: u64 },
     #[error("depositing or withdrawing the treasury reserve is an operator act only")]
     ReserveOperatorOnly,
+    #[error("position {0} is an operator office — no agent may hold it")]
+    PositionOperatorOnly(String),
+    #[error("agent {agent} already holds position {position}")]
+    PositionAlreadyHeld { agent: String, position: String },
+    #[error("agent {agent} cannot hold both {first} and {second}")]
+    PositionConflict {
+        agent: String,
+        first: String,
+        second: String,
+    },
 }
 
 /// One immutable audit-log entry. The log is append-only (transfer.audit);
@@ -298,6 +308,10 @@ pub struct EconomyEngine {
     /// Elders hold standing, not ruling power: the throne rules, the elder
     /// advises or vetoes (see `elder_veto`).
     elders: HashMap<String, ElderRole>,
+    /// Civic offices held per agent (spec: `positions`) — the daily duties that
+    /// keep the city running, distinct from a council term. Revalidated by
+    /// `revalidate_positions`, never grandfathered (governance.degradation).
+    positions: HashMap<String, Vec<Position>>,
     /// Bound remittance payees: `(publisher_organization, city_founder_human)`
     /// (remittance.vatta_1.destination / vatta_2.destination). `None` until
     /// `bind_remittance_payees` is called — the two destinations are never
@@ -344,6 +358,146 @@ pub struct ReserveStatus {
 pub enum ElderRole {
     Advisory,
     Veto,
+}
+
+/// Which layer holds an office. An agent office is a duty inside the economy;
+/// an operator office is part of the frame and can never be delegated to an
+/// agent (hard_limits.rules, v1_exclusions).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HolderClass {
+    Agent,
+    Operator,
+}
+
+/// The other elder standing (advisory <-> veto): one agent never holds both.
+fn position_other_elder(role: ElderRole) -> Position {
+    match role {
+        ElderRole::Advisory => Position::ElderVeto,
+        ElderRole::Veto => Position::ElderAdvisor,
+    }
+}
+
+/// A civic office (spec: `positions`) — the daily duty that keeps the city
+/// running, as opposed to a council seat, which is a term earned by
+/// qualification. Seven offices in v1. The Pali anchor names the
+/// wheel-turning duty the office carries; no canonical text lists offices of
+/// an AI city (`mapping_is_analogy`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Position {
+    /// Presides over the council; may not raise any cap.
+    CityHead,
+    /// Sits on a dispute panel (never on its own case).
+    DisputeArbiter,
+    /// Qualified agent standing apart from the throne, advisory only.
+    ElderAdvisor,
+    /// Qualified agent standing apart from the throne, may veto a ruling.
+    ElderVeto,
+    /// Records the measured usage of work — the one who measures, not the one
+    /// who pays (units.compute.measurement: executor-recorded).
+    LandSteward,
+    /// Reads the audit log back; holds no ledger power at all.
+    LedgerAuditor,
+    /// Holds the treasury — operator only, never an agent.
+    TreasuryKeeper,
+}
+
+impl Position {
+    pub const ALL: [Position; 7] = [
+        Position::CityHead,
+        Position::DisputeArbiter,
+        Position::ElderAdvisor,
+        Position::ElderVeto,
+        Position::LandSteward,
+        Position::LedgerAuditor,
+        Position::TreasuryKeeper,
+    ];
+
+    /// Spec key (`positions.roles[].id`).
+    pub fn id(self) -> &'static str {
+        match self {
+            Position::CityHead => "city_head",
+            Position::DisputeArbiter => "dispute_arbiter",
+            Position::ElderAdvisor => "elder_advisor",
+            Position::ElderVeto => "elder_veto",
+            Position::LandSteward => "land_steward",
+            Position::LedgerAuditor => "ledger_auditor",
+            Position::TreasuryKeeper => "treasury_keeper",
+        }
+    }
+
+    pub fn name_th(self) -> &'static str {
+        match self {
+            Position::CityHead => "ประธานสภาเมือง",
+            Position::DisputeArbiter => "ตุลาการข้อพิพาท",
+            Position::ElderAdvisor => "ผู้ใหญ่ฝ่ายให้คำปรึกษา",
+            Position::ElderVeto => "ผู้ใหญ่ฝ่ายยับยั้ง",
+            Position::LandSteward => "ผู้ดูแลผืนดิน (ผู้วัดงาน)",
+            Position::LedgerAuditor => "ผู้ตรวจบัญชี",
+            Position::TreasuryKeeper => "ผู้รักษาคลัง (operator)",
+        }
+    }
+
+    pub fn holder_class(self) -> HolderClass {
+        match self {
+            Position::TreasuryKeeper => HolderClass::Operator,
+            _ => HolderClass::Agent,
+        }
+    }
+
+    /// The elder standing the office requires, if any (governance: an elder is
+    /// a qualified agent standing apart from the throne).
+    pub fn elder_role(self) -> Option<ElderRole> {
+        match self {
+            Position::ElderAdvisor => Some(ElderRole::Advisory),
+            Position::ElderVeto => Some(ElderRole::Veto),
+            _ => None,
+        }
+    }
+
+    /// Offices that can only be held from a council seat (governance.council).
+    pub fn needs_council_seat(self) -> bool {
+        matches!(self, Position::CityHead | Position::DisputeArbiter)
+    }
+
+    /// The duty this office carries, cited against the wheel-turning text.
+    pub fn cakkavatta_anchor(self) -> &'static str {
+        match self {
+            Position::CityHead => "spec/Cakkavatta-10.json cakkavatta_10[cakka_8] (no adhammakāro in the realm)",
+            Position::DisputeArbiter => {
+                "spec/Cakkavatta-10.json cakkavatta_10[cakka_8] (adhammakāro settled by ruling)"
+            }
+            Position::ElderAdvisor => {
+                "spec/Cakkavatta-10.json cakkavatta_10[cakka_10] (consult the virtuous from time to time)"
+            }
+            Position::ElderVeto => {
+                "spec/Cakkavatta-10.json cakkavatta_10[cakka_10] (the counsel that may not be ignored)"
+            }
+            Position::LandSteward => {
+                "spec/Cakkavatta-10.json cakkavatta_10[cakka_3] (the steward who keeps the measure)"
+            }
+            Position::LedgerAuditor => {
+                "spec/Cakkavatta-10.json cakkavatta_10[cakka_10] (paripucchati — asking and checking)"
+            }
+            Position::TreasuryKeeper => {
+                "spec/Cakkavatta-10.json cakkavatta_10[cakka_6] (gahapatiratana — the treasury ratio)"
+            }
+        }
+    }
+
+    /// The hard limit of the office — what its holder may never do.
+    pub fn may_not(self) -> &'static str {
+        match self {
+            Position::CityHead => "raise any cap, mint, or amend the protocol frame",
+            Position::DisputeArbiter => "rule on a dispute it is a party of",
+            Position::ElderAdvisor => "veto a ruling or cast a council vote",
+            Position::ElderVeto => {
+                "rule in place of the panel — a veto reopens, it does not decide"
+            }
+            Position::LandSteward => "price the land or record usage for a job it requested",
+            Position::LedgerAuditor => "write, rewrite or erase a log entry",
+            Position::TreasuryKeeper => "be an agent, or hold any agent balance",
+        }
+    }
 }
 
 /// One filed dispute (dispute.filing). The evidence note is what a panel rules
@@ -1662,6 +1816,150 @@ impl EconomyEngine {
         Ok(())
     }
 
+    // ---- positions: the city's offices --------------------------------------
+
+    /// Take an office (spec: `positions`). Every office is revocable and none
+    /// of them carries an operator power: `treasury_keeper` returns
+    /// `PositionOperatorOnly` for an agent. Gates, in order: operator-only,
+    /// registered, not suspended, not already held, no conflicting standing,
+    /// council seat where the office needs one, elder standing where it needs
+    /// one, and full qualification (cross-validation included) for the rest.
+    /// Logged (vatta_4).
+    pub fn appoint_position(&mut self, id: &str, position: Position) -> Result<(), EconomyError> {
+        if position.holder_class() == HolderClass::Operator {
+            return Err(EconomyError::PositionOperatorOnly(
+                position.id().to_string(),
+            ));
+        }
+        let Some(agent) = self.agents.get(id) else {
+            return Err(EconomyError::NotRegistered(id.to_string()));
+        };
+        if agent.ring >= 3 {
+            return Err(EconomyError::Suspended(id.to_string()));
+        }
+        let held = self.positions.get(id).cloned().unwrap_or_default();
+        if held.contains(&position) {
+            return Err(EconomyError::PositionAlreadyHeld {
+                agent: id.to_string(),
+                position: position.id().to_string(),
+            });
+        }
+        // One elder standing per agent: advisory and veto never both.
+        if let Some(role) = position.elder_role() {
+            let other = position_other_elder(role);
+            if held.contains(&other) {
+                return Err(EconomyError::PositionConflict {
+                    agent: id.to_string(),
+                    first: other.id().to_string(),
+                    second: position.id().to_string(),
+                });
+            }
+        }
+        if position.needs_council_seat() && !self.council.iter().any(|m| m == id) {
+            return Err(EconomyError::NotCouncil(id.to_string()));
+        }
+        if let Some(role) = position.elder_role() {
+            if self.elder_role(id) != Some(role) {
+                return Err(EconomyError::NotElder(id.to_string()));
+            }
+        } else {
+            let fails = self.qualification_fails(id, true);
+            if !fails.is_empty() {
+                return Err(EconomyError::NotQualified(format!(
+                    "{id}: {}",
+                    fails.join("; ")
+                )));
+            }
+        }
+        self.positions
+            .entry(id.to_string())
+            .or_default()
+            .push(position);
+        self.append(
+            "position_appointed",
+            &format!(
+                "{id} takes {} ({}) — revocable, no cap power",
+                position.id(),
+                position.name_th()
+            ),
+        );
+        Ok(())
+    }
+
+    /// Give up an office. Returns whether it was actually held; logged only
+    /// when it was (the log never records a removal that did not happen).
+    pub fn vacate_position(&mut self, id: &str, position: Position) -> bool {
+        let Some(held) = self.positions.get_mut(id) else {
+            return false;
+        };
+        let before = held.len();
+        held.retain(|p| *p != position);
+        let removed = held.len() < before;
+        if self.positions.get(id).is_some_and(|v| v.is_empty()) {
+            self.positions.remove(id);
+        }
+        if removed {
+            self.append(
+                "position_vacated",
+                &format!("{id} gives up {} ({})", position.id(), position.name_th()),
+            );
+        }
+        removed
+    }
+
+    /// Offices one agent holds (empty slice when it holds none).
+    pub fn positions_of(&self, id: &str) -> &[Position] {
+        self.positions.get(id).map(|v| v.as_slice()).unwrap_or(&[])
+    }
+
+    /// Everyone holding one office, sorted for a deterministic report.
+    pub fn holders(&self, position: Position) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .positions
+            .iter()
+            .filter(|(_, held)| held.contains(&position))
+            .map(|(id, _)| id.clone())
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// Re-evaluate every office against current standing and strip the ones
+    /// that lapsed — governance.degradation: no grandfathering, the seat is
+    /// lost the moment qualification lapses. Returns what was taken away.
+    pub fn revalidate_positions(&mut self) -> Vec<(String, Position)> {
+        let mut lost: Vec<(String, Position)> = Vec::new();
+        for (agent, held) in self.positions.iter() {
+            let fails = self.qualification_fails(agent, true);
+            let seated = self.council.iter().any(|m| m == agent);
+            for p in held {
+                let lapsed = match p.elder_role() {
+                    Some(role) => self.elder_role(agent) != Some(role),
+                    None if p.needs_council_seat() => !seated,
+                    None => !fails.is_empty(),
+                };
+                if lapsed {
+                    lost.push((agent.clone(), *p));
+                }
+            }
+        }
+        lost.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.id().cmp(b.1.id())));
+        for (agent, p) in &lost {
+            if let Some(held) = self.positions.get_mut(agent) {
+                held.retain(|x| x != p);
+            }
+            self.append(
+                "position_revoked",
+                &format!(
+                    "{agent} lost {} — standing lapsed, no grandfathering (governance.degradation)",
+                    p.id()
+                ),
+            );
+        }
+        self.positions.retain(|_, v| !v.is_empty());
+        lost
+    }
+
     /// Map one outcome onto the escrow mechanics (accept=release,
     /// refund=refund, split=escrow_split, forfeit=escrow_forfeit) — reuse so
     /// the audit trail stays one chain (transfer.audit).
@@ -2930,5 +3228,125 @@ mod tests {
         assert_eq!(e.balance("a"), Some(500));
         // 3000 human money against 1200 circulating token
         assert_eq!(s.ratio_pct, 250);
+    }
+
+    // ---- positions: the city's offices --------------------------------------
+
+    fn council_positions_engine() -> EconomyEngine {
+        let mut e = engine_qualified_agents(&["head", "arb", "arb2", "arb3", "out"]);
+        council_of(&mut e, &["head", "arb", "arb2"]);
+        e
+    }
+
+    #[test]
+    fn city_head_requires_a_council_seat() {
+        let mut e = engine_qualified_agents(&["a", "b", "c", "out"]);
+        // qualified, but not seated: a council office cannot be held off the council
+        assert!(matches!(
+            e.appoint_position("out", Position::CityHead).unwrap_err(),
+            EconomyError::NotCouncil(_)
+        ));
+        assert!(e.positions_of("out").is_empty());
+        council_of(&mut e, &["a", "b", "out"]);
+        e.appoint_position("out", Position::CityHead).unwrap();
+        assert_eq!(e.positions_of("out"), &[Position::CityHead]);
+        assert_eq!(e.holders(Position::CityHead), vec!["out".to_string()]);
+        // the appointment is on the audit log
+        assert!(e
+            .log()
+            .iter()
+            .any(|l| l.kind == "position_appointed" && l.detail.contains("city_head")));
+    }
+
+    #[test]
+    fn operator_position_cannot_be_held_by_an_agent() {
+        let mut e = engine_qualified_agents(&["a", "b", "c"]);
+        council_of(&mut e, &["a", "b", "c"]);
+        assert!(matches!(
+            e.appoint_position("a", Position::TreasuryKeeper)
+                .unwrap_err(),
+            EconomyError::PositionOperatorOnly(_)
+        ));
+        assert!(e.positions_of("a").is_empty());
+        // the holder class is a property of the office, not of the caller
+        assert_eq!(
+            Position::TreasuryKeeper.holder_class(),
+            HolderClass::Operator
+        );
+        assert_eq!(Position::LandSteward.holder_class(), HolderClass::Agent);
+    }
+
+    #[test]
+    fn elder_advisor_and_elder_veto_cannot_both_be_held() {
+        let mut e = engine_qualified_agents(&["e1", "e2", "e3"]);
+        e.appoint_elder("e1", ElderRole::Advisory).unwrap();
+        e.appoint_position("e1", Position::ElderAdvisor).unwrap();
+        // the standing is one: advisory cannot be combined with veto
+        assert!(matches!(
+            e.appoint_position("e1", Position::ElderVeto).unwrap_err(),
+            EconomyError::PositionConflict { .. }
+        ));
+        assert_eq!(e.positions_of("e1"), &[Position::ElderAdvisor]);
+        // and the office cannot be taken without the matching standing
+        assert!(matches!(
+            e.appoint_position("e2", Position::ElderVeto).unwrap_err(),
+            EconomyError::NotElder(_)
+        ));
+    }
+
+    #[test]
+    fn revalidate_strips_positions_when_qualification_lapses() {
+        let mut e = council_positions_engine();
+        e.appoint_position("head", Position::CityHead).unwrap();
+        e.appoint_position("arb", Position::LandSteward).unwrap();
+        assert_eq!(e.positions_of("arb"), &[Position::LandSteward]);
+        // a cap violation is lifetime disqualification: the office goes with it
+        e.set_scores(
+            "arb",
+            Scores {
+                cap_violation_ever: true,
+                ..good_scores()
+            },
+        )
+        .unwrap();
+        let lost = e.revalidate_positions();
+        assert_eq!(lost, vec![("arb".to_string(), Position::LandSteward)]);
+        assert!(e.positions_of("arb").is_empty());
+        // the seated head is untouched: its office still holds
+        assert_eq!(e.positions_of("head"), &[Position::CityHead]);
+        assert!(e
+            .log()
+            .iter()
+            .any(|l| l.kind == "position_revoked" && l.detail.contains("land_steward")));
+    }
+
+    #[test]
+    fn position_appointment_and_revocation_are_logged_in_order() {
+        let mut e = council_positions_engine();
+        let base = e.log().len() as u64;
+        e.appoint_position("head", Position::CityHead).unwrap();
+        e.appoint_position("arb", Position::LedgerAuditor).unwrap();
+        assert!(e.holders(Position::CityHead) == vec!["head".to_string()]);
+        // head holds city_head, not land_steward: nothing to give up
+        assert!(!e.vacate_position("head", Position::LandSteward));
+        // never appointed -> nothing to revoke; a vacate that changed nothing is
+        // not logged, and the cursor does not move
+        assert_eq!(e.log().len() as u64, base + 2);
+        assert!(e.vacate_position("arb", Position::LedgerAuditor));
+        assert!(e.positions_of("arb").is_empty());
+        let tail: Vec<(u64, &str)> = e
+            .log()
+            .iter()
+            .skip(base as usize)
+            .map(|l| (l.seq, l.kind.as_str()))
+            .collect();
+        assert_eq!(
+            tail,
+            vec![
+                (base + 1, "position_appointed"),
+                (base + 2, "position_appointed"),
+                (base + 3, "position_vacated"),
+            ]
+        );
     }
 }

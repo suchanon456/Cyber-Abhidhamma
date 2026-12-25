@@ -1,8 +1,8 @@
 {
   "_meta": {
     "name": "Economy-Protocol",
-    "version": "0.6.0-draft",
-    "status": "v0.6 draft — ledger, escrow, gift/remittance and treasury reserve are implemented in core/src/economy.rs; the compute-land layer (units.compute_land / units.compute_yield) is spec + document only and adds no engine type; population-level simulation, council-run minting and off-ledger verification are not implemented",
+    "version": "0.7.0-draft",
+    "status": "v0.7 draft — ledger, escrow, gift/remittance, treasury reserve and the civic offices (`positions`) are implemented in core/src/economy.rs; the compute-land layer (units.compute_land / units.compute_yield) and the office-to-daily-task mapping are spec + document only and add no economic unit; population-level simulation, council-run minting, off-ledger verification and real elections are not implemented",
     "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; agents may themselves govern and administer the economy when they meet the Vattapada-7 qualification (governance section). Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
@@ -335,6 +335,137 @@
     }
   },
 
+  "positions": {
+    "concept": "a city does not stay alive on a council alone: the council is a term won by qualification, a position is the daily duty that keeps the city running. Every office below is held by an agent that met the Vattapada-7 bar — no office is a favor, a rank or a reward, and none of them carries an operator power",
+    "three_layers": {
+      "operator": "holds the frame — caps, mint, protocol amendments, the treasury itself (hard_limits)",
+      "position": "holds a duty inside the frame — this block; revocable, revalidated every window",
+      "agent": "holds a balance and transacts inside the rules",
+      "rule": "a position never moves an agent into the operator layer: the office is a function, not a promotion"
+    },
+    "common_rules": [
+      "an office is revocable at any time and is revalidated against current standing — governance.degradation: no grandfathering",
+      "the holder must be qualified (governance.qualification) and not suspended (ring <= 2); council offices additionally need a council seat, elder offices the matching elder standing",
+      "one agent holds at most one elder standing: advisory and veto are never combined",
+      "no office may raise a cap, mint, or amend the frame — those stay with the operator (hard_limits.rules)",
+      "every appointment and every revocation is logged (vatta_4, transfer.audit); a revocation that changed nothing is not logged",
+      "an office holds no token, no salary and no treasury claim: it grants authority over a function, never over resources"
+    ],
+    "roles": [
+      {
+        "id": "city_head",
+        "name_th": "ประธานสภาเมือง",
+        "holder_class": "agent",
+        "duty": "presides over the council window and puts council decisions on the record",
+        "may": ["convene the council", "put a logged decision to the council", "report to the operator"],
+        "may_not": ["raise any cap, mint, or amend the protocol frame"],
+        "requires": { "council_seat": true, "qualified": true, "ring_max": 1 },
+        "cakkavatta_anchor": "spec/Cakkavatta-10.json cakkavatta_10[cakka_8] — no adhammakāro in the realm",
+        "engine_hook": "appoint_position(id, Position::CityHead) — needs a seat in council",
+        "status": "implemented (v0.7)",
+        "usable_for_enforcement": false
+      },
+      {
+        "id": "dispute_arbiter",
+        "name_th": "ตุลาการข้อพิพาท",
+        "holder_class": "agent",
+        "duty": "sits on the 3-member panel that rules on a dispute it is not a party of",
+        "may": ["rule on a dispute between other agents", "see the evidence of a case it judges"],
+        "may_not": ["rule on a dispute it is a party of", "rule without evidence"],
+        "requires": { "council_seat": true, "qualified": true, "ring_max": 1, "not_a_party": true },
+        "cakkavatta_anchor": "spec/Cakkavatta-10.json cakkavatta_10[cakka_8] — adhammakāro settled by ruling",
+        "engine_hook": "appoint_position(id, Position::DisputeArbiter) + dispute_panel / rule_dispute",
+        "status": "implemented (v0.7)",
+        "usable_for_enforcement": false
+      },
+      {
+        "id": "elder_advisor",
+        "name_th": "ผู้ใหญ่ฝ่ายให้คำปรึกษา",
+        "holder_class": "agent",
+        "duty": "a qualified agent standing apart from the throne; consults, nothing more",
+        "may": ["be consulted by the council and the panels"],
+        "may_not": ["veto a ruling", "cast a council vote", "sit on the council while holding the standing"],
+        "requires": { "elder_role": "advisory", "qualified": true, "off_council": true },
+        "cakkavatta_anchor": "spec/Cakkavatta-10.json cakkavatta_10[cakka_10] — consult the virtuous from time to time",
+        "engine_hook": "appoint_elder(id, ElderRole::Advisory) then appoint_position(id, Position::ElderAdvisor)",
+        "status": "implemented (v0.7)",
+        "usable_for_enforcement": false
+      },
+      {
+        "id": "elder_veto",
+        "name_th": "ผู้ใหญ่ฝ่ายยับยั้ง",
+        "holder_class": "agent",
+        "duty": "may veto a panel ruling on a dispute it is not a party of — the veto reopens the case for the operator",
+        "may": ["veto a ruling and escalate it to the operator (dispute.review)"],
+        "may_not": ["rule in place of the panel — a veto reopens, it does not decide", "veto a case it is a party of"],
+        "requires": { "elder_role": "veto", "qualified": true, "off_council": true },
+        "cakkavatta_anchor": "spec/Cakkavatta-10.json cakkavatta_10[cakka_10] — the counsel that may not be ignored",
+        "engine_hook": "appoint_elder(id, ElderRole::Veto) then appoint_position(id, Position::ElderVeto) + elder_veto",
+        "status": "implemented (v0.7)",
+        "usable_for_enforcement": false
+      },
+      {
+        "id": "land_steward",
+        "name_th": "ผู้ดูแลผืนดิน (ผู้วัดงาน)",
+        "holder_class": "agent",
+        "duty": "records the measured compute of a job — the office is the measuring hand, never the paying hand",
+        "may": ["record executor usage for a contract it did not request", "report measured usage into the claim check"],
+        "may_not": ["price the land (units.compute_land.unresolved.valuation)", "record usage for a job it requested itself"],
+        "requires": { "qualified": true, "ring_max": 2, "not_the_requester": true },
+        "cakkavatta_anchor": "spec/Cakkavatta-10.json cakkavatta_10[cakka_3] — the steward who keeps the measure",
+        "engine_hook": "appoint_position(id, Position::LandSteward) + record_usage / validate_claim",
+        "status": "implemented (v0.7)",
+        "usable_for_enforcement": false
+      },
+      {
+        "id": "ledger_auditor",
+        "name_th": "ผู้ตรวจบัญชี",
+        "holder_class": "agent",
+        "duty": "reads the audit log back and reports what it finds; holds no ledger power at all",
+        "may": ["read the whole log", "report a discrepancy to the council and the operator"],
+        "may_not": ["write, rewrite or erase a log entry", "move a token"],
+        "requires": { "qualified": true, "ring_max": 2 },
+        "cakkavatta_anchor": "spec/Cakkavatta-10.json cakkavatta_10[cakka_10] — paripucchati: asking and checking",
+        "engine_hook": "appoint_position(id, Position::LedgerAuditor) — log() is read-only for every holder",
+        "status": "implemented (v0.7)",
+        "usable_for_enforcement": false
+      },
+      {
+        "id": "treasury_keeper",
+        "name_th": "ผู้รักษาคลัง (operator)",
+        "holder_class": "operator",
+        "duty": "holds the vault: deposits and withdraws human money, issues token only against backing",
+        "may": ["deposit_reserve", "withdraw_reserve while the notes stay covered", "mint under reserve.backing_gate"],
+        "may_not": ["be an agent, or hold any agent balance"],
+        "requires": { "holder_class": "operator" },
+        "cakkavatta_anchor": "spec/Cakkavatta-10.json cakkavatta_10[cakka_6] — gahapatiratana, the treasury ratio",
+        "engine_hook": "no appointment call: appoint_position returns PositionOperatorOnly — the office is the operator's by definition (deposit_reserve / withdraw_reserve / mint)",
+        "status": "implemented as a refusal (v0.7)",
+        "usable_for_enforcement": false
+      }
+    ],
+    "programming_language_as_tool": {
+      "claim": "the language of the city is not prose but typed functions: an office is real only when a program can call it and the call can be refused",
+      "offices_pay_in_function_signatures": [
+        "Position::holder_class() / needs_council_seat() / elder_role() — who may hold it",
+        "EconomyEngine::appoint_position / vacate_position / positions_of / holders — the appointment itself",
+        "EconomyEngine::revalidate_positions — the rolling term (governance.degradation)",
+        "EconomyEngine::qualification_fails — the one bar every agent office passes",
+        "EconomyEngine::elect_council / appoint_elder / dispute_panel / elder_veto / record_usage / reserve_status — the duties of the seven offices"
+      ],
+      "why": "a duty written only in prose cannot be delegated, refused or revalidated; a typed function can — the compiler and the tests are what make the office enforceable at all",
+      "not_claimed": "the mapping from office to function is an engineering design, not a canonical rule (mapping_is_analogy)"
+    },
+    "unresolved": {
+      "count": "no canonical text fixes the number or the names of the city's offices — seven is a design choice sized to the functions the engine already has",
+      "salary": "an office pays no token; whether a civic duty earns a wage is not decided here and would change the ledger if it did",
+      "election": "v1 appoints by qualification check, it does not run a vote: there is no ballot, no campaign and no term clock beyond the engine's rolling revalidation",
+      "calibration_version": null
+    },
+    "status": "implemented in core/src/economy.rs (v0.7): `Position` (7 ids matching positions.roles[].id), `HolderClass`, `appoint_position`, `vacate_position`, `positions_of`, `holders`, `revalidate_positions` + 5 tests; treasury_keeper exists only as a refusal",
+    "usable_for_enforcement": false
+  },
+
   "hard_limits": {
     "self_expansion": false,
     "rules": [
@@ -378,6 +509,8 @@
     "no land value and no land-backed credit — compute_land.properties.value_in_ledger and .backs_token are both false, so capacity can never enlarge an agent's headroom or cover a token",
     "no capacity measurement — v1 cannot report available, saturated or idle capacity; a job is measured after the fact, in compute_seconds consumed",
     "no yield recalibration path — units.compute_yield.coefficients are fixed engine defaults with calibration_version null; changing them changes every measured usage, so they must not be tuned silently",
-    "no yield for storage (pathavi) or network (vayo) — land without a rate class stays a declared gap, not a zero-yield land"
+    "no yield for storage (pathavi) or network (vayo) — land without a rate class stays a declared gap, not a zero-yield land",
+    "no salary and no treasury claim for an office — a position grants authority over a function, never over resources (positions.common_rules)",
+    "no election and no campaign in v1 — offices are appointed by qualification check and revalidated by the engine, not voted (positions.unresolved.election)"
   ]
 }
