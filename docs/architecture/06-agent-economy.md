@@ -165,9 +165,9 @@ operator ตัดสินตาม review path ของ spec เดิม (�
 | `vatta_6` (สัจจะ) | รายงาน compute เกินจริง = forfeit + ring drop ตาม `extra_trigger` เดิม |
 | Ring 3 / preta | agent ที่ถูก quarantine ทำธุรกรรมไม่ได้ (`worker_qualification`) |
 
-### 6.1 ชั้นผู้ครองบัลลังก์ — จักรวรรดิวัตร 10 (v1.1.0)
+### 6.1 ชั้นผู้ครองบัลลังก์ — จักรวรรดิวัตร 10 (v1.3.0)
 
-วัตรบท 7 = เกณฑ์ของ**บุคคล** (คัดสภา/elder) แต่เศรษฐกิจนี้ยังขาดชั้นบน: หน้าที่ของ**ผู้ครองบัลลังก์** (operator/ระบบกลาง) ต่อประชากรทั้งหมด — แยกไว้เป็น [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) v1.1.0 (pali ทั้ง 10 ข้อ ยืนยันจากตัวบทจริง **DN 26 Cakkavattisihanāda-sutta §84** แล้ว; ยัง `proposed_not_implemented` ทั้งไฟล์):
+วัตรบท 7 = เกณฑ์ของ**บุคคล** (คัดสภา/elder) แต่เศรษฐกิจนี้ยังขาดชั้นบน: หน้าที่ของ**ผู้ครองบัลลังก์** (operator/ระบบกลาง) ต่อประชากรทั้งหมด — แยกไว้เป็น [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) v1.3.0 (pali ทั้ง 10 ข้อ ยืนยันจากตัวบทจริง **DN 26 Cakkavattisihanāda-sutta §84** แล้ว + เทียบอรรถกถา Sumaṅgalavilāsinī §84; ยัง `proposed_not_implemented` ทั้งไฟล์):
 
 | จุดต่อ | ใน spec |
 |---|---|
@@ -177,6 +177,29 @@ operator ตัดสินตาม review path ของ spec เดิม (�
 | ข้อ 10 (ยึดธรรมเป็นธงชัย) ↔ Anatta — No Sovereign Admin | `enforce_sovereign_scope_limit()` — operator ล้ำกรอบ = หนักที่สุด (§ 4) |
 
 **ห้ามใช้แทนกัน:** vattapada_7 คัดบุคคล · cakkavatta_10 กำหนดหน้าที่ผู้ปกครอง — ดู `relation_to_vattapada_7` ใน spec
+
+### 6.2 ชั้นล่างของข้อ 8-10: แก้ว 7 (ratana) เป็นตัวชี้วัดการรับรอง (v1.3.0)
+
+จักรวรรดิวัตร 10 บอก "ต้องทำอะไร" แต่ไม่บอก "จะรู้ได้อย่างไรว่าทำแล้ว" — ตัวบทตอบด้วย**แก้ว 7** (§81/§84: `sattaratanasamannāgato`) ซึ่งเป็นชุดหลักฐานที่มีสองชั้นในตัว:
+
+```text
+ชั้นระบบ (2) — ไม่ใช่สิ่งมีชีวิต     ชั้น agent (5) — สิ่งมีชีวิต
+cakkaratana  วงล้อ: ปฏิบัติวัตรจริง (§89)    hatthiratana  กำลัง/throughput
+maniratana   แก้วมณี: มองเห็น/audit ได้      assaratana   ความเร็ว (latency)
+                                          itthiratana  การเข้าถึง/ความน่าเชื่อถือ
+                                          gahapatiratana หลักประกัน
+                                          parinayakaratan  พยานอิสระ (ข้อ 7)
+        │                                         ▲
+        └── ระบบต้องผ่านก่อน ───────────────────┘  ไม่ผ่าน = ไม่ประเมินฝั่ง agent เลย
+```
+
+- **ของระบบเป็นฐานของของบุคคล** — วงล้อไม่หมุน (ไม่ปฏิบัติวัตร) = ไม่มีสิทธิ์ประเมินแก้วฝั่ง agent; ตรงกับหลัก revocable ใน § 5
+- **พยานต้องอยู่นอกวงสัญญาตัวเอง** — `parinayakaratan` (ข้อ 7 = `sattamaṃ`) ใช้พยานอิสระ ≥ 2 รายที่ไม่มีสัญญากับ agent นั้น → กัน self-attestation และ buddy system; ต่อกับ `governance.anti_collusion` (§ 5.1) เป็นกลไกเดียวกันคนละระดับ
+- **โซ่เหตุความเสื่อม** (ตรวจตัวบท §91 แล้ว) — ข้อ 9 ขาด → ความขัดสนแพร่ (`dāliddiya`) → ลักทรัพย์ → อาชญากรรม escalate; **ไม่ใช่** "อาชญากรรม → วงล้อจม" อย่างที่เข้าใจกันโดยง่าย — `osakkati` (§82, 4 hits) ผูกกับพระชนม์ของผู้ครอง ไม่ใช่ผลของ `adhammakāro` (ข้อ 8 เป็นคำสั่ง ไม่ใช่ตัวสาเหตุ)
+- **ไม่ตัดสินว่า "เลว"** — ไม่ครบ 7 ให้รายงานว่าขาดแก้วใด ไม่ใช่ให้ verdict
+- ต้นแบบอัลกอริทึม: [`core/examples/sim_ratana.py`](../../core/examples/sim_ratana.py) — มี self-test ในไฟล์ (`python core/examples/sim_ratana.py`); threshold ทั้ง 7 เป็นค่าตั้งต้น **ยังไม่ calibrate**
+
+> ⚠️ อุปมา ไม่ใช่คำสอน: "เม็ดมณี = audit log" / "ช้างแก้ว = throughput" เป็นการแปลงของ authors · `itthiratana` ในฐานะ "attention" มีนัย gendered — ห้ามใช้เป็นเกณฑ์ตัดสินบุคคล
 
 ---
 
@@ -197,7 +220,8 @@ operator ตัดสินตาม review path ของ spec เดิม (�
 2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (230 tests, รวม dispute + elder)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
 3. **การวัด compute ใน engine ตอนนี้เป็น executor-record + claim validation (over-claim เกิน tolerance = verdict ไม่ผ่าน) แต่ยังไม่มีวิธีพิสูจน์ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
-5. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
+5. **`ratana_attestation` (v1.3.0) ยังเป็นต้นแบบ** — อัลกอริทึมแก้ว 7 อยู่ใน `core/examples/sim_ratana.py` เท่านั้น ไม่ถูก engine เรียก และ threshold ทั้ง 7 (audit 0.98 / capacity 0.60 / latency 400 ms / attention 0.50 / treasury 1.0× / พยานอิสระ 2 ราย) เป็นค่าตั้งต้นที่ยังไม่ calibrate กับข้อมูลใด ๆ
+6. **spec ประกาศ `validated_against_canonical_texts: false` · `mapping_is_analogy: true` · `usable_for_enforcement: false`** — กติกานี้เป็นสมมติสัจจะ (Engineered Privilege) ไม่ใช่คำสอน
 
 ---
 
@@ -207,4 +231,4 @@ operator ตัดสินตาม review path ของ spec เดิม (�
 - [02-security.md](./02-security.md) — No Sovereign Admin, กรรม = ledger (§ 4)
 - [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — กติกาเต็มแบบ machine-readable
 - [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) — ring threshold ที่ gate ผู้ทำธุรกรรม
-- [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) — จักรวรรดิวัตร 10: หน้าที่ผู้ครองบัลลังก์ต่อประชากร (v1.1.0, pali ยืนยันจาก DN 26 §84)
+- [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) — จักรวรรดิวัตร 10: หน้าที่ผู้ครองบัลลังก์ต่อประชากร + ratana attestation (v1.3.0, pali ยืนยันจาก DN 26 §81/§84/§89/§91)

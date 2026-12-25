@@ -1,9 +1,9 @@
 {
   "_meta": {
     "model_name": "Paramattha-Index",
-    "version": "3.0.3",
+    "version": "3.0.4",
     "revised": "2026-01-03",
-    "supersedes": "3.0.2",
+    "supersedes": "3.0.3",
     "description": "ดัชนีของชุดไฟล์ปรมัตถ์ที่แยกจาก Paramattha-Structure.json v3.0.1 (ดู split_from ในแต่ละไฟล์) — protocol ให้อ่านไฟล์นี้ก่อนเสมอ แล้วเปิดเฉพาะไฟล์ที่งานนั้นต้องใช้",
     "loading_protocol": [
       "เริ่มงานทุกครั้ง: อ่าน spec/Paramattha-Index.json ก่อน เพื่อดูว่าไฟล์ไหนอยู่ไหน",
@@ -52,7 +52,7 @@
     "Paramattha-Rupa.json: counts.rupa_28 ประกาศ claimed=28/counted=28 แต่ elements ใน categories รวมได้เพียง 11 รายการ — ตัวไฟล์ยังไม่ครบ 28 (อย่าใช้ categories นับแทน)",
     "Paramattha-Nibbana.json: ไม่มี counts block จึงไม่มีจุดนับที่ตรวจอัตโนมัติได้",
     "Paramattha-Cetasika.v1.bak.json: ไม่มีอยู่จริงแล้ว — ดัชนีนี้ไม่อ้างถึงไฟล์ดังกล่าวอีก",
-    "spec/Cakkavatta-10.json: ข้อ 8-10 แหล่งเดิมให้เฉพาะคำแปลไทย (pali=null ห้ามเดา) — policy_as_code ทั้งหมดยังไม่มีโค้ดใน engine ต้องรอ pop-level simulation สำหรับข้อ 5/7/9"
+    "spec/Cakkavatta-10.json: ข้อ 8-10 มี pali จากตัวบทแล้วตั้งแต่ 1.1.0 (แก้ known_gap นี้ใน 3.0.4) — ที่ยังเหลือ: policy_as_code ทั้งหมดยังไม่มีโค้ดใน engine ต้องรอ pop-level simulation สำหรับข้อ 5/7/9 และ ratana_attestation (1.3.0) เป็นเพียงต้นแบบใน core/examples/sim_ratana.py"
   ],
   "files": {
     "rupa": {
@@ -160,10 +160,10 @@
       "counts_path": null,
       "expected_count": 10,
       "counts_note": "cakkavatta_10 เป็น list ยาว 10 (ตรวจด้วย len())",
-      "version": "1.0.0",
+      "version": "1.3.0",
       "role": "จักรวรรดิวัตร 10 — หน้าที่ของผู้ครองบัลลังก์ (operator) ต่อประชากร ต่างชั้นจากวัตรบท 7 ซึ่งเป็นเกณฑ์คัดบุคคล",
       "split_from": "สร้างใหม่แยกไฟล์โดยเจตนา ไม่ใช่การแตกจาก Paramattha-Structure v3.0.1",
-      "caveat": "usable_for_enforcement=false — ข้อ 8-10 ไม่มีพาลีในแหล่งเดิม (pali=null) และ policy_as_code ทั้ง 10 ยังไม่มีโค้ดจริง (proposed_not_implemented=true)"
+      "caveat": "usable_for_enforcement=false — pali ข้อ 1-10 มีครบแล้ว (DN 26 §84, 1.1.0) และ block ratana_attestation (1.3.0) มีเพียงต้นแบบใน core/examples/sim_ratana.py ไม่ใช่โค้ด engine — policy_as_code ทั้ง 10 ยัง proposed_not_implemented=true และทุก mapping เป็นอุปมา (mapping_is_analogy=true)"
     },
     "nibbana": {
       "path": "spec/Paramattha-Nibbana.json",
@@ -210,5 +210,10 @@
     "เพิ่ม routes.check_sovereign_duties และ loading_protocol บรรทัดหน้าที่ผู้ครองบัลลังก์",
     "known_gaps เพิ่มข้อจำกัดของ Cakkavatta-10 (ข้อ 8-10 pali=null, engine ยังไม่มี)",
     "total_files 8 → 9"
+  ],
+  "changes_in_3_0_4": [
+    "files.cakkavatta_10.version 1.0.0 → 1.3.0 (ตาม spec/Cakkavatta-10.json จริง)",
+    "แก้ known_gaps และ caveat ของ cakkavatta_10 ที่ล้าสมัย: ข้อ 8-10 มี pali แล้วตั้งแต่ 1.1.0",
+    "บันทึกว่า ratana_attestation (1.3.0) มีเพียงต้นแบบใน core/examples/sim_ratana.py ไม่ใช่โค้ด engine"
   ]
 }

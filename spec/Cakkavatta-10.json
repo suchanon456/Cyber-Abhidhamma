@@ -2,7 +2,7 @@
   "_meta": {
     "model_name": "Cakkavatta-10 Imperial Duties",
     "schema_version": "1.0.0",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "author": "suchanon456 / Cyber-Abhidhamma",
     "license": "Apache-2.0",
     "created": "2026-01-03",
@@ -21,7 +21,8 @@
       "DN 26 Cakkavattisihanāda-sutta §84 ariya-cakkavattivatta — tipitaka.org CSCD s0103m.mul2.xml (ยืนยันจากตัวบทจริง 1.1.0)",
       "Sumaṅgalavilāsinī (DN-a) Cakkavattiariyavattavaṇṇanā §84 — tipitaka.org CSCD s0103a.att2.xml (เทียบใน 1.2.0)",
       "spec/Vattapada-7.json (structural template)",
-      "spec/Economy-Protocol.json (system_mapping layer)"
+      "spec/Economy-Protocol.json (system_mapping layer)",
+      "core/examples/sim_ratana.py (ต้นแบบ ratana attestation — 1.3.0; ยังไม่ใช่โค้ด engine)"
     ],
     "_principle": "วัตรบท 7 เป็นเกณฑ์ของบุคคล (คัดสภา/พระรูป/elder) — จักรวรรดิวัตร 10 เป็นหน้าที่ของผู้ครองบัลลังก์ (operator/ระบบกลาง) ต่อประชากรทั้งหมด สองชั้นต่างกัน ห้ามใช้แทนกัน",
     "description": "จักรวรรดิวัตร 10 ประการ — หน้าที่ของผู้ครองบัลลังก์ (จักรพรรดิราชวัตร) แปลงเป็นหน้าที่ของ operator ต่อ population ใน Cyber-Abhidhamma: ครอบคลุม stakeholder ทุกชั้น สัตว์/บอท ผู้ยากไร้ และการยึดธรรมเป็นธงชัย",
@@ -39,7 +40,8 @@
       "จำนวนวัตร = 10",
       "id ครบ cakka_1..cakka_10 เรียงตาม order",
       "ทุก id เป็น ascii ล้วน",
-      "pali ข้อ 1-10 ยืนยันจากตัวบทจริง DN 26 §84 + เทียบอรรถกถา Sumaṅgalavilāsinī §84 แล้ว (ตรวจใน 1.2.0)"
+      "pali ข้อ 1-10 ยืนยันจากตัวบทจริง DN 26 §84 + เทียบอรรถกถา Sumaṅgalavilāsinī §84 แล้ว (ตรวจใน 1.2.0)",
+      "ratana_attestation: 7 แก้วครบ ไม่ซ้ำ และแยก 5 living + 2 system ตรงกับ §81 (ตรวจใน 1.3.0)"
     ]
   },
 
@@ -292,6 +294,121 @@
     }
   ],
 
+  "ratana_attestation": {
+    "_note": "ชั้นล่างของข้อ 8-10: แก้ว 7 (ratana) ใช้เป็นตัวชี้วัดการรับรอง agent — ต้นแบบอัลกอริทึมอยู่ใน core/examples/sim_ratana.py ยังไม่ใช่โค้ด engine",
+    "design_status": {
+      "prototype_path": "core/examples/sim_ratana.py",
+      "engine_status": "proposed_not_implemented",
+      "mapping_is_analogy": true,
+      "calibration_version": null,
+      "validated_against_dataset": false,
+      "run_to_check": "python core/examples/sim_ratana.py (มี self-test ในไฟล์)"
+    },
+    "pali_source": [
+      "DN 26 §81 + §84 (CSCD s0103m.mul2.xml): 'cakkaratanaṃ hatthiratanaṃ assaratanaṃ maṇiratanaṃ itthiratanaṃ gahapatiratanaṃ pariṇāyakaratanameva sattamaṃ' ใช้คู่กับ 'sattaratanasamannāgato' (พบ 2 ครั้ง: §81 และ §84)",
+      "DN 26 §89: 'ariye cakkavattivatte vattamānassa … dibbaṃ cakkaratanaṃ pātubhavissati' — วงล้อมาจากการปฏิบัติจักรวรรดิวัตร",
+      "Sumaṅgalavilāsinī s0102a.att1.xml: 'pariṇāyakaratanā' = ผู้ที่ถูกถาม/ให้คำปรึกษา (กรณี Mandhātu) — หนุน mapping ข้อ 7 เป็นพยานอิสระ"
+    ],
+    "causal_correction": {
+      "_why": "v1.2.0 ยังไม่เคยบันทึกโซ่เหตุของความเสื่อม และต้นแบบชุดแรกเขียนกลับด้าน (อ้างว่า adhammakāro ทำให้วงล้อจม) — ตรวจตัวบทแล้วไม่จริง",
+      "decline_chain": [
+        { "step": 1, "pali": "no ca kho adhanānaṃ dhanamanuppadāsi", "meaning": "ข้อ 9 ขาด: ไม่ให้ทรัพย์ผู้ยากไร้" },
+        { "step": 2, "pali": "dāliddiyaṃ vepullamagamāsi", "meaning": "ความขัดสนแพร่ขยาย" },
+        { "step": 3, "pali": "paresaṃ adinnaṃ theyyasaṅkhātaṃ ādiyi", "meaning": "ลักทรัพย์เกิดจากความขัดสน ไม่ใช่จากความโลภโดยลำพัง" },
+        { "step": 4, "pali": null, "meaning": "อาชญากรรมและการลงโทษทวีขึ้นเป็นลำดับ (ต่อเนื่องจนจบสูตร) — ไม่ยกพาลี เพราะคำที่คาดไว้ (vadhabandha ฯลฯ) ค้นแล้วไม่พบใน CSCD" }
+      ],
+      "osakkati": "พบ 4 ครั้ง ผูกกับ 'na dāni tena raññā ciraṃ jīvitabbaṃ hoti' — เครื่องหมายว่าผู้ครองจะอยู่ได้ไม่นาน ไม่ใช่ผลของ adhammakāro",
+      "antarahita": "พบ 3 ครั้ง — วงล้อหายเพราะไม่ปฏิบัติวัตร (§89) ไม่ได้ผูกกับอาชญากรรมในโซ่ข้างบน",
+      "adhammakaro_note": "§84 'mā ca te, tāta, vijite adhammakāro pavattittha' เป็นคำสั่ง (ข้อ 8) ไม่ใช่ตัวสาเหตุที่ทำให้วงล้อจม",
+      "search_note": "ค้นด้วยสคริปต์ใน CSCD แล้วไม่พบ 'na cakkavattaṃ vatteti' / 'dhammacakkaṃ' / 'adasu' / 'corā' / 'vadhabandha' — ห้ามอ้างวลีเหล่านี้"
+    },
+    "ratana_7": [
+      {
+        "id": "cakkaratana",
+        "order": 1,
+        "layer": "system",
+        "living": false,
+        "pali_gloss": "ล้อแก้ว — เกิดกับผู้ปฏิบัติจักรวรรดิวัตร (§89)",
+        "attestation": "regime.vatta_practiced — การปฏิบัติวัตร ไม่ใช่คำสั่งห้าม adhammakāro",
+        "metric": "cakkavattivatta_practiced",
+        "threshold": "boolean true"
+      },
+      {
+        "id": "maniratana",
+        "order": 2,
+        "layer": "system",
+        "living": false,
+        "pali_gloss": "แก้วมณี — ความสว่าง/มองเห็นได้",
+        "attestation": "audit log ครบและย้อนอ่านได้",
+        "metric": "audit_ratio",
+        "threshold": ">= 0.98"
+      },
+      {
+        "id": "hatthiratana",
+        "order": 3,
+        "layer": "agent",
+        "living": true,
+        "pali_gloss": "ช้างแก้ว — กำลัง/รับน้ำหนัก",
+        "attestation": "throughput ที่วัดโดยผู้รัน ไม่ใช่ self-report",
+        "metric": "capacity",
+        "threshold": ">= 0.60"
+      },
+      {
+        "id": "assaratana",
+        "order": 4,
+        "layer": "agent",
+        "living": true,
+        "pali_gloss": "ม้าแก้ว — ความเร็ว",
+        "attestation": "latency ที่วัดโดย executor",
+        "metric": "latency_ms",
+        "threshold": "<= 400 ms"
+      },
+      {
+        "id": "itthiratana",
+        "order": 5,
+        "layer": "agent",
+        "living": true,
+        "pali_gloss": "แก้วนาง — การเข้าถึง/ความน่าเชื่อถือต่อผู้ใช้",
+        "attestation": "attention score (อุปมา)",
+        "metric": "attention",
+        "threshold": ">= 0.50",
+        "warning": "อุปมามีนัย gendered — ห้ามใช้เป็นเกณฑ์ตัดสินบุคคล"
+      },
+      {
+        "id": "gahapatiratana",
+        "order": 6,
+        "layer": "agent",
+        "living": true,
+        "pali_gloss": "คหบดีแก้ว — ทรัพย์/หลักประกัน",
+        "attestation": "หลักประกันเทียบของที่ถือครองอยู่",
+        "metric": "treasury_ratio",
+        "threshold": ">= 1.0"
+      },
+      {
+        "id": "parinayakaratan",
+        "order": 7,
+        "layer": "agent",
+        "living": true,
+        "pali_gloss": "ปริณายกแก้ว (ข้อ 7 = 'sattamaṃ') — ผู้ให้คำปรึกษา",
+        "attestation": "พยานอิสระที่ไม่อยู่ในวงสัญญาของตัวเอง (กัน self-attestation / buddy system)",
+        "metric": "independent_attesters",
+        "threshold": ">= 2"
+      }
+    ],
+    "qualification_rule": {
+      "sattaratanasamannagato": "ครบทั้ง 7 = รับรอง; ไม่ครบ = รายงานว่าขาดแก้วใด ไม่ตัดสินว่า 'เลว'",
+      "system_before_agent": "cakkaratana + maniratana (ไม่ใช่สิ่งมีชีวิต) ต้องผ่านก่อน — วงล้อไม่หมุน = ไม่ประเมินแก้วฝั่ง agent เลย",
+      "independent_attesters_min": 2,
+      "threshold_note": "ทุก threshold เป็นค่าตั้งต้นจากต้นแบบ ยังไม่ calibrate กับข้อมูลใด ๆ"
+    },
+    "known_limits": [
+      "itthiratana ในฐานะ 'attention/การยอมรับ' เป็นอุปมาที่มีนัย gendered — ห้ามใช้เป็นเกณฑ์ตัดสินบุคคล",
+      "threshold ทั้ง 7 ยังไม่ calibrate (calibration_version = null, validated_against_dataset = false)",
+      "ยังไม่มีโค้ดใน core/src — ต้นแบบอยู่ใน core/examples เท่านั้น ไม่ถูก engine เรียก",
+      "parinayakaratan ยังพึ่งรายการ attester ที่ agent รายงานเอง — ต้องต่อกับ governance.anti_collusion (reciprocity graph) จึงจะกันแก๊งได้จริง"
+    ]
+  },
+
   "atthakatha_cross_check": {
     "source": "Sumaṅgalavilāsinī (DN-a) Cakkavattiariyavattavaṇṇanā §84 — tipitaka.org CSCD s0103a.att2.xml (อ่านตัวบทจริง)",
     "verdict": "จำนวน 10 ตรงกัน (อรรถกถา: 'evametaṃ dasavidhaṃ hoti') แต่รายละเอียด 2 จุดต่างจากที่ spec 1.1.0 บันทึก — แก้ใน 1.2.0",
@@ -327,6 +444,8 @@
     "1.2.0: pali ข้อ 10 = ช่อง paripucchā ตามการนับอรรถกถา แต่คำแปลไทย/อังกฤษของข้อ 10 ยังรวมเนื้อ dhammaddhaja (บทนำ) ไว้ — ต้องแยกข้อความภายหลัง",
     "อรรถกถานิยาม dhamma = dasakusalakammapathadhamma — spec ยังไม่มี policy_as_code รองรับข้อนี้",
     "อรรถกถาเปิดทางนับ 12 ข้อ (dvādasavidhaṃ) — spec เลือกนับ 10 ตามรูปหลัก ยังไม่ได้บันทึกเหตุผลเชิงบรรณาธิการ",
+    "1.3.0: ratana_attestation เป็นต้นแบบใน core/examples/sim_ratana.py — ยังไม่มีโค้ด engine และ threshold ทั้ง 7 ยังไม่ calibrate",
+    "1.3.0: โซ่เหตุความเสื่อมบันทึกตามตัวบท §91 (ไม่ให้ทรัพย์ผู้ยากไร้ -> ความขัดสนแพร่ -> ลักทรัพย์) — ก่อนหน้านี้ไม่มีบันทึก และต้นแบบชุดแรกเขียนกลับด้าน",
     "ทั้งไฟล์: mapping_is_analogy=true — ทุกการแปลกลุ่มบุคคลเป็น stakeholder เป็นอุปมา ไม่ใช่คำอธิบายวิศวกรรมที่พิสูจน์แล้ว"
   ],
 
@@ -335,6 +454,8 @@
     "required_before_enforcement": [
       "(ทำแล้ว 1.1.0) ตรวจตัวบทกับ DN 26 §84 แล้วเติม pali ทั้ง 10",
       "(ทำแล้ว 1.2.0) เทียบอรรถกถา Sumaṅgalavilāsinī §84 — จำนวน 10 ตรง, แก้ pali ข้อ 10 ตามการนับอรรถกถา",
+      "(ทำแล้ว 1.3.0) ตรวจโซ่เหตุ §81/§82/§89/§91 + นิยาม pariṇāyakaratanā ในอรรถกถา แล้วทำต้นแบบ ratana attestation (core/examples/sim_ratana.py)",
+      "(ยังไม่ทำ) ratana_attestation ยังไม่มีโค้ดใน core/src และ threshold ทั้ง 7 ยังไม่ calibrate",
       "วัดผลกับ population simulation จริง เทียบ baseline ก่อนใช้ตัดสินใจอะไร",
       "กำหนดค่า calibration_version และบันทึกวิธีปรับค่า"
     ],
@@ -368,6 +489,15 @@
         "แก้ pali ข้อ 10: เดิมยกประโยค dhammaddhaja (บทนำ) → ใช้ช่อง paripucchā ตามการนับอรรถกถา + ย้ายบทนำไป pali_frame",
         "บันทึกว่าอรรถกถาเปิดทางนับ 12 ข้อ และนิยาม dhamma = dasakusalakammapatha ลง known_gaps",
         "ไม่แตะ engine — policy_as_code ยัง proposed_not_implemented=true ทั้งหมด"
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "changes": [
+        "เพิ่ม block ratana_attestation: แก้ว 7 (§81) → ตัวชี้วัดการรับรอง agent — แยก 5 living + 2 system, ต้นแบบที่ core/examples/sim_ratana.py",
+        "บันทึกโซ่เหตุความเสื่อมตามตัวบท §91 (ไม่ให้ทรัพย์ผู้ยากไร้ → ความขัดสนแพร่ → ลักทรัพย์) และระบุว่า osakkati (§82, 4 hits) ผูกกับพระชนม์ผู้ครอง ไม่ใช่ adhammakāro",
+        "บันทึกว่าห้ามอ้างวลีที่ค้นแล้วไม่พบใน CSCD (na cakkavattaṃ vatteti / dhammacakkaṃ / corā / vadhabandha)",
+        "ไม่แตะ engine — ยังไม่มีโค้ด ratana ใน core/src; policy_as_code ยัง proposed_not_implemented=true ทั้งหมด"
       ]
     }
   ]
