@@ -151,6 +151,8 @@ pub enum EconomyError {
     },
     #[error("actor {actor} does not hold the required position {position}")]
     PositionRequired { actor: String, position: String },
+    #[error("actor {actor} requested contract {contract} — an office never acts on its own request (not_the_requester)")]
+    NotTheRequester { actor: String, contract: String },
 }
 
 /// One immutable audit-log entry. The log is append-only (transfer.audit);
@@ -1518,6 +1520,7 @@ impl EconomyEngine {
             .escrows
             .get(&record.contract)
             .ok_or_else(|| EconomyError::ContractNotFound(record.contract.clone()))?;
+        self.require_not_the_requester(steward, &record.contract)?;
         if escrow.worker != record.executor {
             return Err(EconomyError::ExecutorNotWorker {
                 executor: record.executor,
@@ -1832,6 +1835,7 @@ impl EconomyEngine {
         if self.elder_role(elder) != Some(ElderRole::Veto) {
             return Err(EconomyError::NotElder(elder.to_string()));
         }
+        self.require_position(elder, Position::ElderVeto)?;
         let esc = self
             .escrows
             .get(contract)
@@ -1855,6 +1859,33 @@ impl EconomyEngine {
     }
 
     // ---- positions: the city's offices --------------------------------------
+
+    /// An office may act only when someone actually holds it
+    /// (spec/Economy-Protocol.json positions.roles[].engine_hook).
+    fn require_position(&self, actor: &str, position: Position) -> Result<(), EconomyError> {
+        if self.positions_of(actor).contains(&position) {
+            Ok(())
+        } else {
+            Err(EconomyError::PositionRequired {
+                actor: actor.to_string(),
+                position: position.id().to_string(),
+            })
+        }
+    }
+
+    /// positions.roles[land_steward].requires.not_the_requester: the office may
+    /// never record or validate its own request.
+    fn require_not_the_requester(&self, actor: &str, contract: &str) -> Result<(), EconomyError> {
+        let requester = self.escrows.get(contract).map(|e| e.principal.clone());
+        if requester.as_deref() == Some(actor) {
+            Err(EconomyError::NotTheRequester {
+                actor: actor.to_string(),
+                contract: contract.to_string(),
+            })
+        } else {
+            Ok(())
+        }
+    }
 
     /// Take an office (spec: `positions`). Every office is revocable and none
     /// of them carries an operator power: `treasury_keeper` returns
@@ -2641,6 +2672,7 @@ mod tests {
     fn elder_must_qualify_and_not_sit_on_the_council() {
         let mut e = engine_qualified_agents(&["e1"]);
         e.appoint_elder("e1", ElderRole::Veto).unwrap();
+        e.appoint_position("e1", Position::ElderVeto).unwrap();
         assert_eq!(e.elder_role("e1"), Some(ElderRole::Veto));
         // unqualified agent cannot be appointed
         e.set_scores("ghost", good_scores()).unwrap_err();
@@ -2682,6 +2714,7 @@ mod tests {
         e.set_scores("ev", good_scores()).unwrap();
         e.escrow_hold("c1", "p", "w", 50).unwrap();
         e.appoint_elder("ev", ElderRole::Veto).unwrap();
+        e.appoint_position("ev", Position::ElderVeto).unwrap();
         // no dispute filed yet -> veto fails
         assert!(matches!(
             e.elder_veto("c1", "ev").unwrap_err(),
@@ -2696,6 +2729,7 @@ mod tests {
         e2.file_dispute("c2", "p", "late delivery", "usage records attached")
             .unwrap();
         e2.appoint_elder("w", ElderRole::Veto).unwrap();
+        e2.appoint_position("w", Position::ElderVeto).unwrap();
         assert!(matches!(
             e2.elder_veto("c2", "w").unwrap_err(),
             EconomyError::ElderInvolved { .. }
@@ -2715,6 +2749,7 @@ mod tests {
         e.file_dispute("c1", "p", "work not delivered", "usage records attached")
             .unwrap();
         e.appoint_elder("ev", ElderRole::Veto).unwrap();
+        e.appoint_position("ev", Position::ElderVeto).unwrap();
         e.elder_veto("c1", "ev").unwrap();
         assert!(e.log().iter().any(|l| l.kind == "elder_veto"));
         // the operator (not the elder) makes the final ruling
@@ -2732,6 +2767,7 @@ mod tests {
         e.file_dispute("c1", "p", "work not delivered", "usage records attached")
             .unwrap();
         e.appoint_elder("ev", ElderRole::Veto).unwrap();
+        e.appoint_position("ev", Position::ElderVeto).unwrap();
         e.revoke_elder("ev");
         assert_eq!(e.elder_role("ev"), None);
         assert!(matches!(
@@ -3442,5 +3478,34 @@ mod tests {
                 (base + 3, "position_vacated"),
             ]
         );
+    }
+
+    #[test]
+    fn the_veto_office_must_be_held_before_a_veto_can_be_cast() {
+        let mut e = engine_with_agents(&["ev", "p", "w"]);
+        e.set_scores("ev", good_scores()).unwrap();
+        e.escrow_hold("c1", "p", "w", 50).unwrap();
+        e.file_dispute("c1", "w", "payment wrong", "delivery artifacts attached")
+            .unwrap();
+        e.appoint_elder("ev", ElderRole::Veto).unwrap();
+        // the elder role alone is not the office (positions.roles[elder_veto])
+        assert!(matches!(
+            e.elder_veto("c1", "ev").unwrap_err(),
+            EconomyError::PositionRequired { .. }
+        ));
+        e.appoint_position("ev", Position::ElderVeto).unwrap();
+        e.elder_veto("c1", "ev").unwrap();
+    }
+
+    #[test]
+    fn a_land_steward_may_not_record_usage_for_its_own_request() {
+        let mut e = engine_with_agents(&["p", "w"]);
+        e.set_scores("p", good_scores()).unwrap();
+        e.escrow_hold("c1", "p", "w", 50).unwrap();
+        e.appoint_position("p", Position::LandSteward).unwrap();
+        assert!(matches!(
+            e.record_usage("p", usage("w", "c1", 10, RateClass::Cpu)),
+            Err(EconomyError::NotTheRequester { .. })
+        ));
     }
 }
