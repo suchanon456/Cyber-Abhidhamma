@@ -190,6 +190,7 @@
       "role": "การจบงาน/หยุด loop"
     },
     "architecture_manifest": {
+      "expected_count": 9,
       "path": "spec/architecture/MANIFEST.json",
       "root_key": "files",
       "root_shape": "object keyed by filename",
