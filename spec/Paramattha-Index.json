@@ -190,13 +190,12 @@
       "role": "การจบงาน/หยุด loop"
     },
     "architecture_manifest": {
-      "expected_count": 9,
       "path": "spec/architecture/MANIFEST.json",
       "root_key": "files",
       "root_shape": "object keyed by filename",
       "counts_path": null,
-      "expected_count": 8,
-      "counts_note": "documents มี 8 ไฟล์ .md (ตรวจด้วย len())",
+      "expected_count": 9,
+      "counts_note": "documents มี 9 ไฟล์ .md (ตรวจด้วย len())",
       "version": "1.0.0",
       "role": "ดัชนีของเอกสารสถาปัตยกรรม (Markdown) — System Prompt ต้องอ่านไฟล์นี้ก่อน แล้วโหลดเฉพาะ .md ที่ load_when ตรงงาน",
       "kind": "design-intent (เอกสารอ้างอิงความรู้ ไม่ใช่ enforced spec)",
@@ -206,7 +205,7 @@
   },
   "total_paramattha_groups": 4,
   "total_files": 10,
-  "architecture_docs": 8,
+  "architecture_docs": 9,
   "changes_in_3_0_2": [
     "cetasika: ชี้ไปที่ v3.0.1-chain-v2 (มี chain_pattern/detection/chain_role ครบ 52 ตัว) พร้อมระบุ required_item_fields และ integrity",
     "เพิ่ม akusala_rules → spec/Akusala-Rules.json สำหรับ scanner (pattern 91 ตัว)",
