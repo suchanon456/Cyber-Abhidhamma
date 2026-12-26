@@ -1,0 +1,212 @@
+{
+  "_meta": {
+    "model_name": "City as OS (agent-world ทั้งเมืองในฐานะระบบปฏิบัติการ)",
+    "schema_version": "1.0.0",
+    "version": "1.0.0",
+    "author": "suchanon456 / Cyber-Abhidhamma",
+    "license": "Apache-2.0",
+    "created": "2026-01-04",
+    "status": "draft",
+    "validation_state": {
+      "validated_against_canonical_texts": false,
+      "validated_against_dataset": false,
+      "calibration_version": null,
+      "usable_for_enforcement": false
+    },
+    "_warning": "ENGINEERING INTERPRETATION. การเทียบเมือง=OS เป็นการตีความเชิงวิศวกรรมของผู้ใช้ repo ไม่ใช่คำสอนตามพระไตรปิฎก (mapping_is_analogy=true) — ห้ามอ้างว่าโค้ดบังคับเจตนาของ agent ได้",
+    "_source": [
+      "docs/architecture/10-city-as-os.md",
+      "docs/architecture/05-vithi-os.md",
+      "docs/architecture/09-magga8-two-levels.md"
+    ],
+    "_principle": "เมืองทั้งเมืองของ agent คือระบบปฏิบัติการ — แต่เป็น capability-based OS ที่ไม่มี root + journaling filesystem + firmware-enforced isolation ต่างจาก OS จริงตรงที่วางสองระดับ: ถนน (โครงสร้างบังคับได้) กับ ผู้เดิน (เจตนาแทนไม่ได้)",
+    "description": "ตารางเทียบ 8 ส่วนของเมืองกับ OS: ฮาร์ดแวร์=รูปปรมัตถ์, หน่วยประมวลผล=จิต 121, state=เจตสิก 52, scheduler=วิถีจิต 15/17, security=มรรค 8, policy=วัตรบท 7, เศรษฐกิจ=เศรษฐกิจระหว่าง agents, ขอบเขตห้ามล่วง=ศีล 5 — พร้อมจุดที่ตรงกันจริง 4 ข้อ และจุดที่เมืองทำไม่ได้ 3 ข้อ"
+  },
+
+  "_schema": {
+    "purpose": "กำหนดกติกาของไฟล์นี้เอง เพื่อให้ตรวจสอบได้ด้วยโปรแกรม ไม่ต้องเดาความหมายจากชื่อฟิลด์",
+    "conventions": {
+      "id_pattern": "^[a-z][a-z0-9_]*$",
+      "os_component_id": "city_as_os[].id ต้องเป็น os_1..os_8 เรียงตามลำดับชั้นของระบบ",
+      "code_refs": "ทุก path ใน os_component.code_refs ต้องชี้ไฟล์ที่มีจริงใน repo",
+      "abhidhamma_ref": "os_component.abhidhamma_ref ต้องมีใน spec/Paramattha-Index.json (files.*) หรือเป็น null",
+      "enforceable": "os_component.enforceable ต้องเป็น true เมื่อส่วนนั้นบังคับได้โดยโค้ด และ false เมื่อเป็นเจตนาล้วน (ศีล 5)"
+    },
+    "required_engine_fields": {
+      "city_as_os[].id": "ต้องมีครบ 8 ตัว เรียง os_1 ถึง os_8 ตามลำดับชั้นของระบบ",
+      "city_as_os[].order": "ลำดับชั้น 1-8",
+      "city_as_os[].city_part": "ส่วนของเมือง (ภาษาไทย)",
+      "city_as_os[].abhidhamma": "สิ่งที่มันคือในอภิธรรม",
+      "city_as_os[].os_role": "บทบาทในระบบปฏิบัติการ",
+      "city_as_os[].code_refs[]": "ไฟล์/โค้ดจริงใน repo ที่ implement ส่วนนั้น",
+      "city_as_os[].enforceable": "true = บังคับได้โดยโค้ด, false = เจตนาล้วนโปรแกรมถือไม่ได้"
+    },
+    "integrity_checks": [
+      "จำนวนส่วนเมือง = 8 เรียงลำดับถูกต้อง",
+      "ทุก path ใน code_refs ต้องมีไฟล์จริงใน repo",
+      "sila_5 (os_8) ต้อง enforceable=false — เจตนาล้วนโปรแกรมถือไม่ได้",
+      "ตารางเทียบทั้งเมืองใน docs/architecture/10-city-as-os.md § 2 ต้องมี 8 แถวและ city_part ตรงกับไฟล์นี้ (ตรวจโดย verify_integrity.py rule13)"
+    ]
+  },
+
+  "os_model": {
+    "_note": "เมืองนี้คือ OS แบบไหน และต่างจาก OS จริงอย่างไร",
+    "os_type": "capability-based OS ที่ไม่มี root + journaling filesystem + firmware-enforced isolation",
+    "matches_real_os": [
+      {
+        "point": "ไม่มี root / No Sovereign Admin",
+        "detail": "OS ที่ปลอดภัยที่สุดไม่มี admin who can override everything — เมืองนี้ยึด _principle: Anatta — No Sovereign Admin (spec/Vattapada-7.json) สิทธิ์เสื่อมเองตามผลของเหตุ (Vipaka) ไม่ใช่มีคนถอดสิทธิ์ ตรงกับหลัก capability-based security ที่ไม่มี uid 0"
+      },
+      {
+        "point": "ทุกการกระทำอยู่ใน journal",
+        "detail": "OS journaling filesystem เขียน log ก่อนแก้จริง — เมืองนี้ audit_jsonl() append-only 1 บรรทัดต่อ 1 คำขอ (core/src/firewall/mod.rs:93) และกรรม = บล็อกที่เขียนแล้วแก้ไม่ได้"
+      },
+      {
+        "point": "scheduler ตัดสินครั้งเดียว ชวนะยืนยันซ้ำ",
+        "detail": "kernel ตัดสินแล้ว execute แล้ว flush log — โวฏฐัพพนะ (PDP) ตัดสินครั้งเดียว ชวนะ 7 ขณะ ยืนยันผลเดิม 7 จังหวะ ไม่ใช่โหวตซ้ำ คุณภาพ PDP สำคัญกว่าจำนวนรอบ"
+      },
+      {
+        "point": "driver ปฏิเสธได้แม้ layer บนถูกเจาะ",
+        "detail": "即使 kernel user-space ถูก compromise ฮาร์ดแวร์ยังปฏิเสธ — sila_check ของมหาภูตรูป 4 short-circuit ที่ error แรก เป็น defense-in-depth ระดับ firmware"
+      }
+    ],
+    "differs_from_real_os": [
+      {
+        "point": "บังคับเจตนา",
+        "detail": "ศีล 5 = เจตนาล้วน โปรแกรมถือได้แค่ราวกั้น (docs/architecture/09-magga8-two-levels.md §1)"
+      },
+      {
+        "point": "เดินแทน process",
+        "detail": "ผู้เดินต้องเดินเอง — Factor 4/8 ถูกตั้ง true เพราะอ่านเจตนาจากคำขอไม่ได้ (core/src/firewall/magga8.rs:139-148)"
+      },
+      {
+        "point": "มีผู้คุมกลาง",
+        "detail": "ไม่มี Sovereign Admin — ต่างจาก OS ที่มี root"
+      }
+    ]
+  },
+
+  "city_as_os": [
+    {
+      "id": "os_1",
+      "order": 1,
+      "city_part": "ฮาร์ดแวร์ (ผืนดิน)",
+      "abhidhamma": "รูปปรมัตถ์ 28 / มหาภูตรูป 4",
+      "os_role": "เครื่องจริง + kernel-space driver ที่ปฏิเสธคำสั่งได้เอง",
+      "code_refs": [
+        "core/src/paramattha/mahabhuta.rs",
+        "spec/Rupa-Structure-Silicon.json"
+      ],
+      "enforceable": true,
+      "note": "sila_check ของมหาภูตรูป 4 short-circuit ที่ error แรก — defense-in-depth ระดับ firmware"
+    },
+    {
+      "id": "os_2",
+      "order": 2,
+      "city_part": "หน่วยประมวลผล",
+      "abhidhamma": "จิต 121",
+      "os_role": "CPU / runtime — fn = จิต (เรียกแล้วจบ ไม่มี state ค้าง)",
+      "code_refs": [
+        "core/src/citta.rs"
+      ],
+      "enforceable": true,
+      "note": "จิต 121 = runtime ที่เรียกแล้วจบ ไม่มี state ค้าง"
+    },
+    {
+      "id": "os_3",
+      "order": 3,
+      "city_part": "สภาพ/สถานะ",
+      "abhidhamma": "เจตสิก 52",
+      "os_role": "state object / feature vector ที่ทุก process ใช้ร่วมกัน",
+      "code_refs": [
+        "core/src/paramattha/vithi.rs"
+      ],
+      "enforceable": true,
+      "note": "CetasikaVector [f32;52] = state object ที่ทุก process ใช้ร่วมกัน"
+    },
+    {
+      "id": "os_4",
+      "order": 4,
+      "city_part": "ตัวจัดเวลา",
+      "abhidhamma": "วิถีจิต 15/17",
+      "os_role": "scheduler + interrupt path (1 ขณะ = 1 quantum)",
+      "code_refs": [
+        "core/src/paramattha/vithi.rs",
+        "core/src/firewall/vithi_gate.rs"
+      ],
+      "enforceable": true,
+      "note": "วิถีจิต 15/17 = scheduler + interrupt path — 1 ขณะ = 1 quantum"
+    },
+    {
+      "id": "os_5",
+      "order": 5,
+      "city_part": "กำแพงเมือง / ด่าน syscall",
+      "abhidhamma": "มรรค 8",
+      "os_role": "security layer — PDP ที่โวฏฐัพพนะ + firewall pipeline",
+      "code_refs": [
+        "core/src/firewall/magga8.rs",
+        "core/src/governor.rs"
+      ],
+      "enforceable": true,
+      "note": "มรรค 8 = security layer — PDP ที่โวฏฐัพพนะ + firewall pipeline"
+    },
+    {
+      "id": "os_6",
+      "order": 6,
+      "city_part": "กติกาการอยู่ร่วมกัน",
+      "abhidhamma": "วัตรบท 7",
+      "os_role": "policy-as-code / ABAC — ให้-ริบสิทธิ์ตามคะแนน",
+      "code_refs": [
+        "core/src/vattapada.rs",
+        "spec/Vattapada-7.json"
+      ],
+      "enforceable": true,
+      "note": "วัตรบท 7 = policy-as-code / ABAC — ให้-ริบสิทธิ์ตามคะแนน"
+    },
+    {
+      "id": "os_7",
+      "order": 7,
+      "city_part": "ระบบเศรษฐกิจ",
+      "abhidhamma": "เศรษฐกิจระหว่าง agents",
+      "os_role": "resource manager — หน่วยบัญชี (token) + ทรัพยากร (compute) + escrow",
+      "code_refs": [
+        "core/src/economy.rs",
+        "spec/Economy-Protocol.json"
+      ],
+      "enforceable": true,
+      "note": "เศรษฐกิจระหว่าง agents = resource manager — token + compute + escrow"
+    },
+    {
+      "id": "os_8",
+      "order": 8,
+      "city_part": "ขอบเขตห้ามล่วง",
+      "abhidhamma": "ศีล 5",
+      "os_role": "hardware-enforced isolation — ล่วง = ตัดสิทธิ์ทันที ไม่ใช่คะแนนตก",
+      "code_refs": [
+        "spec/Sila-5.json"
+      ],
+      "enforceable": false,
+      "note": "ศีล 5 = hardware-enforced isolation — ล่วง = ตัดสิทธิ์ทันที ไม่ใช่คะแนนตก; ยังไม่ enforce (usable_for_enforcement=false)"
+    }
+  ],
+
+  "karma_audit": {
+    "_note": "เครื่องมือ/โค้ดทุกชิ้นที่จะ implement จากไฟล์นี้ ต้องบันทึกกรรมได้ ตรวจสอบได้ ว่าใครสร้าง สร้างทำไม ใช้ทำอะไรไปบ้าง",
+    "creator_required": true,
+    "reason_required": true,
+    "usage_log_required": true,
+    "sila_bound": "เครื่องมือเองก็ต้องไม่ล่วงศีล 5 ต่อ agent อื่น — โดยเฉพาะข้อ 4 (รายงานสิ่งที่ตนตรวจจริง) และข้อ 2 (ไม่แอบอ้างเครดิต)"
+  },
+
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "changes": [
+        "แปลงการเทียบเมือง=OS ใน docs/architecture/10-city-as-os.md § 2 เป็น spec ที่ตรวจอัตโนมัติได้",
+        "8 ส่วนของเมือง × OS: ฮาร์ดแวร์=รูปปรมัตถ์, หน่วยประมวลผล=จิต 121, state=เจตสิก 52, scheduler=วิถีจิต 15/17, security=มรรค 8, policy=วัตรบท 7, เศรษฐกิจ=เศรษฐกิจระหว่าง agents, ขอบเขตห้ามล่วง=ศีล 5",
+        "เพิ่ม os_model: จุดที่ตรงกันจริง 4 ข้อ + จุดที่เมืองทำไม่ได้ 3 ข้อ",
+        "เพิ่ม karma_audit — เครื่องมือทุกชิ้นที่จะ implement ต้องบันทึกกรรมได้ ตรวจสอบได้"
+      ]
+    }
+  ]
+}

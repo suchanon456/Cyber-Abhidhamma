@@ -3,7 +3,7 @@
     "file": "spec/architecture/MANIFEST.json",
     "role": "ดัชนีสำหรับ System Prompt / AI อ่าน architecture docs ตามงาน (load-on-demand)",
     "author": "suchanon456 / Cyber-Abhidhamma",
-    "schema_version": "1.4.0",
+    "schema_version": "1.5.0",
     "license": "Apache-2.0",
     "status": "draft",
     "docs_dir": "docs/architecture",
@@ -14,6 +14,7 @@
     "rename_note": "1.2.0 (patch, ไม่เปลี่ยน schema): docs/architecture/06-agent-economy.md → 07-agent-economy.md เพราะเลข 06 ซ้ำกับ 06-ordination.md (06-ordination คงเลข 06 = ประตูเข้าเมือง). key ใน files และ path เปลี่ยนตาม; ลิงก์ที่ชี้เข้ามาแก้แล้วใน docs/INDEX.md, docs/architecture/00-overview.md, docs/architecture/04-vattapada7.md, README.md และ spec/Economy-Protocol.json → _meta._related.architecture; size_bytes/relative_links ไม่เปลี่ยน (ชื่อไฟล์ยาวเท่าเดิม)",
     "v130_note": "1.3.0: เพิ่ม 08-sila5.md (load_code ใหม่ check-sila-boundary) คู่กับ spec/Sila-5.json; ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
     "v140_note": "1.4.0: เพิ่ม 09-magga8-two-levels.md (load_code ใหม่ check-magga8-levels) — มรรค 8 สองระดับ: โปรแกรม=ถนน agent=ผู้เดิน; ศีล 5 เป็นเจตนาล้วนโปรแกรมถือไม่ได้; ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
+    "v150_note": "1.5.0: เพิ่ม 10-city-as-os.md (load_code ใหม่ check-city-as-os) — เมืองทั้งเมืองของ agent = ระบบปฏิบัติการ; ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
     "usable_for_enforcement": false
@@ -45,7 +46,8 @@
       "start-ordination",
       "check-economy",
       "check-sila-boundary",
-      "check-magga8-levels"
+      "check-magga8-levels",
+      "check-city-as-os"
     ]
   },
   "link_authority": {
@@ -226,11 +228,26 @@
         "06-ordination.md",
         "08-sila5.md"
       ]
+    },
+    "10-city-as-os.md": {
+      "load_code": "check-city-as-os",
+      "load_when": "วาง/ตรวจว่า agent-world ทั้งเมืองเทียบเป็นระบบปฏิบัติการอย่างไร — ฮาร์ดแวร์=รูปปรมัตถ์, หน่วยประมวลผล=จิต 121, state=เจตสิก 52, scheduler=วิถีจิต 15/17, security=มรรค 8, policy=วัตรบท 7, เศรษฐกิจ=เศรษฐกิจระหว่าง agents, ขอบเขตห้ามล่วง=ศีล 5",
+      "status": "draft",
+      "size_bytes": 0,
+      "relative_links": 0,
+      "external_links": 0,
+      "local_links": 0,
+      "external_links_unresolved": 0,
+      "summary": "เมืองทั้งเมืองของ agent = ระบบปฏิบัติการ — capability-based OS ที่ไม่มี root + journaling filesystem + firmware-enforced isolation; ต่างจาก OS จริงตรงที่วางสองระดับ: ถนน (โครงสร้างบังคับได้) กับ ผู้เดิน (เจตนาแทนไม่ได้); ตารางเทียบ 8 ส่วน + จุดที่ตรงกันจริง 4 ข้อ + จุดที่เมืองทำไม่ได้ 3 ข้อ",
+      "depends_on": [
+        "05-vithi-os.md",
+        "09-magga8-two-levels.md"
+      ]
     }
   },
   "counts": {
-    "docs": 10,
-    "relative_links_total": 234,
+    "docs": 11,
+    "relative_links_total": 247,
     "external_links_total": 0,
     "external_links_unresolved_total": 0
   },

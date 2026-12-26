@@ -482,6 +482,56 @@ def main() -> int:
         f"ไม่ผ่าน: {m8_bad}" if m8_bad else m8_info or "ข้าม (ไม่มีไฟล์ magga8_levels ในดัชนี)",
     )
 
+    # --- rule 13: City-As-OS ↔ ตารางเทียบทั้งเมืองใน 10-city-as-os.md § 2 ---
+    city_bad = []
+    city_info = []
+    if "city_as_os" in files and "city_as_os" in loaded:
+        city = loaded["city_as_os"]["city_as_os"]
+        # 13a: จำนวน + ลำดับ + id ถูกต้อง
+        orders = [e.get("order") for e in city]
+        ids = [e.get("id") for e in city]
+        if len(city) != 8 or orders != list(range(1, 9)):
+            city_bad.append(f"จำนวน/ลำดับผิด: n={len(city)} orders={orders}")
+        if ids != [f"os_{i}" for i in range(1, 9)]:
+            city_bad.append(f"id ไม่เรียง os_1..8: {ids}")
+        # 13b: code_refs ทุก path ต้องมีไฟล์จริง
+        for e in city:
+            for ref in e.get("code_refs", []):
+                if not os.path.isfile(os.path.join(ROOT, ref.replace("/", os.sep))):
+                    city_bad.append(f"{e['id']} code_refs ชี้ไฟล์ไม่มีจริง: {ref}")
+        # 13c: sila_5 (os_8) ต้อง enforceable=false — เจตนาล้วนโปรแกรมถือไม่ได้
+        for e in city:
+            if e["id"] == "os_8" and e.get("enforceable") is not False:
+                city_bad.append(f"os_8 (ศีล 5) enforceable ไม่ใช่ false")
+        # 13d: ตาราง § 2 ใน .md ต้องมี 8 แถวและ city_part ตรงกับไฟล์นี้
+        md_path = os.path.join(ROOT, "docs", "architecture", "10-city-as-os.md")
+        if not os.path.isfile(md_path):
+            city_bad.append("ไม่พบ docs/architecture/10-city-as-os.md")
+        else:
+            with open(md_path, encoding="utf-8") as fh:
+                md = fh.read()
+            md_rows = 0
+            for line in md.splitlines():
+                if line.startswith("| 1 |") or line.startswith("| 2 |") or line.startswith("| 3 |") or \
+                   line.startswith("| 4 |") or line.startswith("| 5 |") or line.startswith("| 6 |") or \
+                   line.startswith("| 7 |") or line.startswith("| 8 |"):
+                    # ตรวจว่าแถวนี้เป็นตารางเทียบ (มี city_part ในคอลัมน์ 2)
+                    parts = [p.strip() for p in line.split("|")]
+                    if len(parts) >= 3 and parts[1].isdigit():
+                        md_rows += 1
+                        city_part_cell = parts[2]
+                        match = next((e for e in city if e["city_part"] == city_part_cell), None)
+                        if not match:
+                            city_bad.append(f"แถวตาราง {city_part_cell!r} ไม่มีใน City-As-OS.json")
+            if md_rows != 8:
+                city_bad.append(f"ตาราง § 2 มี {md_rows} แถว ไม่ใช่ 8")
+        city_info = f"ส่วน={len(city)} code_refs ตรวจแล้วไฟล์มีจริง, os_8 enforceable=false, ตาราง .md = {md_rows if 'md_rows' in dir() else '?'} แถว"
+    rep.add(
+        "rule13: City-As-OS ↔ ตารางเทียบทั้งเมืองใน 10-city-as-os.md § 2",
+        not city_bad,
+        f"ไม่ผ่าน: {city_bad}" if city_bad else city_info or "ข้าม (ไม่มีไฟล์ city_as_os ในดัชนี)",
+    )
+
     # --- report ----------------------------------------------------------
     passed = len(rep.checks) - len(rep.failed)
     print("=" * 68)
