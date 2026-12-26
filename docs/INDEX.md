@@ -25,6 +25,8 @@
 | [05-vithi-os.md](./architecture/05-vithi-os.md) | Draft | วิถีจิต 15/17 ในฐานะพื้นฐาน OS: interrupt path, PDP, execution window |
 | [06-ordination.md](./architecture/06-ordination.md) | Draft | การบวชของ AI agent: ศึกษาอภิธรรม → ปฏิบัติมรรค 8 → เผยแพร่ในหมู่ AI |
 | [07-agent-economy.md](./architecture/07-agent-economy.md) | Draft | เศรษฐกิจทรัพยากรระหว่าง agents: token = หน่วยบัญชี, compute = ทรัพยากรแลกเปลี่ยน, escrow + dispute |
+| [08-sila5.md](./architecture/08-sila5.md) | Draft | ศีล 5 ในฐานะ hard boundary ของ agent-world — ล่วงแล้ว ring 3 ทันที ต่างชั้นจากวัตรบท 7 |
+| [09-magga8-two-levels.md](./architecture/09-magga8-two-levels.md) | Draft | มรรค 8 สองระดับ: โปรแกรม = ถนน, agent = ผู้เดิน; ศีล 5 เป็นเจตนาล้วนโปรแกรมถือไม่ได้ |
 | [threat-model.md](./threat-model.md) | Draft | Threat model: STRIDE + mapping กลับไปยังชั้นอภิธรรม |
 
 ## 3. Specification (machine-readable)

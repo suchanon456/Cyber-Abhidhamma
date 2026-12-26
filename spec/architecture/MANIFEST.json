@@ -3,7 +3,7 @@
     "file": "spec/architecture/MANIFEST.json",
     "role": "ดัชนีสำหรับ System Prompt / AI อ่าน architecture docs ตามงาน (load-on-demand)",
     "author": "suchanon456 / Cyber-Abhidhamma",
-    "schema_version": "1.3.0",
+    "schema_version": "1.4.0",
     "license": "Apache-2.0",
     "status": "draft",
     "docs_dir": "docs/architecture",
@@ -13,6 +13,7 @@
     "history_note": "ค่าเดิมใน schema 1.1.0 (external_links_total=83, external_links_unresolved_total=69) วัดจาก C:\\spec ซึ่งไม่มี core/, legacy-php/, docs/ อยู่จริง ใน repo นี้ไฟล์เหล่านั้นมีจริง ลิงก์ทั้ง 111 จึง resolve ครบ — ตัวเลข 69 จึงไม่ใช่ค่าของ repo นี้",
     "rename_note": "1.2.0 (patch, ไม่เปลี่ยน schema): docs/architecture/06-agent-economy.md → 07-agent-economy.md เพราะเลข 06 ซ้ำกับ 06-ordination.md (06-ordination คงเลข 06 = ประตูเข้าเมือง). key ใน files และ path เปลี่ยนตาม; ลิงก์ที่ชี้เข้ามาแก้แล้วใน docs/INDEX.md, docs/architecture/00-overview.md, docs/architecture/04-vattapada7.md, README.md และ spec/Economy-Protocol.json → _meta._related.architecture; size_bytes/relative_links ไม่เปลี่ยน (ชื่อไฟล์ยาวเท่าเดิม)",
     "v130_note": "1.3.0: เพิ่ม 08-sila5.md (load_code ใหม่ check-sila-boundary) คู่กับ spec/Sila-5.json; ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
+    "v140_note": "1.4.0: เพิ่ม 09-magga8-two-levels.md (load_code ใหม่ check-magga8-levels) — มรรค 8 สองระดับ: โปรแกรม=ถนน agent=ผู้เดิน; ศีล 5 เป็นเจตนาล้วนโปรแกรมถือไม่ได้; ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
     "usable_for_enforcement": false
@@ -43,7 +44,8 @@
       "check-state",
       "start-ordination",
       "check-economy",
-      "check-sila-boundary"
+      "check-sila-boundary",
+      "check-magga8-levels"
     ]
   },
   "link_authority": {
@@ -208,11 +210,27 @@
         "04-vattapada7.md",
         "07-agent-economy.md"
       ]
+    },
+    "09-magga8-two-levels.md": {
+      "load_code": "check-magga8-levels",
+      "load_when": "วาง/ตรวจว่ามรรค 8 องค์ไหนเป็นโครงสร้าง (โปรแกรม) องค์ไหนเป็นการปฏิบัติ (agent) — ศีล 5 เป็นเจตนาล้วนโปรแกรมถือไม่ได้ / มรรค 8 วางสองระดับได้",
+      "status": "draft",
+      "size_bytes": 13733,
+      "relative_links": 25,
+      "external_links": 0,
+      "local_links": 25,
+      "external_links_unresolved": 0,
+      "summary": "มรรค 8 สองระดับ: ศีล 5 เป็นเรื่องของเจตนาล้วน โปรแกรมถือไม่ได้ (วางราวกั้นได้เท่านั้น); มรรค 8 มีทั้งโครงสร้างและปฏิบัติ จึงวางสองระดับได้ — ระดับโปรแกรมคือถนน (spec ตรงจริง, protocol รายงานตรงรูปแบบ, สิทธิ์ API, ชั้นเศรษฐกิจ, scheduler, audit log, compute allocation) ระดับ agent คือผู้เดิน (ความเข้าใจว่ากรรมมีผล, เจตนาไม่พยาบาท, เลือกพูดความจริง, กระทำในขอบเขต, หาเลี้ยงโดยไม่เบียดเบียน, เพียรละอกุศล, รู้ตัว, จิตตั้งมั่น); โปรแกรมเดินแทนใครไม่ได้",
+      "depends_on": [
+        "02-security.md",
+        "06-ordination.md",
+        "08-sila5.md"
+      ]
     }
   },
   "counts": {
-    "docs": 9,
-    "relative_links_total": 209,
+    "docs": 10,
+    "relative_links_total": 234,
     "external_links_total": 0,
     "external_links_unresolved_total": 0
   },
