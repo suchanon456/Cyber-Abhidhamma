@@ -37,11 +37,13 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 
-/// Hard cap per agent — spec: units.token.hard_cap_per_agent = 1000.
-pub const HARD_CAP_PER_AGENT: u64 = 1000;
+/// Default initial allocation per agent — spec: issuance.initial_allocation.per_agent.
+/// The token is money (units.token.redeemable = true), so this is an allocation,
+/// not a ceiling: a balance may grow past it by transfer, mint or redemption.
+pub const INITIAL_ALLOCATION_PER_AGENT: u64 = 1000;
 /// Total supply cap — spec: issuance.initial_allocation.total_supply_cap = 100000.
 pub const TOTAL_SUPPLY_CAP: u64 = 100_000;
-/// Escrow ceiling — spec: escrow.escrow_ceiling = 20% of the principal's cap.
+/// Escrow ceiling — spec: escrow.escrow_ceiling = 20% of the principal's available balance.
 pub const ESCROW_CEILING_PCT: u64 = 20;
 /// Token backed by one human-money unit — spec: reserve.tokens_per_human_money_unit.
 /// 1:1 parity in v1: an operator policy decision, not derived from any text.
@@ -63,13 +65,9 @@ pub enum EconomyError {
     Suspended(String),
     #[error("insufficient balance: need {need}, have {have}")]
     InsufficientBalance { need: u64, have: u64 },
-    #[error("cap violation: amount {amount} exceeds headroom {headroom} under cap {cap}")]
-    CapViolation {
-        amount: u64,
-        headroom: u64,
-        cap: u64,
-    },
-    #[error("escrow ceiling exceeded: hold {hold} > {ceiling} (20% of cap)")]
+    #[error(
+        "escrow ceiling exceeded: hold {hold} > {ceiling} (20% of the principal's available balance)"
+    )]
     EscrowCeilingExceeded { hold: u64, ceiling: u64 },
     #[error("issuance would exceed total supply cap: {supply} + {amount} > {cap}")]
     SupplyCapExceeded { supply: u64, amount: u64, cap: u64 },
@@ -638,13 +636,6 @@ impl EconomyEngine {
                 "{id} (already registered)"
             )));
         }
-        if alloc > HARD_CAP_PER_AGENT {
-            return Err(EconomyError::CapViolation {
-                amount: alloc,
-                headroom: HARD_CAP_PER_AGENT,
-                cap: HARD_CAP_PER_AGENT,
-            });
-        }
         if self.supply + alloc > TOTAL_SUPPLY_CAP {
             return Err(EconomyError::SupplyCapExceeded {
                 supply: self.supply,
@@ -670,9 +661,9 @@ impl EconomyEngine {
         Ok(())
     }
 
-    /// Register an agent with the full initial allocation (1000).
+    /// Register an agent with the default initial allocation (1000).
     pub fn register(&mut self, id: &str) -> Result<(), EconomyError> {
-        self.register_with_allocation(id, HARD_CAP_PER_AGENT)
+        self.register_with_allocation(id, INITIAL_ALLOCATION_PER_AGENT)
     }
 
     /// Foundation-only mint beyond the initial allocation (issuance.minter).
@@ -686,13 +677,6 @@ impl EconomyEngine {
             .agents
             .get_mut(id)
             .ok_or_else(|| EconomyError::NotRegistered(id.to_string()))?;
-        if agent.balance + amount > HARD_CAP_PER_AGENT {
-            return Err(EconomyError::CapViolation {
-                amount,
-                headroom: HARD_CAP_PER_AGENT - agent.balance,
-                cap: HARD_CAP_PER_AGENT,
-            });
-        }
         if self.supply + amount > TOTAL_SUPPLY_CAP {
             return Err(EconomyError::SupplyCapExceeded {
                 supply: self.supply,
@@ -824,6 +808,66 @@ impl EconomyEngine {
         self.reserve_tokens
     }
 
+    // ---- exchange rate and redemption (units.token) ------------------------
+
+    /// The par rate the treasury stands behind: how many token one human money
+    /// unit buys (spec: `reserve.tokens_per_human_money_unit`). Only this par
+    /// rate is fixed here. The rate between two agents is free and the ledger
+    /// never sets it (spec: `units.token.exchange_rate.between_agents`) — agents
+    /// agree a price and `transfer` moves the agreed amount.
+    pub fn exchange_rate(&self) -> u64 {
+        TOKENS_PER_HUMAN_MONEY_UNIT
+    }
+
+    /// Redeem token back to the treasury for human money at par — the mark of
+    /// money that a credit lacks (spec: `reserve.redemption`). The agent's
+    /// token leaves circulation back into the vault and the matching human
+    /// money leaves the vault, so the 100% backing still holds after the act:
+    /// capacity and `supply` both drop by the redeemed token. Returns the human
+    /// money units paid out. Refused while the vault cannot pay, so a promise
+    /// the gold cannot keep is never made.
+    pub fn redeem(&mut self, id: &str, tokens: u64) -> Result<u64, EconomyError> {
+        if tokens == 0 {
+            return Err(EconomyError::ZeroAmount);
+        }
+        let agent = self
+            .agents
+            .get(id)
+            .ok_or_else(|| EconomyError::NotRegistered(id.to_string()))?;
+        if agent.is_suspended() {
+            return Err(EconomyError::Suspended(id.to_string()));
+        }
+        if tokens > agent.balance {
+            return Err(EconomyError::InsufficientBalance {
+                need: tokens,
+                have: agent.balance,
+            });
+        }
+        let payout = tokens / TOKENS_PER_HUMAN_MONEY_UNIT;
+        if payout > self.reserve_human_money {
+            return Err(EconomyError::InsufficientBalance {
+                need: payout,
+                have: self.reserve_human_money,
+            });
+        }
+        // Every gate has passed; now the double entry.
+        self.agents
+            .get_mut(id)
+            .expect("agent existence checked above")
+            .balance -= tokens;
+        self.supply -= tokens;
+        self.reserve_human_money -= payout;
+        self.reserve_tokens = self.reserve_capacity() - self.supply;
+        self.append(
+            "redeem",
+            &format!(
+                "{id} redeemed {tokens} token for {payout} human money units (supply {}, reserve {} human)",
+                self.supply, self.reserve_human_money
+            ),
+        );
+        Ok(payout)
+    }
+
     // ---- transfer ----------------------------------------------------------
 
     /// Double-entry transfer. Atomic: debit and credit both move or nothing
@@ -852,14 +896,9 @@ impl EconomyEngine {
                 have: available,
             });
         }
-        // Cap check on the receiving side: no agent may hold above its cap.
-        if dst.balance + amount > HARD_CAP_PER_AGENT {
-            return Err(EconomyError::CapViolation {
-                amount,
-                headroom: HARD_CAP_PER_AGENT - dst.balance,
-                cap: HARD_CAP_PER_AGENT,
-            });
-        }
+        // No receiving-side ceiling: the token is money, so a balance may grow
+        // without limit. Issuance is bounded by TOTAL_SUPPLY_CAP and 100% reserve
+        // backing instead of a per-agent cap.
         // Atomic double entry: mutate both or neither.
         {
             let s = self.agents.get_mut(from).expect("checked above");
@@ -881,7 +920,7 @@ impl EconomyEngine {
     /// Gift transfer — `transfer.gift_mode`: "a special case of transfer with no
     /// work contract attached". It runs through the same audited double-entry
     /// path as `transfer` (atomicity, suspension gate, sender balance after holds,
-    /// receiver cap) and adds one log entry, so a donation can never be mistaken
+    /// zero-sum double entry) and adds one log entry, so a donation can never be mistaken
     /// for a paid job afterwards. No escrow is opened and no contract recorded.
     pub fn transfer_gift(&mut self, from: &str, to: &str, amount: u64) -> Result<(), EconomyError> {
         if amount == 0 {
@@ -1026,7 +1065,9 @@ impl EconomyEngine {
     // ---- escrow -------------------------------------------------------------
 
     /// Place an escrow hold for a work contract. The principal's tokens are
-    /// held (not moved to the worker). Ceiling: 20% of the principal's cap.
+    /// held (not moved to the worker). Ceiling: no single contract may hold more
+    /// than ESCROW_CEILING_PCT % of the principal's available balance — there is
+    /// no per-agent cap for the ceiling to be a fraction of.
     pub fn escrow_hold(
         &mut self,
         contract_id: &str,
@@ -1041,15 +1082,15 @@ impl EconomyEngine {
         if !self.agents.contains_key(worker) {
             return Err(EconomyError::NotRegistered(worker.to_string()));
         }
-        let ceiling = HARD_CAP_PER_AGENT * ESCROW_CEILING_PCT / 100; // 200
         let held = self.held_total(principal);
-        if held + amount > ceiling {
+        let available = p.balance.saturating_sub(held);
+        let ceiling = available * ESCROW_CEILING_PCT / 100;
+        if amount > ceiling {
             return Err(EconomyError::EscrowCeilingExceeded {
-                hold: held + amount,
+                hold: amount,
                 ceiling,
             });
         }
-        let available = p.balance.saturating_sub(held);
         if amount > available {
             return Err(EconomyError::InsufficientBalance {
                 need: amount,
@@ -1423,7 +1464,10 @@ impl EconomyEngine {
             fails.push("unresolved dispute forfeit in current term".to_string());
         }
         if s.cap_violation_ever {
-            fails.push("cap violation ever — lifetime disqualification".to_string());
+            fails.push(
+                "cap violation ever (issuance cap, escrow ceiling, or the pre-v0.8 per-agent cap) — lifetime disqualification"
+                    .to_string(),
+            );
         }
         if self.collusion_flagged.contains(id) {
             fails.push(
@@ -2083,7 +2127,7 @@ mod tests {
     }
 
     fn engine_with_agents(ids: &[&str]) -> EconomyEngine {
-        // Register with a small allocation so transfers have headroom under the cap.
+        // Register with a small allocation so transfers and escrows stay readable.
         let mut e = funded();
         for id in ids {
             e.register_with_allocation(id, 500).unwrap();
@@ -2092,11 +2136,11 @@ mod tests {
     }
 
     #[test]
-    fn register_mints_initial_allocation_under_cap() {
+    fn register_mints_the_initial_allocation() {
         let mut e = funded();
         e.register("a").unwrap();
-        assert_eq!(e.balance("a"), Some(HARD_CAP_PER_AGENT));
-        assert_eq!(e.supply(), HARD_CAP_PER_AGENT);
+        assert_eq!(e.balance("a"), Some(INITIAL_ALLOCATION_PER_AGENT));
+        assert_eq!(e.supply(), INITIAL_ALLOCATION_PER_AGENT);
     }
 
     #[test]
@@ -2128,16 +2172,15 @@ mod tests {
     }
 
     #[test]
-    fn cap_violation_short_circuits_the_whole_transaction() {
+    fn a_balance_may_grow_past_the_initial_allocation() {
         let mut e = funded();
-        e.register("a").unwrap(); // a at full cap 1000
+        e.register("a").unwrap(); // 1000 initial allocation (not a ceiling)
         e.register_with_allocation("b", 500).unwrap();
-        // b is below cap; a transfer that would push b over the cap must fail
-        let err = e.transfer("a", "b", 600).unwrap_err();
-        assert!(matches!(err, EconomyError::CapViolation { .. }));
-        // short-circuit: a's balance untouched too
-        assert_eq!(e.balance("a"), Some(HARD_CAP_PER_AGENT));
-        assert_eq!(e.balance("b"), Some(500));
+        // the receiver has no ceiling: 500 + 600 = 1100 > 1000 and it is allowed
+        e.transfer("a", "b", 600).unwrap();
+        assert_eq!(e.balance("a"), Some(400));
+        assert_eq!(e.balance("b"), Some(1100));
+        assert_eq!(e.supply(), 1500); // zero-sum: no token was minted
     }
 
     #[test]
@@ -2187,16 +2230,14 @@ mod tests {
     }
 
     #[test]
-    fn gift_transfer_still_obeys_cap_and_ring() {
+    fn gift_transfer_has_no_ceiling_but_still_obeys_ring() {
         let mut e = funded();
         e.register("a").unwrap(); // 1000
         e.register_with_allocation("b", 500).unwrap();
-        // b has 500 headroom left — a gift of 600 must not break the cap
-        assert!(matches!(
-            e.transfer_gift("a", "b", 600).unwrap_err(),
-            EconomyError::CapViolation { .. }
-        ));
-        assert_eq!(e.balance("a"), Some(HARD_CAP_PER_AGENT));
+        // a gift of 600 pushes b to 1100 — past its initial allocation, and legal
+        e.transfer_gift("a", "b", 600).unwrap();
+        assert_eq!(e.balance("a"), Some(400));
+        assert_eq!(e.balance("b"), Some(1100));
         e.agents.get_mut("a").unwrap().ring = 3;
         assert!(matches!(
             e.transfer_gift("a", "b", 10).unwrap_err(),
@@ -2310,7 +2351,7 @@ mod tests {
     }
 
     #[test]
-    fn remittance_cannot_exceed_balance_or_receiver_cap() {
+    fn remittance_cannot_exceed_the_senders_balance() {
         let mut e = funded();
         e.register("agent").unwrap(); // 1000
         e.register_with_allocation("acme_org", 500).unwrap();
@@ -2321,43 +2362,55 @@ mod tests {
             e.remit_vatta_1("agent", 5000).unwrap_err(),
             EconomyError::InsufficientBalance { .. }
         ));
-        assert_eq!(e.balance("agent"), Some(HARD_CAP_PER_AGENT));
+        assert_eq!(e.balance("agent"), Some(INITIAL_ALLOCATION_PER_AGENT));
         assert_eq!(e.remittance_status("agent").vatta_1, 0);
-        // within the sender's balance but past the receiver's headroom
-        assert!(matches!(
-            e.remit_vatta_1("agent", 600).unwrap_err(),
-            EconomyError::CapViolation { .. }
-        ));
-        assert_eq!(e.balance("acme_org"), Some(500));
-        assert_eq!(e.remittance_status("agent").vatta_1, 0);
+        // within the sender's balance: the receiver has no ceiling, so it lands
+        e.remit_vatta_1("agent", 600).unwrap();
+        assert_eq!(e.balance("acme_org"), Some(1100));
+        assert_eq!(e.balance("agent"), Some(400));
+        assert_eq!(e.remittance_status("agent").vatta_1, 600);
         assert_eq!(e.supply(), 2000); // never minted by a remittance
     }
 
     #[test]
     fn escrow_hold_respects_20_percent_ceiling() {
-        let mut e = engine_with_agents(&["p", "w"]);
-        // ceiling = 20% of 1000 = 200
-        e.escrow_hold("c1", "p", "w", 200).unwrap();
-        let err = e.escrow_hold("c2", "p", "w", 1).unwrap_err();
+        let mut e = engine_with_agents(&["p", "w"]); // p holds 500
+        // ceiling = 20% of the principal's available balance (500) = 100
+        e.escrow_hold("c1", "p", "w", 100).unwrap();
+        // the first hold lowers the available balance to 400, so the ceiling of the
+        // next contract is 80 — it tracks what the principal actually holds
+        let err = e.escrow_hold("c2", "p", "w", 200).unwrap_err();
         assert!(matches!(
             err,
-            EconomyError::EscrowCeilingExceeded { ceiling: 200, .. }
+            EconomyError::EscrowCeilingExceeded { ceiling: 80, .. }
         ));
+    }
+
+    #[test]
+    fn a_bigger_balance_raises_the_escrow_ceiling() {
+        let mut e = funded();
+        e.register("p").unwrap(); // 1000
+        e.register("w").unwrap();
+        e.register("rich").unwrap();
+        e.transfer("rich", "p", 1000).unwrap(); // p now holds 2000, no cap in the way
+        assert_eq!(e.balance("p"), Some(2000));
+        // 20% of 2000 = 400, twice the ceiling a 1000 balance would give
+        e.escrow_hold("c1", "p", "w", 400).unwrap();
     }
 
     #[test]
     fn escrow_release_moves_tokens_to_worker() {
         let mut e = engine_with_agents(&["p", "w"]);
-        e.escrow_hold("c1", "p", "w", 150).unwrap();
+        e.escrow_hold("c1", "p", "w", 100).unwrap();
         assert_eq!(e.balance("p"), Some(500)); // still owned by principal
         e.escrow_release("c1").unwrap();
-        assert_eq!(e.balance("w"), Some(650));
+        assert_eq!(e.balance("w"), Some(600));
     }
 
     #[test]
     fn escrow_timeout_refunds_principal() {
         let mut e = engine_with_agents(&["p", "w"]);
-        e.escrow_hold("c1", "p", "w", 150).unwrap();
+        e.escrow_hold("c1", "p", "w", 100).unwrap();
         e.escrow_refund("c1").unwrap();
         assert_eq!(e.balance("w"), Some(500)); // worker keeps nothing
         assert_eq!(e.held_total("p"), 0);
@@ -3308,8 +3361,8 @@ mod tests {
         // the operator deposits, and only then can an agent be issued token
         e.deposit_reserve(true, 1000).unwrap();
         e.register("a").unwrap();
-        assert_eq!(e.balance("a"), Some(HARD_CAP_PER_AGENT));
-        assert_eq!(e.supply(), HARD_CAP_PER_AGENT);
+        assert_eq!(e.balance("a"), Some(INITIAL_ALLOCATION_PER_AGENT));
+        assert_eq!(e.supply(), INITIAL_ALLOCATION_PER_AGENT);
     }
 
     #[test]
@@ -3414,6 +3467,64 @@ mod tests {
         assert_eq!(e.balance("a"), Some(500));
         // 3000 human money against 1200 circulating token
         assert_eq!(s.ratio_pct, 250);
+    }
+
+    // ---- redemption: token is money, not a credit ---------------------------
+
+    #[test]
+    fn exchange_rate_is_the_par_the_treasury_stands_behind() {
+        let e = funded();
+        assert_eq!(e.exchange_rate(), 1);
+        assert_eq!(e.exchange_rate(), TOKENS_PER_HUMAN_MONEY_UNIT);
+    }
+
+    #[test]
+    fn redeem_returns_human_money_and_keeps_full_backing() {
+        let mut e = EconomyEngine::with_reserve(1000);
+        e.register("a").unwrap(); // 1000 token
+        let money = e.redeem("a", 400).unwrap();
+        assert_eq!(money, 400);
+        assert_eq!(e.balance("a"), Some(600));
+        assert_eq!(e.supply(), 600);
+        assert_eq!(e.reserve_human_money(), 600);
+        // the notes still out are still covered to the last unit
+        assert_eq!(e.reserve_human_money(), e.supply());
+        assert_eq!(e.reserve_status().ratio_pct, 100);
+        assert!(e.log().iter().any(|l| l.kind == "redeem"));
+    }
+
+    #[test]
+    fn redeem_rejects_more_than_the_balance_and_mutates_nothing() {
+        let mut e = EconomyEngine::with_reserve(1000);
+        e.register("a").unwrap();
+        let err = e.redeem("a", 1001).unwrap_err();
+        assert!(matches!(err, EconomyError::InsufficientBalance { .. }));
+        assert_eq!(e.balance("a"), Some(1000));
+        assert_eq!(e.reserve_human_money(), 1000);
+    }
+
+    #[test]
+    fn redeem_rejects_zero_and_unregistered_and_suspended() {
+        let mut e = EconomyEngine::with_reserve(1000);
+        e.register("a").unwrap();
+        assert!(matches!(e.redeem("a", 0), Err(EconomyError::ZeroAmount)));
+        assert!(matches!(
+            e.redeem("ghost", 1),
+            Err(EconomyError::NotRegistered(_))
+        ));
+        e.agents.get_mut("a").unwrap().ring = 3;
+        assert!(matches!(e.redeem("a", 1), Err(EconomyError::Suspended(_))));
+    }
+
+    #[test]
+    fn a_balance_may_be_redeemed_even_when_it_grew_past_the_initial_allocation() {
+        let mut e = funded();
+        e.register("a").unwrap();
+        e.register("b").unwrap();
+        e.transfer("b", "a", 500).unwrap(); // a holds 1500, no cap in the way
+        assert_eq!(e.balance("a"), Some(1500));
+        assert_eq!(e.redeem("a", 1500).unwrap(), 1500);
+        assert_eq!(e.balance("a"), Some(0));
     }
 
     // ---- positions: the city's offices --------------------------------------

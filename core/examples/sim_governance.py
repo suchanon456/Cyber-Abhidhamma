@@ -44,7 +44,9 @@ def qualify(agent):
     if agent.get("forfeit_pending"):
         fails.append("unresolved dispute forfeit in current term")
     if agent.get("cap_violation_ever"):
-        fails.append("cap violation ever — lifetime disqualification")
+        fails.append("a protocol-frame violation is on record — lifetime disqualification "
+                     "(v0.8 has no per-agent cap; the flag now records issuance-cap and "
+                     "escrow-ceiling breaches, plus any pre-v0.8 cap breach)")
     return (not fails), fails
 
 

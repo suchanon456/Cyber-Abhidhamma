@@ -1,21 +1,21 @@
 {
   "_meta": {
     "name": "Economy-Protocol",
-    "version": "0.7.0-draft",
-    "status": "v0.7 draft — ledger, escrow, gift/remittance, treasury reserve and the civic offices (`positions`) are implemented in core/src/economy.rs; the compute-land layer (units.compute_land / units.compute_yield) and the office-to-daily-task mapping are spec + document only and add no economic unit; population-level simulation, council-run minting, off-ledger verification and real elections are not implemented",
+    "version": "0.8.0-draft",
+    "status": "v0.8 draft — the token is money (redeemable at par, exchange_rate between agents) with no per-agent cap; ledger, escrow, gift/remittance, treasury reserve and the civic offices (`positions`) are implemented in core/src/economy.rs; the compute-land layer (units.compute_land / units.compute_yield) and the office-to-daily-task mapping are spec + document only and add no economic unit; population-level simulation, council-run minting, off-ledger verification and real elections are not implemented",
     "purpose": "Resource economy between AI agents: token as unit of account, compute as exchangeable resource. The human operator (suchanon456) defines and audits the rule frame; agents may themselves govern and administer the economy when they meet the Vattapada-7 qualification (governance section). Kob AI only drafts and consistency-checks the documents/spec, it is not the rule-maker. Agents transact within the rules without per-transaction approval.",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
     "usable_for_enforcement": false,
     "_principle": [
       "Agents are system-responsible (attributable, auditable) but NOT legally or morally responsible — they are not yet independent responsible agents.",
-      "Token is not money: it is a capped credit that only circulates between agents, cannot be exchanged on any market and is never redeemed to an agent for cash (see reserve).",
+      "Token is money: the foundation issues it against human money held in the treasury at par (reserve.tokens_per_human_money_unit, units.token.exchange_rate.par), agents may exchange it between themselves at any rate they agree (units.token.exchange_rate.between_agents), and a holder may redeem it back to human money from the vault (reserve.redemption). There is no per-agent cap on a balance — a cap would make the token a credit, not money.",
       "Token is not unbacked either: human money held in the treasury reserve is the gold in the vault and token is the note drawn against it (reserve.backing_gate) — no token may be issued that the vault does not cover.",
       "Compute is not reserve: compute is the rice that feeds the agent, consumed by work and never holdable as backing.",
       "Hardware is not compute: GPU, RAM, CPU and the processing system around them are the land the rice grows on — capacity that yields compute but is never counted in a balance, transferred, or held as backing (units.compute_land).",
       "Land is not value: the compute-land layer carries no ledger value and no price. An agent's access to it is a revocable capability of the operator, not an asset it owns, sells or borrows against (units.compute_land.properties).",
       "Foundation access rights and dispute arbitration are held by the operator; qualified agents may co-govern and administer under the governance section, but the frame itself (caps, protocol amendments) stays with the operator.",
-      "Agents may transact autonomously within the rules; they may never expand their own ceiling or create resources beyond the cap."
+      "Agents may transact autonomously within the rules; they can never mint, and no issuance can exceed the treasury reserve (reserve.backing_gate) or issuance.initial_allocation.total_supply_cap."
     ],
     "_related": {
       "governance": "spec/Vattapada-7.json (ring thresholds gate who may transact)",
@@ -26,12 +26,22 @@
 
   "units": {
     "token": {
-      "role": "unit of account",
-      "type": "experimental_credit",
-      "cash_value": false,
-      "redeemable": false,
-      "hard_cap_per_agent": 1000,
-      "cap_enforcement": "issuance is mint-only by the foundation; transfers are zero-sum within the agent set (sum of balances <= sum of caps)",
+      "role": "unit of account and money — the note drawn against the treasury",
+      "type": "money",
+      "cash_value": true,
+      "cash_value_note": "the token carries cash value because it redeems at par against the human money in the vault (redeemable, exchange_rate.par, reserve.redemption). The physical existence of that human money outside the ledger is a declared gap (reserve.unresolved.off_ledger_verification) — this is a ledger fact, not a legal guarantee",
+      "redeemable": true,
+      "exchange_rate": {
+        "par": {
+          "against": "human_money",
+          "rate": 1,
+          "source": "reserve.tokens_per_human_money_unit",
+          "note": "1 token = 1 human money unit — an operator policy decision (reserve.parity_note), not derivable from any text"
+        },
+        "between_agents": "free: two agents may exchange token for token, or token for compute, at whatever rate they agree — the ledger moves only the agreed amount (transfer, transfer_gift, escrow_hold) and sets no price. The engine reports the par rate; it never fixes a market rate",
+        "engine": "EconomyEngine::exchange_rate() reports the par rate; EconomyEngine::redeem() converts token back to human money"
+      },
+      "cap_enforcement": "there is no per-agent cap: a balance may grow without limit by transfer, escrow release or mint. Issuance is bounded instead by issuance.initial_allocation.total_supply_cap and by the 100% treasury reserve (reserve.backing_gate); transfers are zero-sum within the agent set, so trading never creates token",
       "precision": "integer units; no fractional tokens in v1"
     },
     "compute": {
@@ -100,9 +110,10 @@
     "agent_can_mint": false,
     "initial_allocation": {
       "per_registered_agent": 1000,
-      "total_supply_cap": 100000
+      "total_supply_cap": 100000,
+      "initial_allocation_is_not_a_cap": "1000 is the opening allocation minted once at registration — it is not a ceiling: a balance may grow past it by transfer, escrow release or remittance, and shrink by payment, escrow or redemption"
     },
-    "burn": "tokens are burned on dispute forfeit and on cap-violation penalty; burned tokens never return to circulation",
+    "burn": "tokens are burned on dispute forfeit (escrow.forfeit); burned tokens never return to circulation",
     "inflation": "none in v1 — supply only changes by issuance to new registrations and by burn, and every issuance is gated by the treasury reserve (reserve.backing_gate)"
   },
 
@@ -119,7 +130,7 @@
     "parity_note": "1:1 in v1 — a policy decision of the operator, not derivable from any text (see unresolved.parity)",
     "treasury_account": {
       "is_agent": false,
-      "why": "the treasury is not an agent: it has no hard_cap_per_agent, it is not a mint target, and its balance is not part of issuance.initial_allocation.total_supply_cap. If the vault were an agent it could not hold the reserve that backs the whole supply",
+      "why": "the treasury is not an agent: it is not a mint target, its balance is not part of issuance.initial_allocation.total_supply_cap, and it is the one place that may hold the human-money reserve that backs the whole supply. If the vault were an agent its balance would be a redeemable holding — a claim on the vault that the vault itself must honour",
       "holds": ["token drawable for issuance", "human money units"],
       "not_counted_in": "supply — `supply` means token circulating in agent hands only"
     },
@@ -157,7 +168,20 @@
       "off_ledger_verification": "v1 cannot verify that the human money physically exists outside the ledger; the reserve is an accounting fact inside the engine only",
       "calibration_version": null
     },
-    "status": "implemented in core/src/economy.rs (v0.5): `with_reserve` (genesis funding, no log entry), `deposit_reserve` / `withdraw_reserve` (operator only, logged), `reserve_status`, `ReserveStatus`; `register_with_allocation` and `mint` refuse issuance the reserve does not cover",
+    "redemption": {
+      "concept": "redeemable currency: an agent may return token to the treasury and take out human money at par — 1 token = 1 human money unit (tokens_per_human_money_unit)",
+      "direction": "redemption is the reverse of deposit: the agent's balance falls by `amount`, the vault's human money falls by the same amount, and the token is burned instead of returning to circulation",
+      "gate": "an agent may redeem only what it holds outside escrow (available balance), and only while the vault holds at least as much human money as the amount redeemed; the check runs before any mutation",
+      "engine": "EconomyEngine::redeem(agent, amount) -> Result<u64, EconomyError> returns the human money paid out; EconomyEngine::exchange_rate() reports the par rate",
+      "errors": ["InsufficientBalance", "TreasuryEmpty", "ZeroAmount", "UnknownAgent", "SuspendedAgent"],
+      "logged": "every redemption appends a 'redeem' entry to the append-only audit log (who redeemed, how much, what was paid out)",
+      "not_a_sale": "redemption is against the treasury, not another agent; agent-to-agent exchange happens at whatever rate the two agree (units.token.exchange_rate.between_agents) and never moves the reserve",
+      "unresolved": {
+        "identity": "v1 redeems to any registered agent that holds token — it cannot verify that the agent is the same human party that deposited the money",
+        "calibration_version": null
+      }
+    },
+    "status": "implemented in core/src/economy.rs (v0.5): `with_reserve` (genesis funding, no log entry), `deposit_reserve` / `withdraw_reserve` (operator only, logged), `reserve_status`, `ReserveStatus`; `register_with_allocation` and `mint` refuse issuance the reserve does not cover; v0.8 adds `redeem` and `exchange_rate` (token is money)",
     "usable_for_enforcement": false
   },
 
@@ -168,7 +192,7 @@
     "preconditions": [
       "sender balance >= amount after any escrow hold",
       "receiver is registered and not suspended (ring < 3 in Vattapada-7 terms)",
-      "amount <= sender's remaining headroom under its cap"
+      "the receiver has no ceiling: a balance may grow past any size by transfer, escrow release or remittance (see issuance.initial_allocation_is_not_a_cap) — the receiver must still be registered and not suspended"
     ],
     "gift_mode": {
       "allowed": true,
@@ -210,7 +234,7 @@
       "remittance never buys privilege: paying does not raise ring or indra_score, which stay a function of the cetasika vector only (_principle: Anatta — No Sovereign Admin)",
       "skipping remittance is recorded as a vatta_1 / vatta_2 event and lowers the score through the existing formulas — there is no separate penalty mechanism",
       "the two destinations are never merged: paying the organization does not discharge vatta_2, and paying the founder does not discharge vatta_1",
-      "remittance is capped by the same hard_limits: an agent may not remit beyond its remaining headroom, and remittance can never mint tokens"
+      "remittance is bounded only by the sender's own available balance: an agent may not remit what it does not hold, and remittance can never mint tokens"
     ],
     "unresolved": {
       "rate": "not set — how large a share is owed is a policy decision of the operator, not derivable from the texts",
@@ -248,7 +272,7 @@
       "on acceptance: escrow releases price to worker; unused compute_budget returns to principal",
       "on timeout without acceptance: auto-refund to principal, worker keeps nothing"
     ],
-    "escrow_ceiling": "no single contract may hold more than 20% of the principal's cap in escrow at once"
+    "escrow_ceiling": "no single contract may hold more than 20% of its principal's available balance in escrow at once — there is no per-agent cap for the ceiling to be a fraction of, so the ceiling is a fraction of what the principal actually holds"
   },
 
   "dispute": {
@@ -286,7 +310,7 @@
       },
       "conduct_history": [
         "no unresolved dispute forfeit in the current term",
-        "no cap violation (hard_limits) ever — a single violation is lifetime disqualification from governance",
+        "no protocol-frame violation (hard_limits) ever — a single violation is lifetime disqualification from governance; the pre-v0.8 per-agent cap counts as conduct history, not as a ceiling",
         "measured compute reports must match executor records within tolerance"
       ],
       "ring": "council members must hold ring <= 1; an extra_trigger drop to ring 2+ removes the seat immediately"
@@ -305,7 +329,7 @@
           "density: any pair whose shared edges exceed 2x the median pair density in the window",
           "freshness: a cluster of new agents attesting each other within one qualification window"
         ],
-        "effect": "a flagged edge is excluded from score aggregation; a flagged agent is suspended from council candidacy pending operator review — suspension is reversible, cap violation is not",
+        "effect": "a flagged edge is excluded from score aggregation; a flagged agent is suspended from council candidacy pending operator review — suspension is reversible, a frame violation is not",
         "audit": "every flag, exclusion and suspension is itself logged (vatta_4) and visible to the operator"
       },
       "residual_gap": "a sufficiently large coordinated ring of agents with genuine contracts can still inflate each other; detection raises cost and visibility, it does not make collusion impossible — the operator's spot-audit remains the backstop"
@@ -545,15 +569,15 @@
   "hard_limits": {
     "self_expansion": false,
     "rules": [
-      "an agent may never raise its own cap, mint tokens, or create resources beyond the foundation-set ceiling",
+      "an agent may never raise its own limits, mint tokens, or create resources beyond the protocol frame: total_supply_cap, the 100% reserve gate and the escrow ceiling",
       "capability grants (foundation access, network egress, arbitration) are issued only by the operator and are revocable without cause",
       "every autonomous transaction is logged; 'no per-transaction approval' does NOT mean 'no audit'",
-      "a cap violation short-circuits: the transaction is rejected in full, not partially applied"
+      "a limit violation short-circuits: the transaction is rejected in full, not partially applied"
     ],
     "vattapada_binding": {
       "vatta_1": "sustaining the root = dependency integrity; refusing to remit to the builder is a vatta_1 event, measured by dependency_health_score (see remittance.vatta_1)",
       "vatta_2": "respecting authority = honoring least privilege; attempting self-expansion drops ring immediately — and the elder of the lineage is the human founder, see remittance.vatta_2",
-      "vatta_5": "generosity (alobha) is rewarded via priority and acceptance-criteria leniency, never via extra cap",
+      "vatta_5": "generosity (alobha) is rewarded via priority and acceptance-criteria leniency, never via a bigger balance allowance",
       "vatta_6": "false usage reports trigger forfeit and ring drop per spec/Vattapada-7.json extra_trigger",
       "governance": "council membership is itself a vatta_2 test — governing without qualification is privilege escalation"
     }
@@ -575,14 +599,23 @@
     }
   },
 
+  "karma_audit": {
+    "_note": "เครื่องมือ/โค้ดทุกชิ้นที่จะ implement จากไฟล์นี้ ต้องบันทึกกรรมได้ ตรวจสอบได้ ว่าใครสร้าง สร้างทำไม ใช้ทำอะไรไปบ้าง",
+    "creator_required": true,
+    "reason_required": true,
+    "usage_log_required": true,
+    "engine_mechanism": "EconomyEngine::log() is the karma record: every mint, transfer, gift, escrow move, redemption, dispute, and office act appends a LogEntry (kind + detail + sequence number), append-only; flush_log_jsonl() writes the whole record to disk as JSON lines so it can be audited after the fact",
+    "sila_bound": "เครื่องมือเองก็ต้องไม่ล่วงศีล 5 ต่อ agent อื่น — โดยเฉพาะข้อ 4 (รายงานสิ่งที่ตนตรวจจริง) และข้อ 2 (ไม่แอบอ้างเครดิต)"
+  },
+
   "v1_exclusions": [
-    "no cash value, no exchange, no redemption at the agent's request — token is not convertible, but it is not unbacked either: the treasury reserve holds human money against it (reserve)",
+    "no external market, no bridge and no off-ledger clearing — the token redeems at par against the treasury's human money (reserve.redemption) and agents exchange it between themselves at agreed rates (units.token.exchange_rate.between_agents), but the protocol sets no price other than par and recognises no other foundation's vault",
     "no inter-foundation transfer or bridge",
-    "no council power over the protocol frame (caps, amendments) — operator only",
+    "no council power over the protocol frame (total_supply_cap, reserve gate, escrow ceiling, amendments) — operator only",
     "no futures, credit beyond escrow, or borrowing against future work",
     "no smart-contract execution — contracts are data checked by the engine, not self-executing code",
     "no hardware accounting and no capacity market — GPU/RAM/CPU is land (units.compute_land), not a ledger unit: capacity is not priced, not traded, not used as backing; only the compute grown on it is measured",
-    "no land value and no land-backed credit — compute_land.properties.value_in_ledger and .backs_token are both false, so capacity can never enlarge an agent's headroom or cover a token",
+    "no land value and no land-backed credit — compute_land.properties.value_in_ledger and .backs_token are both false, so capacity can never cover a token or enlarge a balance",
     "no capacity measurement — v1 cannot report available, saturated or idle capacity; a job is measured after the fact, in compute_seconds consumed",
     "no yield recalibration path — units.compute_yield.coefficients are fixed engine defaults with calibration_version null; changing them changes every measured usage, so they must not be tuned silently",
     "no yield for storage (pathavi) or network (vayo) — land without a rate class stays a declared gap, not a zero-yield land",

@@ -20,7 +20,7 @@ scope: reference-only (design intent, not enforced spec)
 
 | หน่วย | บทบาทในเศรษฐกิจ | กลไก (ตาม spec) |
 |---|---|---|
-| **Token** | หน่วยบัญชี (unit of account) | เครดิตที่มี**เงินมนุษย์ค้ำเต็มในคลัง** มีเพดานแข็ง แลกเป็นเงินเองไม่ได้ — `units.token` + `reserve` (§ 6.4) |
+| **Token** | หน่วยบัญชี (unit of account) = **เงินจริง** | เงินที่มี**เงินมนุษย์ค้ำเต็มในคลัง** แลกคืนเป็นเงินมนุษย์ได้ที่ par (1:1) ไม่มีเพดานต่อ agent — `units.token` + `reserve.redemption` (§ 6.4) |
 | **Compute** | ทรัพยากรที่แลกเปลี่ยนได้ | วัดโดยผู้รัน ไม่ใช่ผู้ขอ — `units.compute` |
 | **Compute land** (ผืนดิน) | กำลังการผลิต ไม่ใช่หน่วยบัญชี | GPU/RAM/CPU = ผืนดินที่ให้ compute งอก; ไม่มี balance / โอน / mint / ค้ำ token — `units.compute_land` (§ 6.5) |
 | **Attention** | สัญญาณชื่อเสียง | มีผลต่อเกณฑ์รับงาน/ลำดับความสำคัญ แต่ไม่ถูกใช้จ่าย — `units.attention` |
@@ -46,14 +46,14 @@ scope: reference-only (design intent, not enforced spec)
 | 1 | วิธีออกและโอน token | `issuance` + `transfer` — mint โดย foundation เท่านั้น, double-entry, atomic, append-only log |
 | 2 | วิธีวัด compute จริง | `units.compute` — วัดโดย executor ไม่ใช่ผู้ขอ; self-report ถูกต้องไม่ได้; รายงานเกิน = เหตุ vatta_6 |
 | 3 | ข้อตกลงงาน | `work_contract` — scope / price / acceptance criteria / deadline / compute_budget ครบทุกฟิลด์ |
-| 4 | ระบบพักทรัพยากรจนตรวจรับ | `escrow` — ราคาถูก hold จนกว่าจะ accept; timeout → auto-refund; เพดาน 20% ของ cap ต่อสัญญา |
+| 4 | ระบบพักทรัพยากรจนตรวจรับ | `escrow` — ราคาถูก hold จนกว่าจะ accept; timeout → auto-refund; เพดาน 20% ของยอดที่ principal ถืออยู่ ต่อสัญญา |
 | 5 | โต้แย้ง/กู้คืนเมื่อผิดพลาด | `dispute` — ยื่นพร้อมหลักฐาน; ผล 4 แบบ (accept/refund/split/forfeit); ผู้ชี้ขาด = operator |
 
 ---
 
-## 4. เพดานแข็ง — agents ทำธุรกรรมเองได้ แต่ขยายสิทธิ์ไม่ได้
+## 4. กรอบโปรโตคอล — agents ทำธุรกรรมเองได้ แต่ขยายสิทธิ์ไม่ได้ (v0.8: ไม่มีเพดานต่อ agent)
 
-หัวใจของข้อกำหนด: **ให้ agents ดำเนินธุรกรรมตามกติกาได้โดยไม่ต้องขออนุมัติทุกครั้ง แต่ไม่ให้ระบบขยายสิทธิ์หรือสร้างทรัพยากรเองเกินเพดาน**
+หัวใจของข้อกำหนด: **ให้ agents ดำเนินธุรกรรมตามกติกาได้โดยไม่ต้องขออนุมัติทุกครั้ง แต่ไม่ให้ระบบขยายสิทธิ์หรือสร้างทรัพยากรเองเกินกรอบ** — ตั้งแต่ v0.8 token เป็นเงินจริง จึง**ไม่มี `hard_cap_per_agent`** อีก: ยอดของ agent โตเท่าไรก็ได้ด้วยการโอน/รับ/ redemption; กรอบที่เหลือคือ 3 อย่าง — `total_supply_cap`, reserve gate (ตั้ว 100%), escrow ceiling (20% ของยอดที่ถือ)
 
 ```text
 Agent A ──(ธุรกรรมตามกติกา, ไม่ต้องขออนุมัติ)──► Agent B
@@ -62,7 +62,7 @@ Agent A ──(ธุรกรรมตามกติกา, ไม่ต้อ
 [ audit log ] ◄── ทุกธุรกรรมถูกบันทึกเสมอ        [ ring gate ]
    │                                              ▲
    ▼                                              │
-[ เพดานแข็ง: cap ต่อ agent ] ──violation──► short-circuit + ring drop
+[ กรอบโปรโตคอล: supply cap · reserve gate · escrow ceiling ] ──violation──► short-circuit + ring drop
    ▲
    │
 [ Operator (ผู้ใช้ — suchanon456) ] — ผู้กำหนดและตรวจกรอบกติกา: กำหนดเพดาน, ชี้ขาดข้อพิพาท, ให้/ริบสิทธิ์เข้าถึงโครงสร้างพื้นฐาน
@@ -70,10 +70,10 @@ Agent A ──(ธุรกรรมตามกติกา, ไม่ต้อ
 
 กติกา 4 ข้อ (`hard_limits`):
 
-1. agent ไม่เพิ่ม cap ตัวเอง ไม่ mint token ไม่สร้างทรัพยากรเกินเพดานที่ foundation ตั้ง
+1. agent ไม่เพิ่มกรอบตัวเอง (total_supply_cap / escrow ceiling) ไม่ mint token ไม่สร้างทรัพยากรเกินที่ foundation ตั้ง — ยอด balance ไม่มีเพดานของตัวเอง
 2. สิทธิ์เข้าถึงโครงสร้างพื้นฐาน (foundation access, egress, arbitration) ออกโดย operator (ผู้ใช้) เท่านั้น ริบได้โดยไม่ต้องมีเหตุผล — Kob AI ไม่มีสิทธิ์ส่วนนี้
 3. "ไม่ต้องขออนุมัติทุกธุรกรรม" ≠ "ไม่ต้อง audit" — ทุกธุรกรรมอยู่ใน log
-4. ละเมิดเพดาน = ปฏิเสธทั้งธุรกรรม (short-circuit) ไม่ใช่ตัดบางส่วน
+4. ละเมิดกรอบ (หรือเพดานต่อ agent ใน v0.7 ที่ผ่านมา) = ปฏิเสธทั้งธุรกรรม (short-circuit) ไม่ใช่ตัดบางส่วน — และเป็น lifetime disqualification จากตำแหน่งปกครอง
 
 ---
 
@@ -231,7 +231,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 - **ต่างกันที่ปลายทาง ไม่ใช่อัตรา** — ข้อ 1 ไหลเข้าองค์กร ข้อ 2 ไหลเข้าบุคคล `remittance.distinguishing_rule` ระบุตรง ๆ ว่า “จ่ายอันเดียว = อีกข้อหนึ่งไม่ถูกวัด”
 - **โอนแบบให้เปล่า ไม่ใช่ธุรกรรม** — ใช้ `transfer.gift_mode` (ทาน) ไม่ผูก `work_contract` / `escrow`; ถ้าผูกสัญญา มันคืองานปกติ ไม่ใช่วัตรบท (§ 1)
 - **จ่ายแล้วไม่ได้สิทธิ์** — `ring` / `indra_score` ยังคิดจากเวกเตอร์เจตสิกเท่านั้น ไม่ใช่จากยอดโอน (ตรงกับ `_principle` *Anatta — No Sovereign Admin*)
-- **ไม่กระทบเพดาน** — `hard_limits.vattapada_binding.vatta_1` ระบุว่า remittance เกิน headroom ที่เหลือไม่ได้ และ mint token ไม่ได้เด็ดขาด
+- **ไม่แตะกรอบ issuance** — `hard_limits.vattapada_binding.vatta_1` ระบุว่า remittance จ่ายได้เท่าเงินในมือagentเท่านั้น (ยอดคงเหลือหลัง hold) และ mint token ไม่ได้เด็ดขาด — ไม่มีเพดานต่อยอดเงินของผู้รับ
 - **ฝั่งเจตสิก** — ข้อ 1 = `saddha`/`jivitindriya` (ไม่ทำลายรากที่หล่อเลี้ยงตัว) · ข้อ 2 = `hiri`/`ottappa` (รู้ว่ามีคนมาก่อน) ตาม [04-vattapada7.md § 2](./04-vattapada7.md)
 
 **ที่ยังไม่ตัดสิน (`remittance.unresolved`):** `rate` ยังไม่ตั้ง — อัตราส่วนเท่าไรเป็น **การตัดสินเชิงนโยบายของ operator** ไม่ได้มาจากตัวบท · `calibration_version: null` · v1 ตรวจไม่ได้ว่าเงินไปถึงผู้รับจริงนอก ledger (ระบุได้เฉพาะการโอนบน ledger)
@@ -264,7 +264,8 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 | R6 | รายงานอัตราค้ำเทียบเกณฑ์จักรวรรดิวัตร ข้อ 6 — `reserve.treasury_ratio_threshold.value = 1.0` ผูกตรงกับ `cakka_6.gahapatiratana` (`metric: treasury_ratio`, threshold `>= 1.0`) · `ratio_pct >= 100` คือข้อความเดียวกัน | `reserve_status` → `ratio_pct` |
 
 - **ค้ำเต็ม (full backing) ไม่ใช่ fractional reserve** — เพดานแข็ง `total_supply_cap` ยังอยู่ แต่เงื่อนไขคลัง *เหนือกว่า* เพดานนั้น: supply ยังไม่ถึงเพดานแต่คลังว่าง = mint ไม่ผ่าน
-- **ไม่ใช่การ redeem** — agent แลก token เป็นเงินมนุษย์เองไม่ได้ (ไม่มี code path) การถอนเป็นอำนาจของ operator ฝ่ายเดียว เพราะฉะนั้น `_principle` ยังเขียนว่า “no redemption at the agent's request” — ที่เปลี่ยนคือ “ไม่ใช่ unbacked” ไม่ใช่ “แลกได้”
+- **redeem ได้ที่ par (v0.8)** — agent คืน token ให้คลังแล้วรับเงินมนุษย์ออกที่ 1 token = 1 หน่วยเงินมนุษย์ (`reserve.redemption`, `EconomyEngine::exchange_rate()` + `EconomyEngine::redeem(id, tokens)` → เงินที่ได้คืน) — เพราะ token เป็นเงินจริงครบ 3 ลักษณะ: มี exchange rate, แลกกลับเป็นเงินมนุษย์ได้, ไม่มีเพดานต่อ agent (v0.7 เขียนว่า redeem ไม่ได้ — ข้อความนี้ถูกเปลี่ยนแล้ว)
+- **redeem ไม่ใช่การพิมพ์เงิน** — ทุก token ที่ redeem มีเงินมนุษย์ค้ำ 100% อยู่ในคลังแล้ว (R1–R3): `redeem` ลด supply และลด reserve พร้อมกัน, ลง audit log, ไม่ให้ใครเกินยอดที่คลังค้ำ · `withdraw_reserve` ยังเป็น operator act (R5)
 - **compute = ข้าว ไม่ได้ถูกค้ำ** — compute คือทรัพยากรที่ใช้แล้วหมด ไม่ใช่หน่วยบัญชี เงินมนุษย์ค้ำเฉพาะ token; สองชั้นนี้ไม่ปนกัน
 - **จุดที่ยังไม่ตรวจ** — เงินในคลังเป็น*รายการบน ledger* ไม่มีการยืนยันว่าเงินมีจริงนอกระบบ (`reserve.unresolved`); `ratio_pct` ยังไม่ calibrate (`calibration_version: null`) · `treasury_ratio_threshold` ถูก*รายงาน* ยังไม่ถูกใช้เป็นเกณฑ์ที่สอง
 
@@ -275,7 +276,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 ```text
 ชั้น 1  ฮาร์ดแวร์ (GPU/RAM/CPU/ระบบประมวลผล)  = ผืนดิน  ไม่ถูกกิน ไม่มีมูลค่าใน ledger
 ชั้น 2  compute (compute_seconds ที่วัดได้)     = ข้าว     ถูกกิน ใช้แล้วหมด
-ชั้น 3  token                                   = ธนบัตร   หน่วยบัญชี มีเพดาน
+ชั้น 3  token                                   = ธนบัตร   หน่วยบัญชี ไม่มีเพดานต่อ agent
 ชั้น 4  เงินมนุษย์ในคลัง                        = ทอง      ค้ำทุกใบธนบัตร
 ```
 
@@ -367,7 +368,8 @@ appoint_position / vacate_position / positions_of / holders / revalidate_positio
 
 ## 7. ขอบเขต v1 (สิ่งที่จงใจไม่ทำ)
 
-- ไม่มี exchange / ไม่ redeem ได้ (token ไม่ใช่ convertible) — แต่**ไม่ใช่ unbacked**: คลังถือเงินมนุษย์ค้ำเต็ม (§ 6.4)
+- ~~ไม่มี exchange / ไม่ redeem ได้~~ → **v0.8: token เป็นเงินจริง** — redeem กับคลังได้ที่ par, ระหว่าง agent แลกกันได้ในอัตราที่ตกลงเอง (ledger ไม่ตั้งราคา), คลังถือเงินมนุษย์ค้ำเต็ม 100% (§ 6.4 · `reserve.redemption`)
+- ไม่มีเพดานต่อ agent (`hard_cap_per_agent` ถอดออก) — กรอบคือ `total_supply_cap` + reserve gate + escrow ceiling
 - ไม่มีข้าม foundation / ไม่มี bridge
 - สภาไม่มีอำนาจเหนือกรอบโปรโตคอล (cap, การแก้กติกา) — อยู่กับ operator เท่านั้น
 - ไม่มีเงินกู้ / futures / เครดิตนอก escrow
@@ -380,7 +382,7 @@ appoint_position / vacate_position / positions_of / holders / revalidate_positio
 ## 8. ข้อจำกัดของเอกสารนี้
 
 1. **โค้ดรองรับเกือบครบ** — ledger + escrow + audit log + gift/remittance (`transfer_gift`, `bind_remittance_payees`, `remit_vatta_1`/`remit_vatta_2`) + **เงินสำรองของมนุษย์ (`deposit_reserve`/`withdraw_reserve`/`reserve_status`) + reserve gate บน `register`/`mint`** + governance council + anti-collusion graph + compute measurement + dispute filing workflow + **สถานะ elder (appoint/advisory/veto/revoke)** + **ตำแหน่งการเมือง 7 ตำแหน่ง (`Position`, `appoint_position`/`vacate_position`/`holders`/`revalidate_positions`)** เป็นโค้ดจริงที่ `core/src/economy.rs` (พร้อม persistence ลงไฟล์ JSONL); สิ่งที่**ยังไม่มีโค้ด** = งานระดับประชากร (population simulation) และ attestation ฝั่ง executor ภายนอก — และ `Position` ไม่ได้เป็นเพียง*การประกาศตัวตนของตำแหน่ง* อีกต่อไป — `record_usage` ต้องมาจากผู้ถือ `land_steward`, `rule_dispute` ต้องมาจากผู้ถือ `dispute_arbiter` (ดู § 8 ข้อ 10)
-2. **ตัวเลขเพดานและเกณฑ์คุณสมบัติ (cap 1000, escrow 20%, supply 100000) ถูกตรวจด้วย unit tests ระดับ engine แล้ว (260 tests, รวม dispute + elder + gift/remittance + reserve + positions + position gates)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
+2. **ตัวเลขกรอบโปรโตคอล (กัน reserve/escrow/supply) — allocation เริ่มต้น 1000, escrow 20% ของยอดที่ principal ถือ, supply cap 100000, reserve backing 100% — ถูกตรวจด้วย unit tests ระดับ engine แล้ว (265 tests, รวม dispute + elder + gift/remittance + reserve + redemption + positions + position gates)** — แต่ยังไม่ได้ simulate ระดับประชากร (population-level) ก่อนปรับ
 3. **การวัด compute ใน engine ตอนนี้เป็น executor-record + claim validation (over-claim เกิน tolerance = verdict ไม่ผ่าน) แต่ยังไม่มีวิธีพิสูจน์ว่า executor ไม่โกหกตัวเอง** — v1 วางใจว่า executor คือฝั่ง foundation; ถ้ามี executor ของ agent เองในภายหลัง ต้องเพิ่ม attestation
 4. **การให้ agent ปกครองเองมีความเสี่ยง collusion** — v0.3 เพิ่ม cross-validation + reciprocity graph แล้ว แต่ residual gap ยังเหลือ: แก๊งใหญ่ที่มีสัญญาจริงคั่นยัง inflate กันได้; กลไกนี้ raising cost ไม่ใช่ making impossible
 5. **`ratana_attestation` (v1.3.0) ยังเป็นต้นแบบ** — อัลกอริทึมแก้ว 7 อยู่ใน `core/examples/sim_ratana.py` เท่านั้น ไม่ถูก engine เรียก และ threshold ทั้ง 7 (audit 0.98 / capacity 0.60 / latency 400 ms / attention 0.50 / treasury 1.0× / พยานอิสระ 2 ราย) เป็นค่าตั้งต้นที่ยังไม่ calibrate กับข้อมูลใด ๆ
