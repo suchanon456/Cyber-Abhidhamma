@@ -1474,7 +1474,8 @@ impl EconomyEngine {
 
     /// The requester's claim for a contract (wall-clock seconds at a rate
     /// class). The claim is stored as-is but is never the measured value;
-    /// it is validated against the executor's record in `validate_claim`.
+    /// it is validated by a land_steward in `validate_claim(actor, ..)` —
+    /// an office never validates its own request (not_the_requester).
     /// Overwriting a claim is rejected: numbers must not be edited after the
     /// fact (transfer.audit / vatta_4 spirit).
     pub fn report_claim(
@@ -1555,7 +1556,15 @@ impl EconomyEngine {
     /// `compute_mismatch` event when the claim fails — the vatta_6 evidence.
     /// The claim must be the recorded executor's number when no claim was
     /// filed (validation is only meaningful claim vs record).
-    pub fn validate_claim(&mut self, contract: &str) -> Result<ClaimVerdict, EconomyError> {
+    /// Validate a compute claim against the measured usage record
+    /// (`record_usage`). Gates, in order: the validating actor must hold the
+    /// land_steward office, and must not be the requester of the contract
+    /// (spec: `positions.roles[land_steward].requires.not_the_requester` —
+    /// an office never validates its own request). Logged (compute_validated
+    /// or compute_mismatch).
+    pub fn validate_claim(&mut self, actor: &str, contract: &str) -> Result<ClaimVerdict, EconomyError> {
+        self.require_position(actor, Position::LandSteward)?;
+        self.require_not_the_requester(actor, contract)?;
         let claim = self
             .claimed_secs
             .get(contract)
@@ -2973,7 +2982,8 @@ mod tests {
         // produce the vatta_6 evidence chain
         e.report_claim("c1", 10, RateClass::Cpu).unwrap();
         record_as_steward(&mut e, usage("w", "c1", 100, RateClass::Cpu)).unwrap();
-        e.validate_claim("c1").unwrap();
+        let steward = steward_of(&mut e);
+        e.validate_claim(&steward, "c1").unwrap();
         e.rule_dispute("c1", "m1", DisputeOutcome::Forfeit).unwrap();
         assert_eq!(e.burned(), 100);
         assert!(e.log().iter().any(|l| l.kind == "compute_mismatch"));
@@ -3115,7 +3125,8 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
         record_as_steward(&mut e, usage("worker", &contract, 11, RateClass::Cpu)).unwrap();
-        let v = e.validate_claim(&contract).unwrap();
+        let steward = steward_of(&mut e);
+        let v = e.validate_claim(&steward, &contract).unwrap();
         assert!(v.ok);
         assert_eq!(v.measured_compute_seconds, 11);
         assert_eq!(v.claimed_compute_seconds, 10);
@@ -3131,7 +3142,8 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 20, RateClass::Cpu).unwrap();
         record_as_steward(&mut e, usage("worker", &contract, 10, RateClass::Cpu)).unwrap();
-        let v = e.validate_claim(&contract).unwrap();
+        let steward = steward_of(&mut e);
+        let v = e.validate_claim(&steward, &contract).unwrap();
         assert!(!v.ok);
         assert_eq!(v.delta_pct, 100.0);
         // The log entry carries the full claimed-vs-measured evidence.
@@ -3154,7 +3166,8 @@ mod tests {
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
         // measured 9 vs claimed 10 -> delta 11.1% > 10%
         record_as_steward(&mut e, usage("worker", &contract, 9, RateClass::Cpu)).unwrap();
-        assert!(!e.validate_claim(&contract).unwrap().ok);
+        let steward = steward_of(&mut e);
+        assert!(!e.validate_claim(&steward, &contract).unwrap().ok);
     }
 
     #[test]
@@ -3165,7 +3178,8 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 0, RateClass::Cpu).unwrap();
         record_as_steward(&mut e, usage("worker", &contract, 0, RateClass::Cpu)).unwrap();
-        let v = e.validate_claim(&contract).unwrap();
+        let steward = steward_of(&mut e);
+        let v = e.validate_claim(&steward, &contract).unwrap();
         assert!(v.ok);
         assert_eq!(v.delta_pct, 0.0);
     }
@@ -3178,7 +3192,8 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 5, RateClass::Cpu).unwrap();
         record_as_steward(&mut e, usage("worker", &contract, 0, RateClass::Cpu)).unwrap();
-        let v = e.validate_claim(&contract).unwrap();
+        let steward = steward_of(&mut e);
+        let v = e.validate_claim(&steward, &contract).unwrap();
         assert!(!v.ok);
         assert_eq!(v.delta_pct, -1.0);
     }
@@ -3191,8 +3206,9 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
         // Claim but no executor record — nothing to validate against.
+        let steward = steward_of(&mut e);
         assert!(matches!(
-            e.validate_claim(&contract),
+            e.validate_claim(&steward, &contract),
             Err(EconomyError::ContractNotFound(_))
         ));
     }
@@ -3219,7 +3235,8 @@ mod tests {
         // Claim cpu 10s (10 units) but run on gpu (40 units) -> 300% off.
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
         record_as_steward(&mut e, usage("worker", &contract, 10, RateClass::Gpu)).unwrap();
-        let v = e.validate_claim(&contract).unwrap();
+        let steward = steward_of(&mut e);
+        let v = e.validate_claim(&steward, &contract).unwrap();
         assert!(!v.ok);
         assert_eq!(v.measured_compute_seconds, 40);
     }
@@ -3232,9 +3249,48 @@ mod tests {
         let contract = escrowed_contract(&mut e);
         e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
         record_as_steward(&mut e, usage("worker", &contract, 11, RateClass::Cpu)).unwrap();
-        let v1 = e.validate_claim(&contract).unwrap();
-        let v2 = e.validate_claim(&contract).unwrap();
+        let steward = steward_of(&mut e);
+        let v1 = e.validate_claim(&steward, &contract).unwrap();
+        let v2 = e.validate_claim(&steward, &contract).unwrap();
         assert_eq!(v1, v2);
+    }
+
+    #[test]
+    fn validate_claim_requires_the_land_steward_office() {
+        let mut e = funded();
+        e.register_with_allocation("boss", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        let contract = escrowed_contract(&mut e);
+        e.report_claim(&contract, 10, RateClass::Cpu).unwrap();
+        record_as_steward(&mut e, usage("worker", &contract, 10, RateClass::Cpu)).unwrap();
+        // A plain agent holds no measuring hand's office: no validation.
+        assert!(matches!(
+            e.validate_claim("worker", &contract),
+            Err(EconomyError::PositionRequired { .. })
+        ));
+    }
+
+    #[test]
+    fn the_land_steward_may_not_validate_its_own_request() {
+        let mut e = funded();
+        e.register_with_allocation("steward", 500).unwrap();
+        e.register_with_allocation("worker", 500).unwrap();
+        e.set_scores("steward", good_scores()).unwrap();
+        e.appoint_position("steward", Position::LandSteward).unwrap();
+        // The steward itself is the requester of this contract.
+        e.escrow_hold("c1", "steward", "worker", 100).unwrap();
+        e.report_claim("c1", 10, RateClass::Cpu).unwrap();
+        // A second steward records the usage: the requester-steward itself may
+        // not measure its own request (record_usage's not_the_requester).
+        e.register_with_allocation("steward2", 500).unwrap();
+        e.set_scores("steward2", good_scores()).unwrap();
+        e.appoint_position("steward2", Position::LandSteward).unwrap();
+        e.record_usage("steward2", usage("worker", "c1", 10, RateClass::Cpu))
+            .unwrap();
+        assert!(matches!(
+            e.validate_claim("steward", "c1"),
+            Err(EconomyError::NotTheRequester { .. })
+        ));
     }
 
     // ---- treasury reserve: human money backing token (v0.5) ----------------
