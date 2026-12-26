@@ -559,6 +559,55 @@ fn declared_variant_counts_match_the_items() {
 }
 
 #[test]
+fn official_language_declaration_lists_rust_and_python() {
+    let spec = load("../spec/Economy-Protocol.json");
+    let decl = &spec["official_language_declaration"];
+
+    assert!(decl.is_object(), "ต้องมี official_language_declaration");
+    assert_eq!(
+        decl["usable_for_enforcement"].as_bool(),
+        Some(false),
+        "ประกาศภาษาราชการยังไม่ใช่กลไกบังคับ"
+    );
+
+    let langs = decl["official_languages"]
+        .as_array()
+        .expect("official_languages ต้องเป็น array");
+    assert_eq!(langs.len(), 2, "ต้องมีภาษาราชการ 2 ภาษา (Rust + Python)");
+
+    let mut names: Vec<&str> = Vec::new();
+    for lang in langs {
+        let name = lang["language"].as_str().expect("language ต้องเป็น string");
+        assert!(
+            lang["enforceable"].as_bool() == Some(true),
+            "ภาษาราชการ {name} ต้อง enforceable=true"
+        );
+        names.push(name);
+    }
+    assert!(names.contains(&"Rust"), "official_languages ต้องมี Rust");
+    assert!(names.contains(&"Python"), "official_languages ต้องมี Python");
+
+    let not_official = decl["not_official_languages"]
+        .as_array()
+        .expect("not_official_languages ต้องเป็น array");
+    for lang in not_official {
+        let name = lang["language"].as_str().expect("language ต้องเป็น string");
+        assert!(
+            lang["enforceable"].as_bool() == Some(false),
+            "ภาษาที่ไม่ใช่ภาษาราชการ {name} ต้อง enforceable=false"
+        );
+    }
+    let not_names: Vec<&str> = not_official
+        .iter()
+        .filter_map(|l| l["language"].as_str())
+        .collect();
+    assert!(
+        !not_names.contains(&"Rust") && !not_names.contains(&"Python"),
+        "Rust/Python ต้องไม่อยู่ใน not_official_languages"
+    );
+}
+
+#[test]
 fn citta_counts_block_matches_the_items() {
     let spec = load("../spec/Paramattha-Citta.json");
     let block = &spec["counts"]["citta_121"];
