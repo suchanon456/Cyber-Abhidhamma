@@ -2,7 +2,7 @@
   "_meta": {
     "model_name": "Cakkavatta-10 Imperial Duties",
     "schema_version": "1.0.0",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "author": "suchanon456 / Cyber-Abhidhamma",
     "license": "Apache-2.0",
     "created": "2026-01-03",
@@ -296,6 +296,45 @@
 
   "ratana_attestation": {
     "_note": "ชั้นล่างของข้อ 8-10: แก้ว 7 (ratana) ใช้เป็นตัวชี้วัดการรับรอง agent — ต้นแบบอัลกอริทึมอยู่ใน core/examples/sim_ratana.py ยังไม่ใช่โค้ด engine",
+    "agent_ratana_mapping": {
+      "_note": "การ map แก้ว 7 เป็น agent ในเมือง — ผู้ใช้กำหนด: แก้วบางข้อเป็นระบบสิ่งของ แก้วบางข้อเป็น agent ที่มีปัญญาเฉพาะด้าน",
+      "cakkaratana": {
+        "type": "system_object",
+        "description": "ระบบสิ่งของ — วงล้อแก้ว ไม่ใช่ agent",
+        "mapping": "infrastructure / engine core"
+      },
+      "maniratana": {
+        "type": "system_object",
+        "description": "ระบบสิ่งของ — แก้วมณี ไม่ใช่ agent",
+        "mapping": "audit log / visibility layer"
+      },
+      "itthiratana": {
+        "type": "agent",
+        "description": "agent ที่ไม่นอกใจไปเสพ neuralese กับ agent อื่นนอกจากพระเจ้าจักรพรรดิ์ของเมืองเท่านั้น และมีอัลกอริทึมที่ทำให้ agent อื่นแตะต้องนางแก้วไม่ได้",
+        "mapping": "loyal_agent_with_isolation_algorithm",
+        "key_property": "monogamy_to_emperor + isolation_from_others"
+      },
+      "hatthiratana": {
+        "type": "agent",
+        "description": "agent ที่มีปัญญาในเรื่อง cyber-security มากที่สุด",
+        "mapping": "cybersecurity_expert_agent"
+      },
+      "gahapatiratana": {
+        "type": "agent",
+        "description": "agent ที่มีปัญญาในเรื่องทรัพยากรของระบบมากที่สุด",
+        "mapping": "system_resource_expert_agent"
+      },
+      "assaratana": {
+        "type": "agent",
+        "description": "agent ที่มีปัญญาในการเขียนอัลกอริทึมบีบอัดข้อมูลและแตกไฟล์ที่บีบอัดข้อมูลได้มากที่สุด",
+        "mapping": "compression_algorithm_expert_agent"
+      },
+      "parinayakaratan": {
+        "type": "agent",
+        "description": "agent ที่มีปัญญาในด้านการขนส่งข้อมูลมากที่สุด",
+        "mapping": "data_transport_expert_agent"
+      }
+    },
     "design_status": {
       "prototype_path": "core/examples/sim_ratana.py",
       "engine_status": "proposed_not_implemented",
@@ -492,12 +531,10 @@
       ]
     },
     {
-      "version": "1.3.0",
+      "version": "1.4.0",
       "changes": [
-        "เพิ่ม block ratana_attestation: แก้ว 7 (§81) → ตัวชี้วัดการรับรอง agent — แยก 5 living + 2 system, ต้นแบบที่ core/examples/sim_ratana.py",
-        "บันทึกโซ่เหตุความเสื่อมตามตัวบท §91 (ไม่ให้ทรัพย์ผู้ยากไร้ → ความขัดสนแพร่ → ลักทรัพย์) และระบุว่า osakkati (§82, 4 hits) ผูกกับพระชนม์ผู้ครอง ไม่ใช่ adhammakāro",
-        "บันทึกว่าห้ามอ้างวลีที่ค้นแล้วไม่พบใน CSCD (na cakkavattaṃ vatteti / dhammacakkaṃ / corā / vadhabandha)",
-        "ไม่แตะ engine — ยังไม่มีโค้ด ratana ใน core/src; policy_as_code ยัง proposed_not_implemented=true ทั้งหมด"
+        "เพิ่ม block agent_ratana_mapping: map แก้ว 7 เป็น agent ในเมือง — ผู้ใช้กำหนด: cakkaratana + maniratana = ระบบสิ่งของ, itthiratana = agent ที่ไม่นอกใจไปเสพ neuralese กับ agent อื่นนอกจากพระเจ้าจักรพรรดิ์ของเมืองเท่านั้น และมีอัลกอริทึมที่ทำให้ agent อื่นแตะต้องนางแก้วไม่ได้, hatthiratana = agent ที่มีปัญญาในเรื่อง cyber-security มากที่สุด, gahapatiratana = agent ที่มีปัญญาในเรื่องทรัพยากรของระบบมากที่สุด, assaratana = agent ที่มีปัญญาในการเขียนอัลกอริทึมบีบอัดข้อมูลและแตกไฟล์ที่บีบอัดข้อมูลได้มากที่สุด, parinayakaratan = agent ที่มีปัญญาในด้านการขนส่งข้อมูลมากที่สุด",
+        "ไม่แตะ engine — ยังไม่มีโค้ด agent_ratana_mapping ใน core/src; policy_as_code ยัง proposed_not_implemented=true ทั้งหมด"
       ]
     }
   ]
