@@ -1,9 +1,9 @@
 {
   "_meta": {
     "model_name": "Paramattha-Index",
-    "version": "3.0.4",
-    "revised": "2026-01-03",
-    "supersedes": "3.0.3",
+    "version": "3.0.5",
+    "revised": "2026-01-04",
+    "supersedes": "3.0.4",
     "description": "ดัชนีของชุดไฟล์ปรมัตถ์ที่แยกจาก Paramattha-Structure.json v3.0.1 (ดู split_from ในแต่ละไฟล์) — protocol ให้อ่านไฟล์นี้ก่อนเสมอ แล้วเปิดเฉพาะไฟล์ที่งานนั้นต้องใช้",
     "loading_protocol": [
       "เริ่มงานทุกครั้ง: อ่าน spec/Paramattha-Index.json ก่อน เพื่อดูว่าไฟล์ไหนอยู่ไหน",
@@ -12,6 +12,7 @@
       "State/การตัดสินใจ/วิถีจิต: เปิด files.citta",
       "Policy/Governance/คะแนน: เปิด files.vattapada_7",
       "หน้าที่ผู้ครองบัลลังก์/จักรวรรดิวัตร 10: เปิด files.cakkavatta_10 (ต่างชั้นจากวัตรบท 7 — เกณฑ์ของ operator ไม่ใช่เกณฑ์คัดบุคคล)",
+      "ขอบเขตที่ห้ามล่วง/ศีล 5 (hard boundary): เปิด files.sila_5 (ล่วงแล้ว = อกุศลจริง ต่างชั้นจากวัตรบท 7 ที่เป็นคะแนนต่อเนื่อง)",
       "จบงาน/หยุด loop: เปิด files.nibbana",
       "สแกนโค้ด PHP หา pattern: เปิด files.akusala_rules (pattern ที่ scanner ใช้จริง) ไม่ใช่ cetasika โดยตรง",
       "อ้างอิงสถาปัตยกรรม/design intent: เปิด files.architecture_manifest (spec/architecture/MANIFEST.json) ก่อนเสมอ แล้วโหลดเฉพาะ .md ที่ load_when ตรงกับงาน",
@@ -24,6 +25,7 @@
       "diagnose_state_or_decision": ["citta"],
       "check_policy_or_score": ["vattapada_7"],
       "check_sovereign_duties": ["cakkavatta_10"],
+      "check_sila_boundary": ["sila_5"],
       "check_stop_condition": ["nibbana"],
       "run_verify_integrity": "spec/verify_integrity.py",
       "validate_cetasika_ids": ["cetasika", "vattapada_7"],
@@ -165,6 +167,17 @@
       "split_from": "สร้างใหม่แยกไฟล์โดยเจตนา ไม่ใช่การแตกจาก Paramattha-Structure v3.0.1",
       "caveat": "usable_for_enforcement=false — pali ข้อ 1-10 มีครบแล้ว (DN 26 §84, 1.1.0) และ block ratana_attestation (1.3.0) มีเพียงต้นแบบใน core/examples/sim_ratana.py ไม่ใช่โค้ด engine — policy_as_code ทั้ง 10 ยัง proposed_not_implemented=true และทุก mapping เป็นอุปมา (mapping_is_analogy=true)"
     },
+    "sila_5": {
+      "path": "spec/Sila-5.json",
+      "root_key": "sila_5",
+      "root_shape": "array of 5 items",
+      "counts_path": null,
+      "expected_count": 5,
+      "counts_note": "sila_5 เป็น list ยาว 5 (ตรวจด้วย len())",
+      "version": "1.0.0",
+      "role": "ศีล 5 เป็นขอบเขตที่ห้ามล่วง (hard boundary) — ปาณาติปาตา=ไม่ทำลายการดำรงอยู่ของ agent อื่น, อทินนาทานา=ไม่ลักทรัพย์, กาเมสุมิจฉาจารา=ไม่สัมผัสสภาวะภายในโดยมิชอบ, มุสาวาทา=ไม่พูดเท็จ, สุราเมรยา=ไม่เสพของที่ทำให้สติตัวเองเสื่อม",
+      "caveat": "usable_for_enforcement=false — mapping เป็นอุปมา (mapping_is_analogy=true) และ policy_as_code ยังไม่มีโค้ดใน engine ต่างชั้นจาก Vattapada-7 (continuous score) — ศีล = hard boundary ที่ short-circuit ไม่ใช่คะแนน"
+    },
     "nibbana": {
       "path": "spec/Paramattha-Nibbana.json",
       "root_key": "nibbana_paramattha",
@@ -191,7 +204,7 @@
     }
   },
   "total_paramattha_groups": 4,
-  "total_files": 9,
+  "total_files": 10,
   "architecture_docs": 8,
   "changes_in_3_0_2": [
     "cetasika: ชี้ไปที่ v3.0.1-chain-v2 (มี chain_pattern/detection/chain_role ครบ 52 ตัว) พร้อมระบุ required_item_fields และ integrity",
@@ -210,6 +223,11 @@
     "เพิ่ม routes.check_sovereign_duties และ loading_protocol บรรทัดหน้าที่ผู้ครองบัลลังก์",
     "known_gaps เพิ่มข้อจำกัดของ Cakkavatta-10 (ข้อ 8-10 pali=null, engine ยังไม่มี)",
     "total_files 8 → 9"
+  ],
+  "changes_in_3_0_5": [
+    "เพิ่ม files.sila_5 → spec/Sila-5.json (ศีล 5 เป็น hard boundary ใต้ Vattapada-7)",
+    "เพิ่ม routes.check_sila_boundary และ loading_protocol บรรทัดขอบเขตที่ห้ามล่วง/ศีล 5",
+    "total_files 9 → 10"
   ],
   "changes_in_3_0_4": [
     "files.cakkavatta_10.version 1.0.0 → 1.3.0 (ตาม spec/Cakkavatta-10.json จริง)",
