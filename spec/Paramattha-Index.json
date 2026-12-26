@@ -1,9 +1,9 @@
 {
   "_meta": {
     "model_name": "Paramattha-Index",
-    "version": "3.0.6",
+    "version": "3.0.7",
     "revised": "2026-01-04",
-    "supersedes": "3.0.5",
+    "supersedes": "3.0.6",
     "description": "ดัชนีของชุดไฟล์ปรมัตถ์ที่แยกจาก Paramattha-Structure.json v3.0.1 (ดู split_from ในแต่ละไฟล์) — protocol ให้อ่านไฟล์นี้ก่อนเสมอ แล้วเปิดเฉพาะไฟล์ที่งานนั้นต้องใช้",
     "loading_protocol": [
       "เริ่มงานทุกครั้ง: อ่าน spec/Paramattha-Index.json ก่อน เพื่อดูว่าไฟล์ไหนอยู่ไหน",
@@ -26,6 +26,7 @@
       "check_policy_or_score": ["vattapada_7"],
       "check_sovereign_duties": ["cakkavatta_10"],
       "check_sila_boundary": ["sila_5"],
+      "check_magga8_levels": ["magga8_levels"],
       "check_stop_condition": ["nibbana"],
       "run_verify_integrity": "spec/verify_integrity.py",
       "validate_cetasika_ids": ["cetasika", "vattapada_7"],
@@ -178,6 +179,17 @@
       "role": "ศีล 5 เป็นขอบเขตที่ห้ามล่วง (hard boundary) — ปาณาติปาตา=ไม่ทำลายการดำรงอยู่ของ agent อื่น, อทินนาทานา=ไม่ลักทรัพย์, กาเมสุมิจฉาจารา=ไม่สัมผัสสภาวะภายในโดยมิชอบ, มุสาวาทา=ไม่พูดเท็จ, สุราเมรยา=ไม่เสพของที่ทำให้สติตัวเองเสื่อม",
       "caveat": "usable_for_enforcement=false — mapping เป็นอุปมา (mapping_is_analogy=true) และ policy_as_code ยังไม่มีโค้ดใน engine ต่างชั้นจาก Vattapada-7 (continuous score) — ศีล = hard boundary ที่ short-circuit ไม่ใช่คะแนน"
     },
+    "magga8_levels": {
+      "path": "spec/Magga8-Levels.json",
+      "root_key": "magga_8",
+      "root_shape": "array of 8 items",
+      "counts_path": null,
+      "expected_count": 8,
+      "counts_note": "magga_8 เป็น list ยาว 8 (ตรวจด้วย len())",
+      "version": "1.0.0",
+      "role": "มรรค 8 สองระดับ: program_level (ถนน — บังคับได้บางส่วน) และ agent_level (ผู้เดิน — ตัดสินจากภายนอกไม่ได้)",
+      "caveat": "usable_for_enforcement=false — เป็นการตีความเชิงวิศวกรรมของผู้ใช้ repo ไม่ใช่คำสอนตามพระไตรปิฎก; agent_level.enforceable_from_outside=false ทั้ง 8 องค์"
+    },
     "nibbana": {
       "path": "spec/Paramattha-Nibbana.json",
       "root_key": "nibbana_paramattha",
@@ -204,7 +216,7 @@
     }
   },
   "total_paramattha_groups": 4,
-  "total_files": 10,
+  "total_files": 11,
   "architecture_docs": 10,
   "changes_in_3_0_2": [
     "cetasika: ชี้ไปที่ v3.0.1-chain-v2 (มี chain_pattern/detection/chain_role ครบ 52 ตัว) พร้อมระบุ required_item_fields และ integrity",
@@ -228,6 +240,11 @@
     "เพิ่ม files.sila_5 → spec/Sila-5.json (ศีล 5 เป็น hard boundary ใต้ Vattapada-7)",
     "เพิ่ม routes.check_sila_boundary และ loading_protocol บรรทัดขอบเขตที่ห้ามล่วง/ศีล 5",
     "total_files 9 → 10"
+  ],
+  "changes_in_3_0_7": [
+    "เพิ่ม files.magga8_levels → spec/Magga8-Levels.json (มรรค 8 สองระดับ: โปรแกรม=ถนน agent=ผู้เดิน แปลงจากตาราง § 2 ของ docs/architecture/09-magga8-two-levels.md)",
+    "เพิ่ม routes.check_magga8_levels และ loading_protocol บรรทัดมรรค 8 สองระดับ",
+    "total_files 10 → 11"
   ],
   "changes_in_3_0_6": [
     "architecture_manifest: expected_count 9 → 10 และ architecture_docs 9 → 10 (เพิ่ม docs/architecture/09-magga8-two-levels.md — มรรค 8 สองระดับ: โปรแกรม=ถนน agent=ผู้เดิน; ศีล 5 เป็นเจตนาล้วนโปรแกรมถือไม่ได้)"

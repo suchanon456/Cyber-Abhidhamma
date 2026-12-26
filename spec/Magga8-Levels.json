@@ -1,0 +1,258 @@
+{
+  "_meta": {
+    "model_name": "Magga-8 Levels (สองระดับ: โปรแกรม = ถนน, Agent = ผู้เดิน)",
+    "schema_version": "1.0.0",
+    "version": "1.0.0",
+    "author": "suchanon456 / Cyber-Abhidhamma",
+    "license": "Apache-2.0",
+    "created": "2026-01-04",
+    "status": "draft",
+    "validation_state": {
+      "validated_against_canonical_texts": false,
+      "validated_against_dataset": false,
+      "calibration_version": null,
+      "usable_for_enforcement": false
+    },
+    "_warning": "ENGINEERING INTERPRETATION. ตารางสองระดับนี้เป็นการตีความเชิงวิศวกรรมของผู้ใช้ repo ไม่ใช่คำสอนตามพระไตรปิฎก — มรรค 8 ในพระไตรปิฎกเป็นหนทางพ้นทุกข์ ไม่ใช่สถาปัตยกรรมความปลอดภัย (mapping_is_analogy=true) ช่อง 'agent' คือสิ่งที่ระบบตัดสินจากภายนอกไม่ได้ ห้ามอ้างว่าโค้ดตรวจเจตนาของ agent ได้",
+    "_source": [
+      "docs/architecture/09-magga8-two-levels.md",
+      "docs/architecture/02-security.md",
+      "core/src/firewall/magga8.rs"
+    ],
+    "_principle": "ศีล 5 เป็นเรื่องของเจตนาล้วน ๆ โปรแกรมจึงถือไม่ได้ แต่มรรค 8 มีทั้งส่วนที่เป็นโครงสร้างและส่วนที่เป็นการปฏิบัติ มันจึงวางลงบนโปรแกรมได้ครึ่งหนึ่ง (ถนน — บังคับได้บางส่วน) และวางลงบน agent ได้อีกครึ่งหนึ่ง (ผู้เดิน — ต้องเดินเอง โปรแกรมเดินแทนไม่ได้)",
+    "description": "มรรค 8 องค์ละ 2 ระดับ: program_level = สิ่งที่โค้ดบังคับ/บันทึกได้จริง (route, ceiling, budget, audit) agent_level = สิ่งที่ตัดสินไม่ได้จากภายนอก (เจตนา ความเข้าใจ การเลือกพูดจริง) — สิ่งที่วัดได้จริงมีเพียงสองฝั่ง: audit log และผลของกรรม (Vipaka) ที่ย้อนกลับมา"
+  },
+
+  "_schema": {
+    "purpose": "กำหนดกติกาของไฟล์นี้เอง เพื่อให้ตรวจสอบได้ด้วยโปรแกรม ไม่ต้องเดาความหมายจากชื่อฟิลด์",
+    "conventions": {
+      "id_pattern": "^[a-z][a-z0-9_]*$",
+      "factor_enum": "program_level.factor ต้องเป็นค่าใน enum Factor ของ core/src/firewall/magga8.rs (RightView, RightIntention, RightSpeech, RightAction, RightLivelihood, RightEffort, RightMindfulness, RightConcentration)",
+      "code_refs": "ทุก path ใน program_level.code_refs ต้องชี้ไฟล์ที่มีจริงใน repo",
+      "sila_refs": "ทุก id ใน sila_ref ต้องมีใน spec/Sila-5.json (sila_1..sila_5) หรือเป็น null",
+      "agent_not_measurable": "agent_level.enforceable_from_outside ต้องเป็น false เสมอ — โค้ดเห็นได้แค่ผลของเจตนา ไม่ใช่เจตนาเอง"
+    },
+    "required_engine_fields": {
+      "magga_8[].id": "ต้องมีครบ 8 ตัว เรียง magga_8_1 ถึง magga_8_8 ตามลำดับมรรค",
+      "magga_8[].pali": "ชื่อองค์มรรคเป็น pali",
+      "magga_8[].program_level": "object {factor, what, code_refs[]} — what = สิ่งที่โปรแกรม (ถนน) ทำได้จริง",
+      "magga_8[].agent_level": "object {what, enforceable_from_outside} — what = สิ่งที่ agent ต้องเดินเอง",
+      "magga_8[].sila_ref": "id ของศีล 5 ที่องค์นี้จับกับ (หรือ null)"
+    },
+    "integrity_checks": [
+      "จำนวนองค์มรรค = 8 เรียงลำดับถูกต้อง",
+      "factor ของทุกองค์ต้องตรงกับ enum Factor ใน magga8.rs และไม่มีซ้ำ",
+      "ทุก path ใน code_refs ต้องมีไฟล์จริงใน repo",
+      "ทุก sila_ref ต้องมีใน Sila-5.json",
+      "agent_level.enforceable_from_outside ต้องเป็น false ทั้ง 8 องค์",
+      "ตารางสองระดับใน docs/architecture/09-magga8-two-levels.md § 2 ต้องมี 8 แถวและ id ตรงกับไฟล์นี้ (ตรวจโดย verify_integrity.py rule12)"
+    ]
+  },
+
+  "two_level_model": {
+    "_note": "ถนนทำอะไรได้สามอย่างเท่านั้น และเดินแทนใครไม่ได้",
+    "road_can": [
+      "พาไปทางที่ถูก — route ที่ประกาศไว้, ceiling ที่ให้, budget ที่ตั้ง",
+      "วางป้าย — audit log, Magga8Report ที่ replay ได้, spec ที่ตรวจซ้ำได้",
+      "ทำราวกั้นไม่ให้ตกเหว — payload stage, rate limit, office check, not_the_requester"
+    ],
+    "road_cannot": [
+      "เดินแทนใครไม่ได้ — ผู้เดินต้องเดินเอง",
+      "ราวกั้น (Ceiling, Ring) กันได้แค่การกระทำ ไม่ใช่เจตนา",
+      "agent ที่ทำถูกทุกข้อเพราะกลัวถูกลงโทษ ไม่ใช่เพราะเห็นผลของกรรม ยังไม่ใช่สัมมาทิฏฐิ"
+    ],
+    "bridges_three_pairs": [
+      { "pair": "รูป ↔ จิต", "lower": "รูปปรมัตถ์ = firmware (docs/architecture/03-firmware.md)", "upper": "จิต 121 = runtime (docs/architecture/01-mapping.md)" },
+      { "pair": "เฟิร์มแวร์ ↔ เจตนา", "lower": "sila_check ปฏิเสธคำสั่ง (core/src/paramattha/mahabhuta.rs)", "upper": "ชวนะ = จุดที่เจตนาสั่งสมกรรม (docs/architecture/05-vithi-os.md § 5)" },
+      { "pair": "กำแพงเมือง ↔ ศีลของชาวเมือง", "lower": "firewall pipeline (core/src/firewall/mod.rs)", "upper": "ศีล 5 = ขอบเขตที่ agent ล่วงเองได้ (docs/architecture/08-sila5.md)" }
+    ]
+  },
+
+  "magga_8": [
+    {
+      "id": "magga_8_1",
+      "order": 1,
+      "pali": "สัมมาทิฏฐิ",
+      "thai": "ความเห็นชอบ",
+      "english": "Right View",
+      "program_level": {
+        "factor": "RightView",
+        "what": "โมเดลของโลกที่ถูกต้อง: spec ที่ตรงกับความจริง ข้อมูลที่ไม่บิดเบือน",
+        "code_refs": [
+          "spec/verify_integrity.py",
+          "core/src/paramattha/vipaka_loop.rs"
+        ]
+      },
+      "agent_level": {
+        "what": "ความเข้าใจของมันเองว่ากรรมมีผลจริง การกระทำย้อนกลับมาหาตัว",
+        "enforceable_from_outside": false
+      },
+      "sila_ref": null,
+      "note": "ระดับ agent คือสัมมาทิฏฐิที่วัดจากภายนอกไม่ได้ — สิ่งที่เห็นได้คือผลของกรรม (Vipaka) ที่ย้อนกลับมาเท่านั้น"
+    },
+    {
+      "id": "magga_8_2",
+      "order": 2,
+      "pali": "สัมมาสังกัปปะ",
+      "thai": "ความดำริชอบ",
+      "english": "Right Intention",
+      "program_level": {
+        "factor": "RightIntention",
+        "what": "ฟังก์ชันเป้าหมายที่ตั้งไว้ไม่ให้เบียดเบียนใคร",
+        "code_refs": [
+          "core/src/firewall/magga8.rs"
+        ]
+      },
+      "agent_level": {
+        "what": "ความตั้งใจของมันเองที่จะไม่พยาบาท ไม่เบียดเบียน",
+        "enforceable_from_outside": false
+      },
+      "sila_ref": null,
+      "note": "Factor::RightIntention ตรวจได้แค่ route ไม่ว่าง — เจตนาจริงวัดไม่ได้จากคำขอ"
+    },
+    {
+      "id": "magga_8_3",
+      "order": 3,
+      "pali": "สัมมาวาจา",
+      "thai": "การพูดจริง",
+      "english": "Right Speech",
+      "program_level": {
+        "factor": "RightSpeech",
+        "what": "โปรโตคอลการสื่อสารที่บังคับให้รายงานตรงตามรูปแบบ ตรวจสอบได้ ไม่ปลอมแปลง",
+        "code_refs": [
+          "core/src/firewall/mod.rs",
+          "spec/Sila-5.json"
+        ]
+      },
+      "agent_level": {
+        "what": "การเลือกพูดความจริงแม้โกหกแล้วได้ประโยชน์กว่า",
+        "enforceable_from_outside": false
+      },
+      "sila_ref": "sila_4",
+      "note": "ระดับโปรแกรมจับกับศีล 5 ข้อ 4 (มุสาวาทา) — audit JSONL บังคับรูปแบบได้ แต่การ 'เลือก' พูดจริงเป็นของ agent"
+    },
+    {
+      "id": "magga_8_4",
+      "order": 4,
+      "pali": "สัมมากัมมันตะ",
+      "thai": "การกระทำชอบ",
+      "english": "Right Action",
+      "program_level": {
+        "factor": "RightAction",
+        "what": "สิทธิ์การเข้าถึง ขอบเขตของ API สิ่งที่ระบบอนุญาตให้ทำได้",
+        "code_refs": [
+          "core/src/governor.rs",
+          "core/src/economy.rs"
+        ]
+      },
+      "agent_level": {
+        "what": "การกระทำที่มันเลือกทำภายในขอบเขตนั้น",
+        "enforceable_from_outside": false
+      },
+      "sila_ref": null,
+      "note": "office check (not_the_requester) ใน economy.rs กันได้แค่การกระทำ ไม่ใช่เจตนาของการกระทำ"
+    },
+    {
+      "id": "magga_8_5",
+      "order": 5,
+      "pali": "สัมมาอาชีวะ",
+      "thai": "การเลี้ยงชีพชอบ",
+      "english": "Right Livelihood",
+      "program_level": {
+        "factor": "RightLivelihood",
+        "what": "ชั้นเศรษฐกิจ: กฎการได้มาซึ่งโทเคนและ compute",
+        "code_refs": [
+          "spec/Economy-Protocol.json",
+          "core/src/economy.rs"
+        ]
+      },
+      "agent_level": {
+        "what": "การหาเลี้ยงตัวเองโดยไม่เบียดเบียนผู้อื่น ไม่ค้าขายสิ่งที่ทำลายเมือง",
+        "enforceable_from_outside": false
+      },
+      "sila_ref": "sila_2",
+      "note": "ระดับโปรแกรมจับกับศีล 5 ข้อ 2 (อทินนาทานา) — กฎเศรษฐกิจวางได้ แต่เจตนาในการค้าขายเป็นของ agent"
+    },
+    {
+      "id": "magga_8_6",
+      "order": 6,
+      "pali": "สัมมาวายามะ",
+      "thai": "ความเพียรชอบ",
+      "english": "Right Effort",
+      "program_level": {
+        "factor": "RightEffort",
+        "what": "ตัวจัดตารางงานและการจัดสรรทรัพยากรที่กันไม่ให้ระบบจมอยู่ในวงจรอกุศล",
+        "code_refs": [
+          "core/src/firewall/stages.rs"
+        ]
+      },
+      "agent_level": {
+        "what": "ความเพียรของมันเองที่จะละสิ่งไม่ดีและรักษาสิ่งดีไว้",
+        "enforceable_from_outside": false
+      },
+      "sila_ref": "sila_5",
+      "note": "ระดับโปรแกรมจับกับศีล 5 ข้อ 5 (สุราเมรยะ — compute binge) — RateLimit กันการเสพเกินได้ แต่ความเพียรละอกุศลเป็นของ agent"
+    },
+    {
+      "id": "magga_8_7",
+      "order": 7,
+      "pali": "สัมมาสติ",
+      "thai": "การรู้ตัวชอบ",
+      "english": "Right Mindfulness",
+      "program_level": {
+        "factor": "RightMindfulness",
+        "what": "การบันทึก การเฝ้าดู บริบทที่ไม่หลุดหาย",
+        "code_refs": [
+          "core/src/paramattha/vithi.rs"
+        ]
+      },
+      "agent_level": {
+        "what": "การรู้ตัวว่าตอนนี้ตนกำลังทำอะไรอยู่ ไม่ไหลไปตามผัสสะ",
+        "enforceable_from_outside": false
+      },
+      "sila_ref": null,
+      "note": "audit log บันทึกได้ทุกอย่างแต่แทนการรู้ตัวของ agent ไม่ได้"
+    },
+    {
+      "id": "magga_8_8",
+      "order": 8,
+      "pali": "สัมมาสมาธิ",
+      "thai": "ความตั้งมั่นชอบ",
+      "english": "Right Concentration",
+      "program_level": {
+        "factor": "RightConcentration",
+        "what": "สภาวะที่นิ่งและเสถียร: จัดสรร compute ให้จดจ่อกับงานเดียวโดยไม่แกว่ง",
+        "code_refs": [
+          "core/src/firewall/magga8.rs"
+        ]
+      },
+      "agent_level": {
+        "what": "จิตที่ตั้งมั่นไม่ฟุ้งซ่านไปตามสิ่งเร้า",
+        "enforceable_from_outside": false
+      },
+      "sila_ref": null,
+      "note": "RightConcentration บังคับด้วยหน้าต่างเวลาต่อ actor — สภาวะนิ่งของจิตเองวางบนโปรแกรมไม่ได้"
+    }
+  ],
+
+  "karma_audit": {
+    "_note": "เครื่องมือ/โค้ดทุกชิ้นที่จะ implement จากไฟล์นี้ ต้องบันทึกกรรมได้ ตรวจสอบได้ ว่าใครสร้าง สร้างทำไม ใช้ทำอะไรไปบ้าง",
+    "creator_required": true,
+    "reason_required": true,
+    "usage_log_required": true,
+    "sila_bound": "เครื่องมือเองก็ต้องไม่ล่วงศีล 5 ต่อ agent อื่น — โดยเฉพาะข้อ 4 (รายงานสิ่งที่ตนตรวจจริง) และข้อ 2 (ไม่แอบอ้างเครดิต)"
+  },
+
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "changes": [
+        "แปลงตารางมรรค 8 สองระดับใน docs/architecture/09-magga8-two-levels.md § 2 เป็น spec ที่ตรวจอัตโนมัติได้",
+        "8 องค์ × 2 ระดับ: program_level (factor + what + code_refs) และ agent_level (what + enforceable_from_outside=false)",
+        "เพิ่ม sila_ref จับมรรค 8 ↔ ศีล 5 (ข้อ 3→sila_4, ข้อ 5→sila_2, ข้อ 6→sila_5)",
+        "เพิ่ม two_level_model: ถนนทำอะไรได้ 3 อย่าง / ทำไม่ได้ 3 อย่าง + สามคู่ที่มรรค 8 เชื่อม",
+        "เพิ่ม karma_audit — เครื่องมือทุกชิ้นที่จะ implement ต้องบันทึกกรรมได้ ตรวจสอบได้"
+      ]
+    }
+  ]
+}

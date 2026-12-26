@@ -423,6 +423,65 @@ def main() -> int:
         f"ไม่ผ่าน: {ext_bad}" if ext_bad else "ตรงกันทุกไฟล์ — " + ", ".join(ext_info),
     )
 
+    # --- rule 12: Magga8-Levels ↔ ตารางสองระดับใน 09-magga8-two-levels.md § 2 ---
+    m8_bad = []
+    m8_info = []
+    if "magga8_levels" in files and "magga8_levels" in loaded:
+        m8 = loaded["magga8_levels"]["magga_8"]
+        # 12a: จำนวน + ลำดับ + id ถูกต้อง
+        orders = [e.get("order") for e in m8]
+        ids = [e.get("id") for e in m8]
+        if len(m8) != 8 or orders != list(range(1, 9)):
+            m8_bad.append(f"จำนวน/ลำดับผิด: n={len(m8)} orders={orders}")
+        if ids != [f"magga_8_{i}" for i in range(1, 9)]:
+            m8_bad.append(f"id ไม่เรียง magga_8_1..8: {ids}")
+        # 12b: factor ต้องตรงกับ enum Factor ใน magga8.rs
+        FACTORS = [
+            "RightView", "RightIntention", "RightSpeech", "RightAction",
+            "RightLivelihood", "RightEffort", "RightMindfulness", "RightConcentration",
+        ]
+        facs = [e.get("program_level", {}).get("factor") for e in m8]
+        if facs != FACTORS:
+            m8_bad.append(f"factor ไม่ตรงกับ enum Factor: {facs}")
+        # 12c: code_refs ทุก path ต้องมีไฟล์จริง
+        for e in m8:
+            for ref in e.get("program_level", {}).get("code_refs", []):
+                if not os.path.isfile(os.path.join(ROOT, ref.replace("/", os.sep))):
+                    m8_bad.append(f"{e['id']} code_refs ชี้ไฟล์ไม่มีจริง: {ref}")
+        # 12d: sila_ref ต้องมีใน Sila-5.json
+        sila_ids = {s["id"] for s in loaded["sila_5"]["sila_5"]} if "sila_5" in loaded else set()
+        for e in m8:
+            sr = e.get("sila_ref")
+            if sr is not None and sr not in sila_ids:
+                m8_bad.append(f"{e['id']} sila_ref={sr!r} ไม่มีใน Sila-5.json")
+        # 12e: agent_level.enforceable_from_outside ต้องเป็น false ทั้ง 8 องค์
+        for e in m8:
+            if e.get("agent_level", {}).get("enforceable_from_outside") is not False:
+                m8_bad.append(f"{e['id']} enforceable_from_outside ไม่ใช่ false")
+        # 12f: ตาราง § 2 ใน .md ต้องมี 8 แถวและ id ตรงกับไฟล์นี้
+        md_path = os.path.join(ROOT, "docs", "architecture", "09-magga8-two-levels.md")
+        if not os.path.isfile(md_path):
+            m8_bad.append("ไม่พบ docs/architecture/09-magga8-two-levels.md")
+        else:
+            with open(md_path, encoding="utf-8") as fh:
+                md = fh.read()
+            md_rows = 0
+            for line in md.splitlines():
+                if line.startswith("| **สัมมา"):
+                    md_rows += 1
+                    pali_cell = line.split("|")[1].strip().replace("**", "").strip()
+                    match = next((e for e in m8 if e["pali"] == pali_cell), None)
+                    if not match:
+                        m8_bad.append(f"แถวตาราง {pali_cell!r} ไม่มีใน Magga8-Levels.json")
+            if md_rows != 8:
+                m8_bad.append(f"ตาราง § 2 มี {md_rows} แถว ไม่ใช่ 8")
+        m8_info = f"องค์={len(m8)} factor ตรง enum, code_refs+sila_ref ตรวจแล้วไฟล์มีจริง, ตาราง .md = {md_rows if 'md_rows' in dir() else '?'} แถว"
+    rep.add(
+        "rule12: Magga8-Levels ↔ ตารางสองระดับใน 09-magga8-two-levels.md § 2",
+        not m8_bad,
+        f"ไม่ผ่าน: {m8_bad}" if m8_bad else m8_info or "ข้าม (ไม่มีไฟล์ magga8_levels ในดัชนี)",
+    )
+
     # --- report ----------------------------------------------------------
     passed = len(rep.checks) - len(rep.failed)
     print("=" * 68)
