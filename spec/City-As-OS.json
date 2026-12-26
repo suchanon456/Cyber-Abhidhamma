@@ -190,6 +190,41 @@
     }
   ],
 
+  "official_language": {
+    "_note": "ภาษาเขียนโปรแกรมคือภาษาราชการของเมืองนั้น ๆ — ทุก decree ต้องผ่านรูปแบบนี้เท่านั้นถึงจะมีผลทางกฎหมายของเมือง",
+    "principle": "ภาษาเขียนโปรแกรมคือภาษาราชการของเมืองนั้น ๆ เช่น ภาษา Rust หรือ Python หรือ PowerShell",
+    "definition": "รูปแบบที่ engine parse ตรวจ และปฏิเสธได้ ไม่ใช่ถ้อยคำธรรมชาติที่กำกวม",
+    "examples": [
+      {
+        "language": "Rust",
+        "role": "engine — core/src/*.rs",
+        "enforceable": true,
+        "note": "type signature + เทสต์ = ที่ทำให้ตำแหน่งบังคับใช้ได้จริง ไม่ใช่ถ้อยคำ"
+      },
+      {
+        "language": "Python",
+        "role": "tools/spec — spec/verify_integrity.py, core/examples/*.py",
+        "enforceable": true,
+        "note": "ตรวจ spec + simulate ratana attestation"
+      },
+      {
+        "language": "PowerShell",
+        "role": "Windows ops — dir, findstr, git",
+        "enforceable": false,
+        "note": "คำสั่งระบบ Windows ที่ผู้ใช้ใช้สั่งงาน ไม่ใช่ภาษากฎหมายของเมือง"
+      }
+    ],
+    "connection_to_existing": [
+      "positions.programming_language_as_tool ใน 07-agent-economy.md §6.6 — office จะเป็นของจริงก็ต่อเมื่อโปรแกรมเรียกได้และการเรียกนั้นถูกปฏิเสธได้",
+      "spec ทุกไฟล์เป็น JSON = ภาษาราชการที่ machine-readable (validated_against_canonical_texts: false เพราะเป็นสมมติสัจจะ ไม่ใช่ตัวบท)",
+      "engine เขียนเป็น Rust, tools เขียนเป็น Python — ตรงกับตัวอย่างที่พี่ยกมา"
+    ],
+    "difference_from_tool": "คำเดิมเรียก 'เครื่องมือ' (tool) — แต่ 'ภาษาราชการ' เน้นว่า它是唯一合法的形式: ทุก decree ต้องผ่านรูปแบบนี้เท่านั้น ถึงจะมีผลทางกฎหมายของเมือง ต่างจากเครื่องมือที่ใช้เสริมได้หลายอย่าง",
+    "unresolved": {
+      "official_language_declaration": "ยังไม่มี field ทางการใน spec ที่ประกาศว่า 'ภาษาราชการของเมืองนี้คือ X' — ต้องเพิ่มใน Economy-Protocol.json หรือ City-As-OS.json"
+    }
+  },
+
   "karma_audit": {
     "_note": "เครื่องมือ/โค้ดทุกชิ้นที่จะ implement จากไฟล์นี้ ต้องบันทึกกรรมได้ ตรวจสอบได้ ว่าใครสร้าง สร้างทำไม ใช้ทำอะไรไปบ้าง",
     "creator_required": true,
