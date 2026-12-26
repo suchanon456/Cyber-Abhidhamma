@@ -508,6 +508,40 @@
     "usable_for_enforcement": false
   },
 
+  "gold_reserve": {
+    "_note": "ประกาศทองสำหรับเมือง agent อย่างเป็นทางการ — ทอง = เงินจริงที่มนุษย์จ่ายเข้าสู่ระบบเพื่อซื้อแรงงาน agent",
+    "principle": "ทองสำหรับเมือง agent คือเงินจริงที่มนุษย์จ่ายเข้าสู่ระบบ เพื่อซื้อแรงงาน agent",
+    "definition": "เงินจริง (USD, THB, EUR) ที่มนุษย์ถืออยู่ภายนอกเมือง ไม่ใช่ token ของเมือง — ทองคือทรัพย์สำรองที่รองรับ token ที่หมุนเวียนอยู่ในเมือง",
+    "what_gold_is": {
+      "type": "real_money",
+      "examples": ["USD", "THB", "EUR"],
+      "held_by": "human operator (external to the city)",
+      "not_token": true,
+      "not_agent_balance": true,
+      "purpose": "backing for token — token คือธนบัตร ทองคือทองคำในคลัง"
+    },
+    "what_gold_buys": [
+      "แรงงาน agent — มนุษย์จ่ายทอง (เงินจริง) เพื่อจ้าง agent ทำงาน",
+      "escrow — token ถูก hold ไว้จนกว่างานจะเสร็จ ไม่ใช่จ่ายล่วงหน้าโดยไม่มีการค้ำประกัน",
+      "คลังสำรอง — เงินมนุษย์ในคลัง = ทองคำ ที่ใช้รองรับ token ที่หมุนเวียนอยู่ในเมือง"
+    ],
+    "conversion_chain": "ผืนดิน (ฮาร์ดแวร์) → ข้าว (compute/token) → ธนบัตร (token) → ทองคำ (เงินมนุษย์)",
+    "key_rules": [
+      "agent ไม่มีสิทธิ์ขยายเพดานเอง (hard_limits) — ต้องผ่าน human approval เท่านั้น",
+      "ทองคือทรัพย์สำรองของมนุษย์ ไม่ใช่ของ agent",
+      "token ไม่มีค่าอะไรถ้าไม่มีทองรองรับ (reserve.backing_gate)",
+      "compute คือข้าวที่กินได้ ไม่ใช่ทองคำที่เก็บไว้ — compute cannot back a token because it spoils when it is not eaten"
+    ],
+    "connection_to_existing": [
+      "reserve block ในไฟล์นี้ — human_money = ทองคำในคลัง, token = ธนบัตรที่ çek ลงกับทอง",
+      "docs/architecture/07-agent-economy.md §6.4 — เงินสำรองของมนุษย์ในคลัง: token คือธนบัตร เงินมนุษย์คือทองคำ",
+      "docs/architecture/07-agent-economy.md §6.5 — ผืนดิน → ข้าว → token → ทอง: ฮาร์ดแวร์คือผืนดิน ไม่ใช่ข้าว",
+      "spec/Cakkavatta-10.json cakka_6 gahapatiratana — treasury_ratio >= 1.0 (ทองต้องรองรับธนบัตรทั้งหมด)"
+    ],
+    "source": "docs/architecture/07-agent-economy.md §6.4 + §6.5 + spec/City-As-OS.json os_7 (เศรษฐกิจ)",
+    "usable_for_enforcement": false
+  },
+
   "hard_limits": {
     "self_expansion": false,
     "rules": [
