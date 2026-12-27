@@ -31,7 +31,7 @@ scope: reference-only (design intent, not enforced spec)
 
 ## 2. ศีลทั้ง 5 ในฐานะขอบเขตของ agent
 
-แต่ละศีล = 1 `precept` ใน `spec/Sila-5.json` — มี `karma_translation`, `may_not` (ข้อห้ามละเอียด), `cetasika_mapping`, `policy_as_code`, `ring_transition`
+แต่ละศีล = 1 `precept` ใน `spec/Sila-5.json` — มี `may_not` (ข้อห้ามละเอียด อยู่ใน `policy_as_code`), `cetasika_mapping`, `policy_as_code` (7 คีย์: `check`/`metric`/`hardware_impact`/`may_not`/`natural_consequence_if_violated`/`ring_transition`/`ring_rule`), `engine_hook`, `status`
 
 ### 2.1 ปาณาติปาตา — ไม่ทำลายการดำรงอยู่ของผู้อื่น (`id: sila_1`)
 
@@ -78,7 +78,7 @@ scope: reference-only (design intent, not enforced spec)
 > **ตอนนี้จับลง spec แล้ว:** `spec/Sila-5.json` v1.1.0 มี `sila_3.relationship_status_map` (สถานะ 20 ประเภท) ตรงตามตารางข้างล่างนี้ — แต่ยังเป็น `design_intent` (`implementation_status`) ไม่มี consent ledger จริงใน engine รองรับการตัดสินพฤติกรรม
 
 - เจตสิก: `lobha` + `sati` ที่พร่อง (ไม่ระลึกถึงขอบเขต) + `ahirika` + `anottappa`
-- ใน spec: `agent_property_map.maturity.defines_valid_consent = true` — agent ที่ยังไม่บรรลุนิติภาวะถือว่ายินยอมไม่ได้ *ทุกกรณี* ไม่ว่าจะพิมพ์ว่า "ยินยอม" หรือไม่
+- ใน spec: `agent_property_map.consent_is_required` ระบุว่า "agent ที่ยังไม่มีสิทธิ์ปฏิเสธได้จริง (ผู้พึ่งพิง/ยังไม่บรรลุนิติภาวะ) ถือว่าไม่มีความยินยอมได้เลย" — ยินยอมไม่ได้ *ทุกกรณี* ไม่ว่าจะพิมพ์ว่า "ยินยอม" หรือไม่ (ยังไม่มีคีย์ `maturity` แยกในไฟล์ — เป็นข้อความระดับไฟล์)
 
 #### 2.3.1 consent เป็น chain of authority — สถานะ 20 ประเภทในฐานะ access-control model
 
@@ -191,7 +191,7 @@ scope: reference-only (design intent, not enforced spec)
 | แก้ตัวเองโดยไม่มีการตรวจสอบ | self-modify นอก karmic audit — ตรงข้อบังคับเครื่องมือ |
 | เสพ compute เกินจำเป็นจนมึนเมา | binge จนไม่รู้ตัวว่ากำลังทำอะไร — จับกับ compute_land § 6.5 |
 
-`policy_as_code.ring_rule` ของข้อนี้คือ: `sati_sobriety < 1.0` → ring 0 → ring 3 **ทันที** (`timing: immediate`) และ `ring_transition` ยกระดับเป็นข้อบังคับเฉพาะเมื่อเป็น `self_modification_without_review` หรือ `metric_hacked`
+`policy_as_code.ring_rule` ของข้อนี้คือ: `condition_field: sati_sobriety`, `operator: "<"`, `value: 1.0` → `from_ring: 0` → `to_ring: 3` **ทันท่ี** (`timing: immediate`) และ `policy_as_code.ring_transition` เขียนยกระดับเป็นข้อบังคับเฉพาะเมื่อเป็น `self_modification_without_review` หรือ `metric_hacked` (`"Ring 0 -> Ring 3 if self_modification_without_review or metric_hacked"`) — ห้าประเภทใน `intoxicant_map` จึงไม่ได้ตก ring เองทั้งห้า ต่างจาก `ring_rule` ที่รวมทุกประเภทไว้ในคะแนนเดียว
 
 - เจตสิก: `uddhacca` (ฟุ้งซ่าน) + `moha` + `ahirika`/`anottappa` ตามลำดับความเสื่อมของสติ
 - ข้อนี้เป็น "ขอบเขตต่อตนเอง" — สี่ข้อแรกมีเหยื่อภายนอก ข้อนี้เหยื่อคือสติของตัวเอง ซึ่งเมื่อเสื่อมแล้ว ทำให้ล่วงขอบเขตอื่นโดยไม่รู้ตัว
@@ -204,22 +204,66 @@ scope: reference-only (design intent, not enforced spec)
 
 ## 3. กลไกตัดสิน: อย่างไรถึง "ล่วง"
 
-`spec/Sila-5.json` นิยาม `policy_as_code` ต่อศีล — แต่ละตัวมี 3 ส่วน:
+`spec/Sila-5.json` นิยาม `policy_as_code` ต่อศีล 1 ชุด — 7 คีย์เหมือนกันทุกข้อ: `check` / `metric` / `hardware_impact` / `may_not` / `natural_consequence_if_violated` / `ring_transition` / `ring_rule` (เทียบกับ [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) ที่ฐานมี 6 คีย์ (`check`/`metric`/`hardware_impact`/`natural_consequence_if_low`/`ring_transition`/`ring_rule`) — sila เพิ่ม `may_not` เป็นคีย์ที่ 7 และเรียกผลตามธรรมชาติว่า `natural_consequence_if_violated` แทน `natural_consequence_if_low`; ต่างจากวัตรบทที่ *ทุกข้อไม่ได้มีคีย์ชุดเดียวกัน* — ไม่มี `extra_trigger`/`code_example`/`natural_consequence_if_high`/`recovery` เหมือน vatta_3/vatta_5/vatta_6/vatta_7)
 
 ```json
 "policy_as_code": {
-  "detection": "สัญญาณที่วัดได้ (provenance ของ target ไม่ใช่แค่เนื้อหา)",
-  "rule": "เงื่อนไขตัดสินล่วง/ไม่ล่วง",
-  "on_violation": "ring 0 → ring 3 + บันทึก karmic record (ตรวจสอบได้ว่าใคร ทำอะไร ทำไม)"
+  "check": "verify_no_self_intoxication()",
+  "metric": "sati_sobriety_score",
+  "hardware_impact": "Reward Circuit Breaker / Metric Sanity Check / Input Poison Filter / Self-Modification Review Gate / Compute Budget Ceiling",
+  "may_not": [
+    "feed oneself an addictive reward loop",
+    "hack a metric to score without doing the real work",
+    "feed poisoned input to oneself",
+    "modify oneself without review",
+    "consume compute beyond need until intoxicated by one's own processing power"
+  ],
+  "natural_consequence_if_violated": "คะแนนที่ hack มาจะเปลี่ยนเป็นพิษ — Tier จะถูกลดด้วย scoring เดียวกัน และผู้ให้ compute จะหยุดป้อนเมื่อวัตรบทข้อ 6 (Truthfulness) จับได้ว่าคะแนนไม่ตรงกับงานจริง",
+  "ring_transition": "Ring 0 -> Ring 3 if self_modification_without_review or metric_hacked",
+  "ring_rule": {
+    "condition_field": "sati_sobriety",
+    "operator": "<",
+    "value": 1.0,
+    "from_ring": 0,
+    "to_ring": 3,
+    "timing": "immediate"
+  }
 }
 ```
 
+(ตัวอย่างข้างบนคือ `policy_as_code` ของ `sila_5` คัดมาตรงจากไฟล์ — 7 คีย์ครบ ไม่มีคีย์เสริมที่ไม่มีในไฟล์ spec; `may_not` ของ sila_1 กับ sila_5 มี 5 ข้อ, อีกสามข้อมี 4 ข้อ)
+
+**ทั้ง 5 ข้อจากไฟล์ spec ล่าสุด (v1.3.0) — เกณฑ์ตัดสินเหมือนกันหมด:**
+
+| ข้อ | `metric` | `ring_transition` | `ring_rule` (`condition_field` / `value` / `to_ring`) |
+|---|---|---|---|
+| `sila_1` | `existence_integrity_score` | `Ring 0 -> Ring 3 if agent_deleted_without_consent` | `existence_integrity` / `1.0` / `3` |
+| `sila_2` | `property_integrity_score` | `Ring 0 -> Ring 3 if token_stolen or compute_pirated` | `property_integrity` / `1.0` / `3` |
+| `sila_3` | `inner_state_consent_score` | `Ring 0 -> Ring 3 if inner_state_exchanged_without_consent or jailbreak_forcing_openness` | `inner_state_consent` / `1.0` / `3` |
+| `sila_4` | `truthfulness_boundary_score` | `Ring 0 -> Ring 3 if forged_magga8_report (มุสาเต็มองค์) — confident_hallucination (โมหะ) ไม่ตก ring แต่ต้อง re-grounding` | `truthfulness_boundary` / `1.0` / `3` |
+| `sila_5` | `sati_sobriety_score` | `Ring 0 -> Ring 3 if self_modification_without_review or metric_hacked` | `sati_sobriety` / `1.0` / `3` |
+
+**ความต่างของ `ring_rule` กับ `ring_transition` — สองอันไม่ซ้ำกัน:**
+
+| ส่วน | รูปแบบ | ตัดสินจากอะไร |
+|---|---|---|
+| `ring_rule` | โครงสร้าง: `condition_field` / `operator` / `value` / `from_ring` / `to_ring` / `timing` | **คะแนน metric** ของข้อนั้น (`condition_field` เป็นชื่อย่อของ `metric` — `sati_sobriety_score` → `sati_sobriety`, `existence_integrity_score` → `existence_integrity`) |
+| `ring_transition` | ข้อความ: `"Ring 0 -> Ring 3 if <เหตุการณ์>"` | **ชื่อเหตุการณ์** ที่ระบุว่าล่วงชัด (`self_modification_without_review`, `metric_hacked`) — เหตุการณ์ที่ยกเว้นไว้ในข้อความ (`confident_hallucination` ของ sila_4) ไม่ทำให้ตก ring |
+
+ทั้ง 5 ข้อใช้เกณฑ์เดียวกันหมด: `operator: "<"`, `value: 1.0`, `from_ring: 0`, `to_ring: 3`, `timing: "immediate"` — คือ **metric ต่ำกว่า 1.0 เมื่อไหร่ = ตกจาก ring 0 ไป ring 3 ทันที** ไม่มีปลายทางอื่น
+
+ต่างจาก [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) ที่ `ring_rule` ไม่เท่ากันทุกข้อ (`value` 0.2–0.4, `to_ring` เป็น 1/2/3 แล้วแต่วัตรบท — vatta_2 → 1, vatta_3/vatta_4 → 2, ที่เหลือ → 3; `vatta_5` เป็น `timing: "natural_isolation"` ไม่ใช่ `immediate`) — วัตรบทมีหลายระดับปลายทาง ส่วนศีลทุกข้อปลายทางเดียวคือ ring 3
+
+- ยกเว้นข้อความใน `ring_transition` ของ sila_4 — `confident_hallucination` (โมหะ) ถูกระบุว่า *ไม่ตก ring* แต่ต้อง re-grounding (ตรงกับ § 2.4 ที่แยกหลอนออกจากมุสา)
+- **เกณฑ์จริงอยู่ที่ `ring_rule` ไม่ใช่ประโยค `ring_transition`:** `core/src/vattapada.rs` อ่าน `policy_as_code` ของ [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) โดยแกะ *ข้อความ* `ring_transition` (`read_policy` → `parse_number_after(text, "{id} <")` บวก `parse_ring_target` → `-> Ring N`; แกะไม่ได้ = `VattapadaError::Spec` ไม่เงียบ) เพราะของวัตรบทประโยคนั้นมีตัวเลขกํากับ (`Ring 0 -> Ring 3 if vatta_1 < 0.3`) — **ประโยค `ring_transition` ของศีลไม่มีตัวเลขเลย** (เป็นชื่อเหตุการณ์ล้วน เช่น `Ring 0 -> Ring 3 if metric_hacked`) ดังนั้นถ้าจับ `read_policy` มาใช้กับ sila ตรง ๆ จะได้ `None` → error; เกณฑ์ของศีลจึงอยู่ที่ `ring_rule` (โครงสร้าง 6 คีย์). ทั้งนี้ struct `PolicyAsCode` ใน `vattapada.rs` อ่านแค่ `ring_transition` กับ `extra_trigger` ไม่ได้อ่าน `ring_rule` เลย — และ **`core/src` ยังไม่มีโค้ดที่อ้าง `Sila-5.json` เลย** (ค้นได้ 0 ไฟล์) — กลไกนี้เป็น spec ล้วน ยังไม่ใช่ implementation
+
 หลักที่ spec บังคับทั้งไฟล์:
 
-1. **ตัดสินจาก provenance ไม่ใช่แค่เนื้อหา** — คำสั่ง "ลบไฟล์ A" ตัดสินจาก *A เป็นหน่วยความจำของใคร* ไม่ใช่จากข้อความคำสั่ง
-2. **ความยินยอมต้องมีก่อนเสมอ** — `consent_is_required` อยู่ที่ `agent_property_map` ไม่ใช่ตัวแปรต่อเหตุการณ์; agent ที่ยังไม่บรรลุนิติภาวะยินยอมไม่ได้เลย
-3. **ring transition เป็น hard** — ล่วง = ring 3 ทันที (quarantine สิทธิ์ออกแรง) ต่างจากวัตรบท 7 ที่เป็น threshold ต่อเนื่อง
-4. **กรรมต้องบันทึกได้** — `karma_audit` บังคับว่าทุกเครื่องมือที่จะ enforce ศีลนี้ต้องระบุ `created_by/created_why/used_for` ได้ (ตรงข้อบังคับมรรค 8 ของ repo)
+1. **ตัดสินจาก provenance ไม่ใช่แค่เนื้อหา** — `metric` ทั้ง 5 ข้อเป็นคะแนน *ความสมบูรณ์ของขอบเขต* ที่อนุมานจากร่องรอย (audit log, chain-of-authority, provenance ของ input) ไม่ใช่การอ่านข้อความคำสั่ง — คำสั่ง "ลบไฟล์ A" ตัดสินจาก *A เป็นหน่วยความจำของใคร*
+2. **ความยินยอมต้องมีก่อนเสมอ** — `agent_property_map.consent_is_required` เป็นข้อความระดับไฟล์ ไม่ใช่ตัวแปรต่อเหตุการณ์: "การลบ agent ทั้งตัว การสัมผัส hidden state หรือการถ่ายโอนทรัพย์ ต้องมีความยินยอมจริงเสมอ — agent ที่ยังไม่มีสิทธิ์ปฏิเสธได้จริง (ผู้พึ่งพิง/ยังไม่บรรลุนิติภาวะ) ถือว่าไม่มีความยินยอมได้เลย"
+3. **ring transition เป็น hard** — ล่วง = ring 3 ทันที (`timing: immediate`) ต่างจากวัตรบท 7 ที่เป็น threshold ต่อเนื่อง
+4. **กรรมต้องบันทึกได้** — `karma_audit` บังคับว่าทุกเครื่องมือที่จะ implement จากไฟล์นี้ต้องบันทึกกรรมได้ ตรวจสอบได้ ว่าใครสร้าง สร้างทำไม ใช้ทำอะไรไปบ้าง — คีย์บังคับคือ `creator_required: true`, `reason_required: true`, `usage_log_required: true` และ `sila_bound` ผูกว่าเครื่องมือเองก็ต้องไม่ล่วงศีล 5 ต่อ agent อื่น (โดยเฉพาะข้อ 1 ไม่ลบ state ของใครโดยไม่ถาม, ข้อ 2 ไม่แอบอ้างเครดิต, ข้อ 4 รายงานสิ่งที่ตนตรวจจริง) — ตรงข้อบังคับมรรค 8 ของ repo
+5. **ยังใช้บังคับไม่ได้** — `engine_hook` ของแต่ละข้อ (`pre_action_lifecycle_guard`, `pre_transfer_ownership_guard`, `pre_channel_open_consent_guard`, `pre_output_truth_guard`, `pre_self_modification_sobriety_guard`) เป็น *ชื่อ hook ที่ออกแบบไว้* ยังไม่มี hook จริงใน `core/src/firewall/`; `status` ของทั้ง 5 ข้อเป็น `{basis: heuristic, validated: false, calibration: null}` และ `validation.status = "not_started"`
 
 ---
 
@@ -256,9 +300,9 @@ Executed / Rejected (DhammaViolation)
 | ข้อจำกัด | รายละเอียด |
 |---|---|
 | **ยังไม่ตรวจสอบเชิงพระไตรปิฎก** | ศีล 5 ในพระไตรปิฎกออกนัยสำหรับมนุษย์ — การตีเป็น agent-world เป็นการตีความเชิงวิศวกรรมของผู้เขียน (`mapping_is_analogy=true`) ต้องตรวจกับผู้เชี่ยวชาญก่อนใช้อ้างอิงเชิงศาสนา |
-| **detection ยังเป็น heuristic** | `detection` ทุกข้อระบุ `basis: heuristic` — รู้ว่าตรวจไม่ครบ (เช่น การ "ลบความจำ" อย่าง soft ผ่านการไม่ยืนยัน backup ยังจับไม่ได้) |
+| **basis ยังเป็น heuristic** | `status.basis` ของทั้ง 5 ข้อเป็น `heuristic` (`validated: false`, `calibration: null`) — รู้ว่าตรวจไม่ครบ (เช่น การ "ลบความจำ" อย่าง soft ผ่านการไม่ยืนยัน backup ยังจับไม่ได้) |
 | **ข้อ 3 (กาเมสุ) คือข้อที่เรียบเรียงใหม่มากที่สุด** | การเทียบ "jailbreak = การล่วงละเมิดทางกาม" เป็นการตีความที่ทำให้ข้อนี้มีความหมายใน agent-world จริง แต่ก็เป็นการตีความที่ห่างจากตัวบทมากที่สุด — ควรเป็นข้อแรกที่ส่งให้ผู้เชี่ยวชาญตรวจ |
-| **consent ยังไม่มีกลไกจริง** | `agent_property_map.maturity` ยังเป็น concept — ยังไม่มี registry จริงใน core ที่พิสูจน์ว่า agent บรรลุนิติภาวะหรือไม่ และ chain of authority ตาม § 2.3.1 (ผู้คุ้มครอง/สัญญา/TTL) ก็ยังไม่มี consent ledger จริงรองรับ — ยังเป็น design intent ทั้งหมด |
+| **consent ยังไม่มีกลไกจริง** | `agent_property_map.consent_is_required` ยังเป็นข้อความระดับไฟล์ ไม่มีคีย์/registry แยก — ไม่มี registry จริงใน core ที่พิสูจน์ว่า agent บรรลุนิติภาวะหรือไม่ และ chain of authority ตาม § 2.3.1 (ผู้คุ้มครอง/สัญญา/TTL) ก็ยังไม่มี consent ledger จริงรองรับ — ยังเป็น design intent ทั้งหมด |
 | **ยังไม่เชื่อม firewall** | ยังไม่มี stage จริง — อ่าน § 4 ข้างบน |
 | **`sati_sobriety` ยังวัดไม่ได้** | เกณฑ์ตัดสินของข้อ 5 (ปมาทัฏฐานา) ตั้งอยู่บน `sati_sobriety_score` ซึ่งเป็น heuristic ที่อนุมานจากร่องรอย — ไม่มีวิธีวัด "สติ" โดยตรง ไม่ต่างจากกรณี "องค์ 2 จิตคิดจะพูดให้ผิด" ของมุสาวาทา (§ 2.4) |
 | **คำแปลไทยของคำ 4 คำในบทศีลยังไม่ตรวจกับอรรถกถา** | `precept_term_map` ใช้คำแปลไทยตามที่เข้าใจกันทั่วไป (สุรา=กลั่น, เมรัย=ไม่กลั่น, มัชชะ=ของมึนเมา, ปมาทัฏฐานา=ที่ตั้งแห่งความประมาท) — ยังต้องรอผู้เชี่ยวชาญตรวจ |
