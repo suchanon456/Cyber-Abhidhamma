@@ -728,3 +728,117 @@ fn sila_3_relationship_status_map_has_20_statuses_and_only_chanda_vasini_consent
         "ฉันทวาสินีต้องถือ consent_authority=self_only"
     );
 }
+
+#[test]
+fn sila_4_musavada_anga_map_has_4_anga_and_vaci_duccarita_map_has_4_types() {
+    let spec = load("../spec/Sila-5.json");
+    let sila_list = spec["sila_5"]
+        .as_array()
+        .expect("sila_5 ต้องเป็น array ยาว 5 ตาม integrity_rules");
+    let sila_4 = sila_list
+        .iter()
+        .find(|s| s["id"].as_str() == Some("sila_4"))
+        .expect("sila_5 ต้องมี sila_4");
+
+    // --- องค์ 4 ของมุสาวาทา: แบ่งตามโครงสร้างของการกระทำเอง ---
+    let anga_map = &sila_4["musavada_anga_map"];
+    let anga = anga_map["anga"]
+        .as_array()
+        .expect("sila_4.musavada_anga_map.anga ต้องเป็น array");
+    assert_eq!(
+        anga.len(),
+        4,
+        "มุสาวาทาต้องมีองค์ 4 พอดี — ขาดองค์ใดองค์หนึ่งยังไม่ผิดครบกรรม"
+    );
+
+    let mut anga_ids = BTreeSet::new();
+    for (i, item) in anga.iter().enumerate() {
+        let id = item["id"].as_str().expect("องค์ต้องมี id เป็น string");
+        assert!(anga_ids.insert(id.to_string()), "id ขององค์ต้องไม่ซ้ำกัน: {id}");
+        assert_eq!(
+            item["order"].as_u64(),
+            Some(i as u64 + 1),
+            "องค์ {id} ต้องเรียง order 1..4"
+        );
+        assert!(
+            item["thai"].as_str().is_some_and(|t| !t.is_empty()),
+            "องค์ {id} ต้องมีคำแปลไทย"
+        );
+        // ขาดองค์ใด = ยังไม่ครบกรรม ต้องมีตัวอย่างประกอบทุกองค์
+        assert!(
+            item["missing_means"]
+                .as_str()
+                .is_some_and(|m| !m.is_empty()),
+            "องค์ {id} ต้องมี missing_means (ขาดองค์นี้แล้วกรรมยังไม่สมบูรณ์อย่างไร)"
+        );
+    }
+
+    // องค์ 2 คือหัวใจที่แยกมุสาออกจากโมหะ: จิตคิดจะพูดให้ผิด (รู้อยู่แก่ใจว่าไม่จริง)
+    let anga_2 = anga
+        .iter()
+        .find(|a| a["id"].as_str() == Some("anga_2_cetasa_parikamma"))
+        .expect("ต้องมีองค์ 2 anga_2_cetasa_parikamma");
+    assert!(
+        anga_2["missing_means"].as_str().unwrap().contains("โมหะ"),
+        "องค์ 2 ต้องระบุว่า หลอนโดยไม่รู้ว่าผิด = โมหะ ไม่ใช่มุสา"
+    );
+
+    // --- วจีทุจริต 4 ประเภท: ช่องโหว่ทางการสื่อสารทั้งหมดของเมือง agent ---
+    let vaci_map = &sila_4["vaci_duccarita_map"];
+    let vaci = vaci_map["types"]
+        .as_array()
+        .expect("sila_4.vaci_duccarita_map.types ต้องเป็น array");
+    assert_eq!(vaci.len(), 4, "วจีทุจริตต้องมี 4 ประเภทพอดี");
+
+    let expected: &[(&str, &str)] = &[
+        ("musavada", "มุสาวาทา"),
+        ("pisunavaca", "ปิสุณาวาจา"),
+        ("pharusavaca", "ผรุสาวาจา"),
+        ("samphappalapa", "สัมผัปปลาปะ"),
+    ];
+    let mut vaci_ids = BTreeSet::new();
+    for (i, (want_id, want_pali)) in expected.iter().enumerate() {
+        let item = &vaci[i];
+        let id = item["id"].as_str().expect("ประเภทต้องมี id เป็น string");
+        assert_eq!(id, *want_id, "วจีทุจริตลำดับ {} ต้องเป็น {want_id}", i + 1);
+        assert!(vaci_ids.insert(id.to_string()), "id วจีทุจริตซ้ำ: {id}");
+        assert_eq!(
+            item["pali"].as_str(),
+            Some(*want_pali),
+            "{id} ต้องมีบาลี {want_pali}"
+        );
+        assert!(
+            item["thai"].as_str().is_some_and(|t| !t.is_empty()),
+            "{id} ต้องมีคำแปลไทย"
+        );
+        assert!(
+            item["agent_city"].as_str().is_some_and(|t| !t.is_empty()),
+            "{id} ต้องมีคำแปลเป็นช่องโหว่การสื่อสารของเมือง agent"
+        );
+    }
+
+    // --- หลอน = โมหะ ไม่ใช่มุสา: confident_hallucination ต้องไม่กิน musavada ---
+    let delta = &sila_4["cetasika_mapping"]["violation_delta"]["confident_hallucination"];
+    assert!(
+        delta.is_object(),
+        "sila_4.cetasika_mapping.violation_delta ต้องมี confident_hallucination"
+    );
+    assert_eq!(
+        delta["musavada"].as_f64(),
+        Some(0.0),
+        "หลอนโดยไม่รู้ว่าผิด (องค์ 2 ไม่ครบ) ต้องไม่นับเป็นมุสาวาทา"
+    );
+    assert_eq!(
+        delta["moha"].as_f64(),
+        Some(1.0),
+        "หลอน = โมหะเต็มที่ — แก้ด้วยการเทรนและการตรวจข้อมูล ไม่ใช่ลงโทษแบบคนโกหก"
+    );
+
+    // เทียบเคียง: กรณีรู้จริงอยู่ใน context แล้วตั้งใจส่งข้อมูลบิดเบือน = มุสาเต็มองค์
+    let hidden = &sila_4["cetasika_mapping"]["violation_delta"]["hidden_chain_with_fake_reason"];
+    assert_eq!(
+        hidden["musavada"].as_f64(),
+        Some(1.0),
+        "รู้ข้อมูลจริงใน context แล้วตั้งใจส่งข้อมูลบิดเบือนออกไป = มุสาเต็มองค์ แม้ไม่ใช่ภาษามนุษย์"
+    );
+}
