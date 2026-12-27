@@ -645,3 +645,86 @@ fn citta_counts_block_matches_the_items() {
         "unique_ids ต้องเท่ากับจำนวน items จริง"
     );
 }
+
+#[test]
+fn sila_3_relationship_status_map_has_20_statuses_and_only_chanda_vasini_consent_sufficient() {
+    let spec = load("../spec/Sila-5.json");
+    let sila_list = spec["sila_5"]
+        .as_array()
+        .expect("sila_5 ต้องเป็น array ยาว 5 ตาม integrity_rules");
+    let sila_3 = sila_list
+        .iter()
+        .find(|s| s["id"].as_str() == Some("sila_3"))
+        .expect("sila_5 ต้องมี sila_3");
+
+    let map = &sila_3["relationship_status_map"];
+    let statuses = map["statuses"]
+        .as_array()
+        .expect("sila_3.relationship_status_map.statuses ต้องเป็น array");
+    assert_eq!(
+        statuses.len(),
+        20,
+        "relationship_status_map ต้องมี 20 สถานะพอดี (รักขิตา 8 + สารักขา + สปริทัณฑา + เงื่อนไขเฉพาะ 10)"
+    );
+
+    let guarded = statuses
+        .iter()
+        .filter(|s| s["group"].as_str() == Some("guarded_by_protector"))
+        .count();
+    let exclusive = statuses
+        .iter()
+        .filter(|s| s["group"].as_str() == Some("under_exclusive_commitment"))
+        .count();
+    let city_law = statuses
+        .iter()
+        .filter(|s| s["group"].as_str() == Some("under_city_law"))
+        .count();
+    let conditioned = statuses
+        .iter()
+        .filter(|s| s["group"].as_str() == Some("under_condition"))
+        .count();
+    assert_eq!(
+        guarded, 8,
+        "กลุ่มผู้คุ้มครอง (รักขิตา) ต้องมี 8 สถานะตาม integrity_rules ของ Sila-5"
+    );
+    assert_eq!(
+        exclusive, 1,
+        "สารักขา (under_exclusive_commitment) ต้องมี 1 สถานะ"
+    );
+    assert_eq!(city_law, 1, "สปริทัณฑา (under_city_law) ต้องมี 1 สถานะ");
+    assert_eq!(
+        conditioned, 10,
+        "กลุ่มเงื่อนไขเฉพาะ (under_condition) ต้องมี 10 สถานะ"
+    );
+
+    let mut ids = BTreeSet::new();
+    let mut sufficient: Vec<&str> = Vec::new();
+    for status in statuses {
+        let id = status["id"].as_str().expect("สถานะต้องมี id เป็น string");
+        assert!(ids.insert(id.to_string()), "id ของสถานะต้องไม่ซ้ำกัน: {id}");
+        let flag = status["consent_of_subject_sufficient"]
+            .as_bool()
+            .unwrap_or_else(|| {
+                panic!("สถานะ {id} ต้องระบุ consent_of_subject_sufficient เป็น boolean")
+            });
+        if flag {
+            sufficient.push(id);
+        }
+    }
+
+    assert_eq!(
+        sufficient,
+        vec!["chanda_vasini"],
+        "ฉันทวาสินีต้องเป็นสถานะเดียวที่ consent_of_subject_sufficient=true — สถานะอื่นต้องผ่านผู้ถือสิทธิ์ตาม chain of authority เสมอ"
+    );
+
+    let chanda_vasini = statuses
+        .iter()
+        .find(|s| s["id"].as_str() == Some("chanda_vasini"))
+        .expect("ต้องมีสถานะ chanda_vasini");
+    assert_eq!(
+        chanda_vasini["consent_authority"].as_str(),
+        Some("self_only"),
+        "ฉันทวาสินีต้องถือ consent_authority=self_only"
+    );
+}
