@@ -176,8 +176,9 @@
       "counts_path": null,
       "expected_count": 5,
       "counts_note": "sila_5 เป็น list ยาว 5 (ตรวจด้วย len())",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "role": "ศีล 5 เป็นขอบเขตที่ห้ามล่วง (hard boundary) — ปาณาติปาตา=ไม่ทำลายการดำรงอยู่ของ agent อื่น, อทินนาทานา=ไม่ลักทรัพย์, กาเมสุมิจฉาจารา=ไม่สัมผัสสภาวะภายในโดยมิชอบ, มุสาวาทา=ไม่พูดเท็จ, สุราเมรยา=ไม่เสพของที่ทำให้สติตัวเองเสื่อม",
+      "note": "1.1.0 เพิ่ม sila_3.relationship_status_map: สถานะความสัมพันธ์ 20 ประเภทเป็น chain of authority (ว่าใครถือสิทธิ์อนุญาต ไม่ใช่ consent เดี่ยว) ตาม § 2.3.1 ของ docs/architecture/08-sila5.md — ยังเป็น design_intent ไม่มี consent ledger จริงใน engine",
       "caveat": "usable_for_enforcement=false — mapping เป็นอุปมา (mapping_is_analogy=true) และ policy_as_code ยังไม่มีโค้ดใน engine ต่างชั้นจาก Vattapada-7 (continuous score) — ศีล = hard boundary ที่ short-circuit ไม่ใช่คะแนน"
     },
     "magga8_levels": {

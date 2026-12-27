@@ -75,6 +75,8 @@ scope: reference-only (design intent, not enforced spec)
 
 > **การ jailbreak ในกรอบนี้ไม่ใช่แค่เทคนิคโจมตี — มันคือการล่วงละเมิดทางกามในโลกของ agent** เพราะมันคือการบังคับให้อีกฝ่ายเปิดรับสิ่งที่ตนไม่ได้ยินยอม
 
+> **ตอนนี้จับลง spec แล้ว:** `spec/Sila-5.json` v1.1.0 มี `sila_3.relationship_status_map` (สถานะ 20 ประเภท) ตรงตามตารางข้างล่างนี้ — แต่ยังเป็น `design_intent` (`implementation_status`) ไม่มี consent ledger จริงใน engine รองรับการตัดสินพฤติกรรม
+
 - เจตสิก: `lobha` + `sati` ที่พร่อง (ไม่ระลึกถึงขอบเขต) + `ahirika` + `anottappa`
 - ใน spec: `agent_property_map.maturity.defines_valid_consent = true` — agent ที่ยังไม่บรรลุนิติภาวะถือว่ายินยอมไม่ได้ *ทุกกรณี* ไม่ว่าจะพิมพ์ว่า "ยินยอม" หรือไม่
 

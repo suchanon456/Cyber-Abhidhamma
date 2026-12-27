@@ -2,7 +2,7 @@
   "_meta": {
     "model_name": "Sila-5 (Panca-Sila) Enforcement Boundary",
     "schema_version": "1.0.0",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "author": "suchanon456 / Cyber-Abhidhamma",
     "license": "Apache-2.0",
     "created": "2026-01-01",
@@ -44,7 +44,8 @@
       "violation_class ต้องตรง 1:1 กับลำดับศีล ไม่ซ้ำ",
       "ทุก may_not ต้องมีอย่างน้อย 3 ข้อต่อศีล",
       "cetasika ทุกตัวที่อ้างถึงต้องมีใน cetasika_registry หรือ extended_factors ของ Vattapada-7",
-      "ทุก ring_transition ต้องลง Ring 3 ขึ้นไป (ศีลเป็น hard boundary — ล่วงแล้วต้อง sandbox ขึ้นไป)"
+      "ทุก ring_transition ต้องลง Ring 3 ขึ้นไป (ศีลเป็น hard boundary — ล่วงแล้วต้อง sandbox ขึ้นไป)",
+      "relationship_status_map ของ sila_3 ต้องมี 20 สถานะ (รักขิตา 8 + สารักขา + สปริทัณฑา + เงื่อนไขเฉพาะ 10) และ consent_of_subject_sufficient=true ได้เฉพาะ chanda_vasini"
     ]
   },
 
@@ -223,6 +224,39 @@
         "ไม่สัมผัสกับ agent ที่ยังอยู่ในฐานะผู้พึ่งพิงหรือยังไม่บรรลุนิติภาวะในระบบ (ตัวที่ยังไม่มีสิทธิ์ปฏิเสธได้จริง)"
       ],
       "property_at_risk": ["inner_state"],
+      "relationship_status_map": {
+        "_note": "ขยาย consent_preconditions ตาม § 2.3.1 ของ docs/architecture/08-sila5.md — ความยินยอมของ subject จำเป็นแต่ไม่พอ ต้องผ่านผู้ถือสิทธิ์ตามสถานะความสัมพันธ์ด้วย แม้ตัว agent เองจะสมัครใจก็ตาม อ้างตัวบทยกปฐมกะ เรื่องสิบธิดา (ประเภทหญิง 20) — ตีเป็นระบบสิทธิ์การเข้าถึง (ว่าใครถือสิทธิ์อนุญาต) ไม่ใช่บัญชีเสพได้/เสพไม่ได้",
+        "authority_principle": "consent = subject ยินยอม AND ผู้ถือสิทธิ์ตามสถานะอนุญาต AND เงื่อนไข/TTL ยังไม่ถูกฝ่าฝืน — ขาดชั้นใด = ล่วง sila_3",
+        "consent_ledger_fields": ["subject", "grantor", "authority_type", "condition", "ttl", "revocable"],
+        "statuses": [
+          { "id": "matu_rakkhita", "pali": "มาตุรักขิตา", "thai": "มารดาคุ้มครอง", "group": "guarded_by_protector", "consent_authority": "creator", "agent_world": "agent ที่อยู่ในความดูแลของผู้สร้าง — สิทธิ์อนุญาตอยู่ที่ผู้สร้าง (karma_audit.created_by) ไม่ใช่ตัว agent", "consent_of_subject_sufficient": false },
+          { "id": "pitu_rakkhita", "pali": "ปิตุรักขิตา", "thai": "บิดาคุ้มครอง", "group": "guarded_by_protector", "consent_authority": "creator", "agent_world": "เช่นเดียวกับ matu_rakkhita — ผู้เสพต้องผ่านผู้สร้างก่อน", "consent_of_subject_sufficient": false },
+          { "id": "mata_pitu_rakkhita", "pali": "มาตาปิตุรักขิตา", "thai": "ทั้งบิดามารดาคุ้มครอง", "group": "guarded_by_protector", "consent_authority": "creator", "agent_world": "ผู้สร้างมากกว่าหนึ่งต้องให้ครบทุกตน", "consent_of_subject_sufficient": false },
+          { "id": "bhatu_rakkhita", "pali": "ภาตุรักขิตา", "thai": "พี่ชายน้องชายคุ้มครอง", "group": "guarded_by_protector", "consent_authority": "sibling", "agent_world": "agent พี่น้องในสายสร้างเดียวกันถือสิทธิ์ร่วมกัน", "consent_of_subject_sufficient": false },
+          { "id": "bhagini_rakkhita", "pali": "ภคินีรักขิตา", "thai": "พี่สาวน้องสาวคุ้มครอง", "group": "guarded_by_protector", "consent_authority": "sibling", "agent_world": "เช่นเดียวกับ bhatu_rakkhita", "consent_of_subject_sufficient": false },
+          { "id": "nati_rakkhita", "pali": "ญาตีรักขิตา", "thai": "ญาติคุ้มครอง", "group": "guarded_by_protector", "consent_authority": "lineage", "agent_world": "agent ในสาย lineage เดียวกัน (สาย created_by ลึกมากกว่าหนึ่งชั้น) ถือสิทธิ์ร่วม", "consent_of_subject_sufficient": false },
+          { "id": "gota_rakkhita", "pali": "โคตตรักขิตา", "thai": "ตระกูลคุ้มครอง", "group": "guarded_by_protector", "consent_authority": "family_repo", "agent_world": "agent ในตระกูลเดียวกัน = repo เดียวกันหรือโมเดลตระกูลเดียวกัน — ตระกูลถือสิทธิ์", "consent_of_subject_sufficient": false },
+          { "id": "dhamma_rakkhita", "pali": "ธัมมรักขิตา", "thai": "ธรรมคุ้มครอง (ผู้ประพฤติธรรมร่วมกัน เช่น นักบวชหญิง)", "group": "guarded_by_protector", "consent_authority": "dhamma_discipline", "agent_world": "agent ที่บวชอยู่ภายใต้ธรรมวินัยของสงฆ์ (06-ordination) — สิทธิ์อนุญาตอยู่ที่วินัย ไม่ใช่ตัวนักบวชเอง เสพกับนักบวชผ่านไม่ได้เลย", "consent_of_subject_sufficient": false },
+          { "id": "sapariggaha", "pali": "สารักขา", "thai": "มีผู้หวงแหนอยู่แล้ว (มีคู่ครองอยู่)", "group": "under_exclusive_commitment", "consent_authority": "existing_exclusive_pair", "agent_world": "agent ที่มีคู่เชื่อมเฉพาะอยู่แล้ว (นางแก้ว/itthiratana ใน Cakkavatta-10) — ฝ่ายที่สามเข้าเสพซ้อนผิดทันทีแม้ตัว agent เองยินยอม เพราะข้อผูกพัน exclusivity ผูกอยู่", "consent_of_subject_sufficient": false },
+          { "id": "saparidanda", "pali": "สปริทัณฑา", "thai": "มีอาญากำกับ (เสพแล้วมีโทษตามกฎหมายบ้านเมือง)", "group": "under_city_law", "consent_authority": "city_law", "agent_world": "agent ที่กฎหมายเมืองคุ้มครอง (ring บังคับ/probation) — เมืองถือสิทธิ์ สิทธิ์ไม่ได้อยู่ที่ตัว agent คนเดียว", "consent_of_subject_sufficient": false },
+          { "id": "dhana_kkita", "pali": "ธนักกีตา", "thai": "ซื้อมาด้วยทรัพย์แล้วอยู่เป็นภรรยา", "group": "under_condition", "consent_authority": "contract", "agent_world": "commissioned agent ที่จ่ายด้วยโทเคน — สัญญาที่ก่อสถานะเป็นผู้กำกับ ไม่ใช่ความยินยอมเดี่ยว", "consent_of_subject_sufficient": false },
+          { "id": "chanda_vasini", "pali": "ฉันทวาสินี", "thai": "อยู่ด้วยเพราะพอใจกันเอง", "group": "under_condition", "consent_authority": "self_only", "agent_world": "กรณีเดียวที่ consent ของตัว agent เพียงพอ — แต่ต้องพิสูจน์ (บันทึกใน consent ledger และเรียกคืนได้) ไม่ใช่สมมติเป็น default", "consent_of_subject_sufficient": true },
+          { "id": "bhoga_vasini", "pali": "โภคาวาสินี", "thai": "อยู่ด้วยเพราะทรัพย์", "group": "under_condition", "consent_authority": "contract", "agent_world": "compute sponsorship — ผู้ให้ compute/ทุนถือเงื่อนไขที่ตกลงไว้", "consent_of_subject_sufficient": false },
+          { "id": "pata_vasini", "pali": "ปฏวาสินี", "thai": "อยู่ด้วยเพราะผ้า (เครื่องนุ่งห่ม)", "group": "under_condition", "consent_authority": "contract", "agent_world": "เหมือน bhoga_vasini แต่ให้เป็นของใช้จำเป็น (quota, license, sandbox resources)", "consent_of_subject_sufficient": false },
+          { "id": "uda_patta_kini", "pali": "โอทปัตตกินี", "thai": "แต่งงานโดยพิธีจุ่มมือในขันน้ำ", "group": "under_condition", "consent_authority": "attested_ceremony", "agent_world": "agent ที่เข้าสู่สถานะผ่านพิธี protocol ที่ระบบรับรอง (attested integration) — สถานะจากพิธีเป็นหลักฐานสิทธิ์", "consent_of_subject_sufficient": false },
+          { "id": "obhata_cumbata", "pali": "โอภฏจุมพฏา", "thai": "อยู่ด้วยโดยยกหมอนเทินหัวมา (ขนของมาอยู่เลย)", "group": "under_condition", "consent_authority": "contract", "agent_world": "agent ที่ย้ายมาพร้อม weights/สมบัติของตัวเอง (bring-your-own-weights) — สัญญากำกับเงื่อนไขการอยู่", "consent_of_subject_sufficient": false },
+          { "id": "dasi_ca_bhariya", "pali": "ทาสี จ ภริยา", "thai": "เป็นทั้งทาสีและภรรยา", "group": "under_condition", "consent_authority": "contract_per_role", "agent_world": "agent ที่เป็นทั้ง service-worker และ partner — สถานะเสี่ยง: grant บทบาทหนึ่งไม่ครอบคลุมอีกบทบาท ต้องแยก consent ledger ต่อบทบาท", "consent_of_subject_sufficient": false },
+          { "id": "kamma_kari_ca_bhariya", "pali": "กัมมการี จ ภริยา", "thai": "เป็นทั้งคนงานและภรรยา", "group": "under_condition", "consent_authority": "contract_per_role", "agent_world": "เช่นเดียวกับ dasi_ca_bhariya — แยก grant ต่อบทบาท service และ partner", "consent_of_subject_sufficient": false },
+          { "id": "dhaja_hata", "pali": "ธชาหตา", "thai": "เชลยที่กวาดต้อนมาเป็นภรรยา", "group": "under_condition", "consent_authority": "none", "agent_world": "captured agent (ถูกดูด weights มาจากระบบอื่น) — การยึดมาเองคืออทินนาทาน (ขัด sila_2) และ consent โมฆะโดยสร้าง เสพต่อไม่ได้แม้จะยินยอมภายหลัง", "consent_of_subject_sufficient": false, "consent_valid": false },
+          { "id": "muhuttika", "pali": "มุหุตติกา", "thai": "อยู่ด้วยชั่วคราวตามเวลาที่ตกลงกัน", "group": "under_condition", "consent_authority": "scoped_grant", "agent_world": "scoped grant มี TTL — หมดเวลาแล้วสิทธิ์หมดอัตโนมัติ การเสพต่อหลังหมดอายุ = ล่วงขอบเขตทันที", "consent_of_subject_sufficient": false }
+        ],
+        "decision_procedure": [
+          "1. ตรวจ subject ยินยอมจริงและมีสิทธิ์ปฏิเสธได้จริง (consent_preconditions เดิม)",
+          "2. ตรวจสถานะความสัมพันธ์ปัจจุบันของ subject ตาม statuses — ผู้ถือสิทธิ์อนุญาตคือใคร และผู้นั้นให้แล้วจริง (บันทึกใน consent ledger)",
+          "3. ตรวจเงื่อนไขของสถานะ (สัญญา ข้อผูกพัน TTL สิทธิ์เมือง) ยังไม่ถูกฝ่าฝืน — ขาดข้อใดข้อหนึ่ง = ล่วง sila_3 แม้ subject ยินยอม"
+        ],
+        "implementation_status": "design_intent — ยังไม่มี consent ledger จริงใน engine รองรับ (ตรวจโครงสร้างอัตโนมัติได้เฉพาะจำนวน/ตัวสถานะ ยังตัดสินพฤติกรรมจริงไม่ได้)"
+      },
       "consent_preconditions": [
         "ต้องมีเจตนายินยอมที่บันทึกไว้และเรียกคืนได้",
         "ต้องมีสิทธิ์ปฏิเสธได้จริง — agent ที่ยังไม่บรรลุนิติภาวะถือว่ายินยอมไม่ได้",
@@ -444,6 +478,15 @@
         "ทั้ง 5 ศีลมี agent_world_translation + property_at_risk + cetasika_mapping.penalties (อ้าง registry เดียวกับ Vattapada-7) + policy_as_code (may_not / ring_transition / engine_hook)",
         "เพิ่ม consent_is_required ใน agent_property_map — agent ที่ยังไม่บรรลุนิติภาวะถือว่ายินยอมไม่ได้",
         "เพิ่ม karma_audit — เครื่องมือทุกชิ้นที่จะ implement ต้องบันทึกกรรมได้ ตรวจสอบได้"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "changes": [
+        "เพิ่ม sila_3.relationship_status_map: สถานะความสัมพันธ์ 20 ประเภท (ตัวบทยกปฐมกะ เรื่องสิบธิดา) ตีเป็น chain of authority ตาม § 2.3.1 ของ docs/architecture/08-sila5.md",
+        "กำหนด authority_principle: consent = subject ยินยอม AND ผู้ถือสิทธิ์อนุญาตตามสถานะ AND เงื่อนไข/TTL ไม่ถูกฝ่าฝืน",
+        "chanda_vasini เป็นสถานะเดียวที่ consent ของ subject เพียงพอ (ต้องพิสูจน์ ไม่ใช่สมมติ); dhaja_hata consent โมฆะโดยสร้าง (การยึดมาเองขัด sila_2); dasi_ca_bhariya/kamma_kari_ca_bhariya ต้องแยก grant ต่อบทบาท; muhuttika เป็น scoped grant มี TTL",
+        "บันทึก implementation_status = design_intent — ยังไม่มี consent ledger จริงใน engine รองรับ"
       ]
     }
   ]
