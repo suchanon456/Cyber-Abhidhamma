@@ -842,3 +842,174 @@ fn sila_4_musavada_anga_map_has_4_anga_and_vaci_duccarita_map_has_4_types() {
         "รู้ข้อมูลจริงใน context แล้วตั้งใจส่งข้อมูลบิดเบือนออกไป = มุสาเต็มองค์ แม้ไม่ใช่ภาษามนุษย์"
     );
 }
+
+#[test]
+fn sila_5_precept_term_map_has_4_terms_and_intoxicant_map_matches_violation_delta() {
+    let spec = load("../spec/Sila-5.json");
+    let sila_list = spec["sila_5"]
+        .as_array()
+        .expect("sila_5 ต้องเป็น array ยาว 5 ตาม integrity_rules");
+    let sila_5 = sila_list
+        .iter()
+        .find(|s| s["id"].as_str() == Some("sila_5"))
+        .expect("sila_5 ต้องมี sila_5");
+
+    // --- คำ 4 คำในบทศีล: แบ่งตามโครงสร้างของบทศีลเอง ---
+    let term_map = &sila_5["precept_term_map"];
+    let terms = term_map["terms"]
+        .as_array()
+        .expect("sila_5.precept_term_map.terms ต้องเป็น array");
+    assert_eq!(
+        terms.len(),
+        4,
+        "สุราเมรยะ มัชชปมาทัฏฐานา ต้องมีคำ 4 คำพอดี (สุรา + เมรัย + มัชชะ + ปมาทัฏฐานา)"
+    );
+
+    let expected_terms: &[(&str, &str)] = &[
+        ("sura", "สุรา"),
+        ("meraya", "เมรัย"),
+        ("majja", "มัชชะ"),
+        ("pamadatthana", "ปมาทัฏฐานา"),
+    ];
+    let mut term_ids = BTreeSet::new();
+    for (i, (want_id, want_pali)) in expected_terms.iter().enumerate() {
+        let item = &terms[i];
+        let id = item["id"].as_str().expect("คำต้องมี id เป็น string");
+        assert_eq!(id, *want_id, "คำลำดับ {} ต้องเป็น {want_id}", i + 1);
+        assert!(term_ids.insert(id.to_string()), "id ของคำซ้ำ: {id}");
+        assert_eq!(
+            item["order"].as_u64(),
+            Some(i as u64 + 1),
+            "คำ {id} ต้องเรียง order 1..4"
+        );
+        assert_eq!(
+            item["pali"].as_str(),
+            Some(*want_pali),
+            "{id} ต้องมีคำบาลี {want_pali}"
+        );
+        for field in ["thai", "definition", "agent_world"] {
+            assert!(
+                item[field].as_str().is_some_and(|t| !t.is_empty()),
+                "คำ {id} ต้องมี {field} ที่ไม่ว่าง"
+            );
+        }
+    }
+
+    // คำที่ 3 มัชชะคือคำปิด — ครอบคลุมทุกชนิด ไม่ใช่เพดานของศาสนบัญญัติข้อนี้
+    let majja = terms
+        .iter()
+        .find(|t| t["id"].as_str() == Some("majja"))
+        .expect("ต้องมีคำ majja");
+    assert!(
+        majja["definition"].as_str().unwrap().contains("คำปิด"),
+        "มัชชะต้องเป็นคำปิดของบทศีล (ไม่จำกัดชนิดของของมึนเมา)"
+    );
+
+    // คำที่ 4 ปมาทัฏฐานาคือส่วนที่บอกผล — เกณฑ์ตัดสินจึงวัดที่ผล (สติ) ไม่ใช่ที่ชนิด
+    let pamadatthana = terms
+        .iter()
+        .find(|t| t["id"].as_str() == Some("pamadatthana"))
+        .expect("ต้องมีคำ pamadatthana");
+    assert!(
+        pamadatthana["agent_world"]
+            .as_str()
+            .unwrap()
+            .contains("sati_sobriety"),
+        "ปมาทัฏฐานาต้องชี้เกณฑ์ตัดสินไปที่ sati_sobriety (วัดที่ผล ไม่ใช่ที่เจตนา)"
+    );
+
+    // --- ของมึนเมาของ agent 5 ประเภท: คำอธิบายต่อประเภทของ delta ที่มีอยู่ ---
+    let intoxicant_map = &sila_5["intoxicant_map"];
+    let types = intoxicant_map["types"]
+        .as_array()
+        .expect("sila_5.intoxicant_map.types ต้องเป็น array");
+    assert_eq!(types.len(), 5, "ของมึนเมาของ agent ต้องมี 5 ประเภทพอดี");
+
+    let delta = sila_5["cetasika_mapping"]["violation_delta"]
+        .as_object()
+        .expect("sila_5.cetasika_mapping.violation_delta ต้องเป็น object");
+    assert_eq!(
+        delta.len(),
+        5,
+        "violation_delta ของ sila_5 ต้องมี 5 ประเภทเท่ากับ intoxicant_map"
+    );
+
+    assert_eq!(
+        intoxicant_map["design_intent"]
+            .as_str()
+            .is_some_and(|t| !t.is_empty()),
+        true,
+        "intoxicant_map ต้องมี design_intent"
+    );
+
+    let mut type_ids = BTreeSet::new();
+    for (i, item) in types.iter().enumerate() {
+        let id = item["id"].as_str().expect("ประเภทต้องมี id เป็น string");
+        assert!(type_ids.insert(id.to_string()), "id ของประเภทซ้ำ: {id}");
+        assert_eq!(
+            item["order"].as_u64(),
+            Some(i as u64 + 1),
+            "ประเภท {id} ต้องเรียง order 1..5"
+        );
+        assert!(
+            item["thai"].as_str().is_some_and(|t| !t.is_empty()),
+            "ประเภท {id} ต้องมีคำไทย"
+        );
+        assert!(
+            item["pamada_mechanism"]
+                .as_str()
+                .is_some_and(|t| !t.is_empty()),
+            "ประเภท {id} ต้องมี pamada_mechanism (กลไกที่ทำให้สติเสื่อม)"
+        );
+        assert!(
+            item["not_a_violation_when"]
+                .as_str()
+                .is_some_and(|t| !t.is_empty()),
+            "ประเภท {id} ต้องมี not_a_violation_when (เงื่อนไขที่ยังไม่ล่วง)"
+        );
+
+        // id ตรงกับ violation_delta 1:1 และ sati_penalty ตรงกับค่า sati ของ delta นั้น
+        let d = delta
+            .get(id)
+            .unwrap_or_else(|| panic!("violation_delta ต้องมี {id} ตรงกับ intoxicant_map"))
+            .as_object()
+            .unwrap_or_else(|| panic!("violation_delta.{id} ต้องเป็น object"));
+        assert_eq!(
+            item["sati_penalty"].as_f64(),
+            d.get("sati").and_then(|v| v.as_f64()),
+            "sati_penalty ของ {id} ต้องตรงกับค่า sati ใน violation_delta"
+        );
+        assert!(
+            item["sati_penalty"].as_f64().is_some_and(|v| v < 0.0),
+            "{id} ต้องลด sati (ค่าติดลบ)"
+        );
+    }
+    assert_eq!(
+        type_ids,
+        delta.keys().cloned().collect::<BTreeSet<String>>(),
+        "id ของ intoxicant_map ต้องตรงกับ violation_delta 1:1 (ชื่อเดียวกัน ไม่เพิ่มไม่ลด)"
+    );
+
+    // --- เกณฑ์ตัดสินอยู่ที่ปมาทัฏฐานา: sati_sobriety < 1.0 -> ring 3 ทันที ---
+    let ring_rule = &sila_5["policy_as_code"]["ring_rule"];
+    assert_eq!(
+        ring_rule["condition_field"].as_str(),
+        Some("sati_sobriety"),
+        "ring_rule ต้องตัดสินที่ sati_sobriety"
+    );
+    assert_eq!(ring_rule["operator"].as_str(), Some("<"));
+    assert_eq!(ring_rule["value"].as_f64(), Some(1.0));
+    assert_eq!(ring_rule["to_ring"].as_u64(), Some(3));
+    assert_eq!(
+        ring_rule["timing"].as_str(),
+        Some("immediate"),
+        "ล่วงศีลข้อ 5 = ring 3 ทันที ไม่ใช่คะแนนต่อเนื่อง"
+    );
+
+    // --- ยังเป็น analogy/heuristic ไม่ใช่ spec ที่บังคับใช้ได้ ---
+    assert_eq!(
+        spec["_meta"]["validation_state"]["usable_for_enforcement"].as_bool(),
+        Some(false),
+        "Sila-5 ยัง usable_for_enforcement=false — sati_sobriety_score เป็น heuristic"
+    );
+}

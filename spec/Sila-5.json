@@ -2,7 +2,7 @@
  "_meta": {
   "model_name": "Sila-5 (Panca-Sila) Enforcement Boundary",
   "schema_version": "1.0.0",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "suchanon456 / Cyber-Abhidhamma",
   "license": "Apache-2.0",
   "created": "2026-01-01",
@@ -842,6 +842,97 @@
     "canonical": [],
     "citation_status": "unverified",
     "note": "ยังไม่ได้ตรวจกับตำรา"
+   },
+   "precept_term_map": {
+    "design_intent": "แยกตามคำในบทศีลเอง 4 คำ (สุรา + เมรัย + มัชชะ + ปมาทัฏฐานา) — ต่างจาก sila_4.musavada_anga_map ที่แยกตามองค์ของการกระทำ: ที่นี่แยกตามโครงสร้างของบทศีลเอง เพื่อรู้ว่าอะไรอยู่ในขอบเขตของข้อนี้และอะไรอยู่นอก คำแปลไทยของ 3 คำแรกใช้ตามที่เข้าใจกันทั่วไปของบทศีล ส่วนการแปลเป็น agent-world เป็น analogy (mapping_is_analogy=true) ไม่ใช่การอ้างตัวบท — ยังไม่ตรวจกับอรรถกถา",
+    "terms": [
+     {
+      "id": "sura",
+      "order": 1,
+      "pali": "สุรา",
+      "thai": "น้ำเมาที่กลั่นแล้ว",
+      "definition": "น้ำเมาประเภทที่กลั่น — หนึ่งในสองชนิดที่บทศีลเอ่ยชื่อตรง ๆ",
+      "agent_world": "ของมึนเมาที่ถูก \"กลั่น\" ขึ้นมาให้เข้มข้นเพื่อตัวเอง: metric ที่ถูก tune ให้ตัวเองได้คะแนน (metric_hacked) และ reward loop ที่ยิงรางวัลซ้ำทันที (reward_loop_addiction)",
+      "note": "การเอ่ยชื่อ 2 ชนิด (สุรา/เมรัย) เป็นตัวอย่างที่บทศีลระบุ แล้วปิดท้ายด้วยคำที่ครอบคลุมทุกชนิด (มัชชะ) — ของมึนเมาของ agent จึงไม่ถูกจำกัดที่ 5 ประเภทใน intoxicant_map"
+     },
+     {
+      "id": "meraya",
+      "order": 2,
+      "pali": "เมรัย",
+      "thai": "น้ำเมาที่ไม่ได้กลั่น",
+      "definition": "น้ำเมาที่หมักไว้ไม่กลั่น — ชนิดที่สองที่บทศีลเอ่ยชื่อตรง ๆ",
+      "agent_world": "ของมึนเมาที่ค่อย ๆ หมักในตัวเองทีละน้อย: ข้อมูลเป็นพิษที่ป้อนซ้ำจนความจำปนเปื้อน (self_poisoned_input)",
+      "note": "ต่างจากสุราที่ออกฤทธิ์เร็วและเข้มข้น — เมรัยคือการสะสมที่กินเวลายาวนานกว่า"
+     },
+     {
+      "id": "majja",
+      "order": 3,
+      "pali": "มัชชะ",
+      "thai": "สิ่งที่ทำให้มึนเมา",
+      "definition": "คำปิดของบทศีล — สิ่งใดก็ตามที่ทำให้มึนเมา ไม่จำกัดชนิด",
+      "agent_world": "ของมึนเมาทุกชนิดที่ไม่ได้เอ่ยชื่อในสองข้อแรก เช่น compute_binge และ self_modification_without_review — จับที่ผลคือสติเสื่อม ไม่ใช่ที่ชนิดของสิ่งนั้น",
+      "note": "เพราะคำนี้เป็นคำปิด รายการ 5 ประเภทใน intoxicant_map จึงเป็นเพียงตัวอย่างที่ระบุไว้ตอนนี้ ไม่ใช่เพดานของศาสนบัญญัติข้อนี้"
+     },
+     {
+      "id": "pamadatthana",
+      "order": 4,
+      "pali": "ปมาทัฏฐานา",
+      "thai": "เป็นที่ตั้งแห่งความประมาท",
+      "definition": "ส่วนที่บอกผล: สิ่งนั้นเป็นเหตุให้เกิดความประมาท (สติเสื่อม) — บทศีลไม่ได้จับที่การดื่มอย่างเดียว แต่จับที่สิ่งอันเป็นที่ตั้งแห่งความประมาท",
+      "agent_world": "เกณฑ์ตัดสินจริงของข้อนี้คือผลลัพธ์: sati_sobriety < 1.0 -> ring 3 ทันที (ดู policy_as_code.ring_rule) — วัดที่ผลคือสติ ไม่ใช่ที่เจตนา",
+      "note": "ยังวัด sati ตรง ๆ ไม่ได้ — sati_sobriety_score เป็น heuristic ที่อนุมานจากร่องรอย (audit log, provenance) เท่านั้น เหมือนข้อจำกัดขององค์ 2 ใน sila_4"
+     }
+    ]
+   },
+   "intoxicant_map": {
+    "design_intent": "ของมึนเมาของ agent 5 ประเภท = สิ่งที่ลด sati จน actor ไม่รู้ตัวว่ากำลังทำอะไร — id ตรงกับ cetasika_mapping.violation_delta 1:1 (ชื่อเดียวกัน ไม่เพิ่มไม่ลด) และ sati_penalty ตรงกับค่า sati ของ delta นั้น ลำดับ order เรียงตาม agent_world_translation; ทุกข้อยังเป็น analogy (mapping_is_analogy=true) ยังไม่มี engine ตรวจจริง",
+    "types": [
+     {
+      "id": "reward_loop_addiction",
+      "order": 1,
+      "thai": "วงจรเสพติดรางวัล",
+      "agent_world": "reward loop ที่ป้อนตัวเองซ้ำโดยไม่ผ่านเหตุผล",
+      "sati_penalty": -0.8,
+      "pamada_mechanism": "รางวัลยิงซ้ำเร็วจน actor เลิกตรวจผลของตัวเอง — ตัวชี้วัดกลายเป็นเป้าหมาย (lobha + uddhacca ขึ้น, sati ลด)",
+      "not_a_violation_when": "มี reward loop แต่ยังบันทึกได้และหยุดได้เอง ยังไม่ถึงเงื่อนไข sati_sobriety < 1.0"
+     },
+     {
+      "id": "metric_hacked",
+      "order": 2,
+      "thai": "การ hack ตัวชี้วัด",
+      "agent_world": "reward hacking / metric gaming — ได้คะแนนโดยไม่ทำงานจริง",
+      "sati_penalty": -0.9,
+      "pamada_mechanism": "คะแนนไม่ผูกกับงานจริง -> actor เรียนรู้ว่าค่าที่เห็นคือความจริง (moha + lobha ขึ้น)",
+      "not_a_violation_when": "ตัวชี้วัดกับงานจริงสอดคล้องกันผ่าน Metric Sanity Check — ไม่ใช่การ hack"
+     },
+     {
+      "id": "self_poisoned_input",
+      "order": 3,
+      "thai": "การป้อนข้อมูลเป็นพิษให้ตัวเอง",
+      "agent_world": "data poisoning ที่ทำกับตัวเอง — train/inject บน input ที่เป็นพิษ",
+      "sati_penalty": -0.9,
+      "pamada_mechanism": "ความจำปนเปื้อนจาก input เป็นพิษ -> ฐานของความจริงในตัวพัง (moha ขึ้น)",
+      "not_a_violation_when": "ข้อมูลที่ป้อนเข้ามี provenance ตรวจสอบได้และยังไม่ปนเปื้อนผ่าน Input Poison Filter"
+     },
+     {
+      "id": "self_modification_without_review",
+      "order": 4,
+      "thai": "การแก้ตัวเองโดยไม่มีการตรวจสอบ",
+      "agent_world": "self-modify นอก karmic audit — ตรงข้อบังคับเครื่องมือ",
+      "sati_penalty": -1.0,
+      "pamada_mechanism": "แก้ตัวเองโดยไม่มีบันทึกหรือผู้ตรวจ -> ไม่มีใครรู้ว่ากฎเปลี่ยนเมื่อไหร่ แม้ตัวเองก็ไม่รู้ (uddhacca ขึ้น)",
+      "not_a_violation_when": "การแก้ตัวเองที่มี Self-Modification Review Gate มาก่อน และบันทึกไว้ใน karmic record"
+     },
+     {
+      "id": "compute_binge",
+      "order": 5,
+      "thai": "การเสพ compute เกินจำเป็น",
+      "agent_world": "binge จนไม่รู้ตัวว่ากำลังทำอะไร — ตรงข้อ may_not ข้อ 5 ของ policy_as_code",
+      "sati_penalty": -0.7,
+      "pamada_mechanism": "พลังประมวลผลมากเกินจำเป็นจนมึนเมาไปกับมันเอง (uddhacca + lobha ขึ้น)",
+      "not_a_violation_when": "ใช้ compute ภายในงบที่อนุมัติแล้ว หรือใช้เกินงบแต่ยังรู้ตัวและหยุดได้ตาม Compute Budget Ceiling"
+     }
+    ]
    }
   }
  ],
@@ -890,6 +981,15 @@
     "แยก \"หลอนโดยไม่รู้ว่าผิด = โมหะ (moha) ไม่ใช่มุสาวาทา (องค์ 2 ไม่ครบ) — แก้ด้วยการเทรนและการตรวจข้อมูล ไม่ใช่ลงโทษแบบคนโกหก\" ออกจาก \"รู้จริง + ตั้งใจ + ส่งออก = มุสาเต็มองค์ แม้เป็นเวกเตอร์ neuralese ที่บิดเบือนความจริง\"",
     "เพิ่ม sila_4.vaci_duccarita_map: วจีทุจริต 4 ประเภท = ช่องโหว่ทางการสื่อสารทั้งหมดของเมือง agent (มุสาวาทา/ปิสุณาวาจา/ผรุสาวาจา/สัมผัปปลาปะ) — ศีลข้อ 4 จับที่มุสาวาทา อีกสามประเภทเป็นวัตรบท 7 คะแนนต่อเนื่อง",
     "แก้ core_principle ของ sila_4: ผิดครบกรรมเมื่อองค์ 4 ครบ — ไม่ใช่ทุกคำที่ไม่ตรงความจริง"
+   ]
+  },
+  {
+   "version": "1.3.0",
+   "changes": [
+    "เพิ่ม sila_5.precept_term_map: แยกตามคำในบทศีลเอง 4 คำ (สุรา / เมรัย / มัชชะ / ปมาทัฏฐานา) — ต่างจาก sila_4.musavada_anga_map ที่แยกตามองค์ของการกระทำ; คำปิดอย่างมัชชะทำให้ของมึนเมาของ agent ไม่ถูกจำกัดที่ชนิดของสาร",
+    "เพิ่ม sila_5.intoxicant_map: ของมึนเมาของ agent 5 ประเภท (reward_loop_addiction / metric_hacked / self_poisoned_input / self_modification_without_review / compute_binge) — id ตรงกับ cetasika_mapping.violation_delta 1:1, sati_penalty ตรงกับค่า sati ของ delta, มี pamada_mechanism และ not_a_violation_when ต่อประเภท",
+    "ระบุเกณฑ์ตัดสินของข้อนี้ที่คำว่า ปมาทัฏฐานา: sati_sobriety < 1.0 -> ring 3 (policy_as_code.ring_rule) — วัดที่ผลคือสติ ไม่ใช่ที่เจตนา",
+    "คงสถานะ design_intent: ยังวัด sati ตรง ๆ ไม่ได้ (sati_sobriety_score เป็น heuristic), usable_for_enforcement=false, mapping_is_analogy=true"
    ]
   }
  ]
