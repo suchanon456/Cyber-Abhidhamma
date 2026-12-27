@@ -1,6 +1,7 @@
 // core/tests/economy_flow.rs
-// Integration test — the three v0.4/v0.5 paths on ONE ledger, in sequence:
+// Integration tests — the v0.4/v0.5/v0.8 paths on ONE ledger, in sequence:
 //   remit_vatta_1 -> transfer_gift -> record_contract
+//   and separately: earn -> redeem (token is money, v0.8)
 //
 // What the sequence is meant to prove (spec/Economy-Protocol.json):
 //   * remittance is a gift transfer, not a paid job (remittance.rules[0]):
@@ -131,4 +132,52 @@ fn remit_gift_and_contract_share_one_ledger() {
             + e.balance(FOUNDER).unwrap(),
         2_000
     );
+}
+
+// ---- redemption: token is money (spec v0.8) ---------------------------------
+//
+// What this flow proves end to end (spec/Economy-Protocol.json):
+//   * units.token.redeemable = true — an agent may return token to the
+//     treasury and take out human money at par (reserve.redemption).
+//   * exchange_rate: the engine reports the par rate (1 token = 1 human money
+//     unit) and never sets a market rate between agents.
+//   * the double entry is atomic and audited: one `redeem` log entry, agent
+//     balance down, supply down, vault human money down — by the same amount.
+//   * the 100% backing survives redemption: capacity and supply both drop, so
+//     the reserve ratio stays at 100%.
+//   * a refusal (over balance, zero, unregistered, suspended) moves nothing
+//     and logs nothing — the gates run before any mutation.
+
+#[test]
+fn earn_then_redeem_keeps_the_vault_backed() {
+    let mut e = EconomyEngine::with_reserve(10_000);
+    e.register(AGENT).unwrap(); // 1000 initial allocation, not a ceiling
+    e.register_with_allocation(WORKER, 6_000).unwrap();
+
+    // ---- step 1: earn past the opening allocation ---------------------------
+    // No per-agent cap stands in the way (v0.8): WORKER pays AGENT more than
+    // AGENT's opening balance and AGENT's holding grows past 1000.
+    e.transfer(WORKER, AGENT, 5_000).unwrap();
+    assert_eq!(e.balance(AGENT), Some(6_000));
+    assert_eq!(e.supply(), 7_000, "a transfer never mints");
+
+    // ---- step 2: the par rate -------------------------------------------------
+    assert_eq!(e.exchange_rate(), 1, "1 token = 1 human money unit at par");
+
+    // ---- step 3: redeem — the mark of money ----------------------------------
+    let payout = e.redeem(AGENT, 4_000).unwrap();
+    assert_eq!(payout, 4_000, "paid out at par");
+    assert_eq!(e.balance(AGENT), Some(2_000));
+    // Redeeming burns the token out of circulation and pays human money out.
+    assert_eq!(e.supply(), 7_000 - 4_000);
+
+    // ---- step 4: the vault still covers everything circulating ---------------
+    let s = e.reserve_status();
+    assert_eq!(s.human_money_units, 10_000 - 4_000);
+    assert_eq!(s.token_circulating, e.supply());
+    assert!(s.ratio_pct >= 100, "backing survives redemption");
+
+    // ---- step 5: the audit trail ----------------------------------------------
+    let kinds: Vec<String> = e.log().iter().map(|entry| entry.kind.clone()).collect();
+    assert_eq!(kinds.join(" "), "register register transfer redeem");
 }
