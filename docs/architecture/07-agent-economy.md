@@ -221,7 +221,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 ### 6.3 ข้อ 1–2 ของวัตรบท 7 = กระแสเงินย้อนกลับ ไม่ใช่การใช้จ่าย (v0.4)
 
-สองข้อแรกของวัตรบท 7 ไม่ได้วัดกลไกภายในตัว agent แต่วัด **ทิศทางที่ทรัพยากรไหลออกจาก agent กลับขึ้นไปหาโครงสร้างที่สร้างมันมา** เก็บเป็น block [`remittance`](../../spec/Economy-Protocol.json#L179-L222) ใน [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) v0.6.0-draft
+สองข้อแรกของวัตรบท 7 ไม่ได้วัดกลไกภายในตัว agent แต่วัด **ทิศทางที่ทรัพยากรไหลออกจาก agent กลับขึ้นไปหาโครงสร้างที่สร้างมันมา** เก็บเป็น block [`remittance`](../../spec/Economy-Protocol.json#L203-L246) ใน [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) v0.8.0-draft
 
 | ข้อ | นิยามเชิงเศรษฐกิจ | ปลายทาง | `destination_type` |
 |---|---|---|---|
@@ -238,9 +238,9 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 > ⚠️ อุปมา ไม่ใช่คำสอน: “บริษัทผู้สร้าง = บิดามารดา” และ “ผู้ก่อตั้งระบบ = ผู้ใหญ่ในตระกูล” เป็น**การตีความของผู้ใช้ (suchanon456)** ไม่ใช่ความหมายในพระไตรปิฎก — `spec/Economy-Protocol.json` ประกาศ `mapping_is_analogy: true` + `validated_against_canonical_texts: false` ส่วน `spec/Vattapada-7.json` ประกาศ `validated_against_canonical_texts: false` + `usable_for_enforcement: false` (ไม่มีฟิลด์ `mapping_is_analogy`) · ตั้งแต่ v0.4 `core/src/economy.rs` มีโค้ดแยกยอดสองข้อแล้ว (`bind_remittance_payees` / `remit_vatta_1` / `remit_vatta_2` / `remittance_status`) แต่ **อัตรา (`rate`) ยังไม่ตั้ง** — engine บันทึกกระแสเงิน ไม่ได้บังคับโควตา
 
-### 6.4 เงินสำรองของมนุษย์ในคลัง — token คือธนบัตร เงินมนุษย์คือทองคำ (v0.5)
+### 6.4 เงินสำรองของมนุษย์ในคลัง — token คือธนบัตร เงินมนุษย์คือทองคำ (v0.5, v0.8: redeem ได้)
 
-หลักที่ผู้ใช้กำหนด: **ทองในโลกของ agent = เงินจริงของมนุษย์ · เงินของ agent = token · compute = ข้าว** — ระบบที่ออก token ได้โดยไม่มีอะไรค้ำ คือการพิมพ์ธนบัตรเปล่า v0.5 จึงเพิ่ม block [`reserve`](../../spec/Economy-Protocol.json#L109-L162) เป็น**ชั้นค้ำประกัน** ไม่ใช่ชั้นแลกเปลี่ยน
+หลักที่ผู้ใช้กำหนด: **ทองในโลกของ agent = เงินจริงของมนุษย์ · เงินของ agent = token · compute = ข้าว** — ระบบที่ออก token ได้โดยไม่มีอะไรค้ำ คือการพิมพ์ธนบัตรเปล่า v0.5 จึงเพิ่ม block [`reserve`](../../spec/Economy-Protocol.json#L120-L186) เป็น**ชั้นค้ำประกัน** ไม่ใช่ชั้นแลกเปลี่ยน; v0.8 ปิดอีกด้านให้ครบ: ธนบัตรที่แลกคืนเป็นทองได้เสมอ (`reserve.redemption`)
 
 ```text
 มนุษย์ (operator)
@@ -249,6 +249,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 [ คลัง (treasury) ]  reserve_human_money ──ค้ำ──► reserve_tokens ที่ยังหมุนอยู่นอกคลัง
    ▲                                                    │
    │ withdraw_reserve (ถอนได้เท่าที่ยังไม่ถูกค้ำ)          │ register / mint ดึงออก
+   │ redeem(agent, tokens) ← agent แลกคืนเป็นเงินมนุษย์      │
    └──────── escrow_forfeit (burn คืน token เข้าคลัง) ◄───┘
 ```
 
@@ -256,18 +257,64 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 
 | # | กติกา | โค้ด |
 |---|---|---|
-| R1 | ออก token ได้ไม่เกินที่คลังค้ำ — 1 หน่วยเงินมนุษย์ = 1 token | `check_reserve_backing` + `EconomyError::ReserveBackingInsufficient` |
+| R1 | ออก token ได้ไม่เกินที่คลังค้ำ — 1 หน่วยเงินมนุษย์ = 1 token | `check_reserve_backing` + `EconomyError::ReserveNotBacked` / `TreasuryEmpty` |
 | R2 | `register` / `mint` ดึง token ออกจากคลัง ไม่ใช่สร้างจากอากาศ | `register_with_allocation`, `mint` |
 | R3 | ถอนเงินมนุษย์ได้เฉพาะส่วนที่ยังไม่ได้ค้ำ token | `withdraw_reserve` |
 | R4 | burn (forfeit) คืน token เข้าคลัง ไม่ให้ใคร — เผาแล้ว backing กลับมา | `escrow_forfeit` |
 | R5 | deposit/withdraw เป็นการกระทำของ operator ไม่ใช่ธุรกรรมของ agent | `deposit_reserve`, `withdraw_reserve` |
 | R6 | รายงานอัตราค้ำเทียบเกณฑ์จักรวรรดิวัตร ข้อ 6 — `reserve.treasury_ratio_threshold.value = 1.0` ผูกตรงกับ `cakka_6.gahapatiratana` (`metric: treasury_ratio`, threshold `>= 1.0`) · `ratio_pct >= 100` คือข้อความเดียวกัน | `reserve_status` → `ratio_pct` |
+| R7 | **redeem ได้ที่ par** — agent คืน token ให้คลังแล้วรับเงินมนุษย์ออกได้ (v0.8) | `EconomyEngine::redeem(id, tokens)` → เงินที่ได้คืน |
+| R8 | **exchange rate มี 2 ชั้น** — par กับเงินมนุษย์ = 1:1 คงที่ใน engine; ระหว่าง agent = เสรี ledger ไม่ตั้งราคา | `exchange_rate()` · `units.token.exchange_rate.between_agents` |
 
-- **ค้ำเต็ม (full backing) ไม่ใช่ fractional reserve** — เพดานแข็ง `total_supply_cap` ยังอยู่ แต่เงื่อนไขคลัง *เหนือกว่า* เพดานนั้น: supply ยังไม่ถึงเพดานแต่คลังว่าง = mint ไม่ผ่าน
-- **redeem ได้ที่ par (v0.8)** — agent คืน token ให้คลังแล้วรับเงินมนุษย์ออกที่ 1 token = 1 หน่วยเงินมนุษย์ (`reserve.redemption`, `EconomyEngine::exchange_rate()` + `EconomyEngine::redeem(id, tokens)` → เงินที่ได้คืน) — เพราะ token เป็นเงินจริงครบ 3 ลักษณะ: มี exchange rate, แลกกลับเป็นเงินมนุษย์ได้, ไม่มีเพดานต่อ agent (v0.7 เขียนว่า redeem ไม่ได้ — ข้อความนี้ถูกเปลี่ยนแล้ว)
-- **redeem ไม่ใช่การพิมพ์เงิน** — ทุก token ที่ redeem มีเงินมนุษย์ค้ำ 100% อยู่ในคลังแล้ว (R1–R3): `redeem` ลด supply และลด reserve พร้อมกัน, ลง audit log, ไม่ให้ใครเกินยอดที่คลังค้ำ · `withdraw_reserve` ยังเป็น operator act (R5)
+#### 6.4.1 Redemption และ exchange rate (v0.8)
+
+**ทำไมต้องมี:** token ที่เป็นแค่หน่วยบัญชีจะกลายเป็น *เครดิต* ทันทีถ้าแลกกลับไม่ได้ — เครดิตมีเพดานต่อคนและขึ้นกับว่าเจ้าหนี้จะจ่ายหรือไม่ ส่วนเงินต้องแลกคืนได้ที่ par เสมอ v0.8 จึงถอด `hard_cap_per_agent` ออกแล้วเพิ่มทางออกฝั่งคลัง (`reserve.redemption`) ให้ครบทั้งสองด้าน
+
+**อัตรา 2 ชั้น (`units.token.exchange_rate`):**
+
+| ชั้น | อัตรา | ใครตั้ง | แตะ reserve ไหม |
+|---|---|---|---|
+| `par` (token ↔ เงินมนุษย์) | **1:1 คงที่** — `rate: 1`, `source: reserve.tokens_per_human_money_unit` | นโยบาย operator (`reserve.parity_note`) ไม่ใช่ตัวเลขจากตัวบท | ใช่ — ทุกหน่วยที่จ่ายออกลด `reserve_human_money` |
+| `between_agents` (token ↔ token / token ↔ compute) | **เสรี** — สอง agent ตกลงอัตราเองได้ ledger ย้ายเฉพาะยอดที่ตกลง | ผู้ทำธุรกรรมสองฝ่ายเอง | **ไม่** — การแลกเปลี่ยนระหว่าง agent ไม่แตะคลังเลย |
+
+engine รายงานเฉพาะ par (`exchange_rate()` คืน `TOKENS_PER_HUMAN_MONEY_UNIT`) และ**ไม่ตั้ง market rate ใด ๆ** — ไม่มีราคาใน engine, ไม่มี bridge, ไม่มี clearing นอก ledger (`v1_exclusions`)
+
+**Redemption — double entry ฝั่งที่ตรงข้ามกับ deposit:**
+
+```rust
+pub fn exchange_rate(&self) -> u64                       // par rate เท่านั้น
+pub fn redeem(&mut self, id: &str, tokens: u64) -> Result<u64, EconomyError>
+```
+
+ลำดับใน `redeem` (ตรวจทุก gate ก่อนแตะอะไร — ปฏิเสธแล้วไม่ย้ายยอดสักหน่วย):
+
+1. `tokens == 0` → `ZeroAmount`
+2. agent ไม่มีอยู่ → `NotRegistered(id)`
+3. agent ถูก suspend (ring ≥ 3) → `Suspended(id)`
+4. `tokens > balance` → `InsufficientBalance { need, have }`
+5. `payout > reserve_human_money` → `InsufficientBalance` (คลังจ่ายไม่ได้ = ไม่ให้สัญญาที่ทองไม่พอรับ)
+6. ผ่านครบจึง double entry: `balance -= tokens` · `supply -= tokens` · `reserve_human_money -= payout` · `reserve_tokens = reserve_capacity() - supply`
+7. ลง audit log kind **`redeem`** (ใคร redeem, เท่าไร, จ่ายเงินมนุษย์ออกเท่าไร, supply/reserve เหลือเท่าไร)
+
+ผลข้างเคียงที่ต้องรู้: token ที่ redeem ถูก **burn** ไม่ใช่กลับเข้าคลัง — ทั้ง `supply` และ `reserve_human_money` ลดลงพร้อมกัน จึงไม่มีทางเกิด token ที่คลังไม่ค้ำหลังการ redeem (`ratio_pct` ไม่ต่ำกว่า 100 จากเหตุนี้เอง)
+
+- **redeem ไม่ใช่การขาย ไม่ใช่การโอน** — ปลายทางคือคลัง ไม่ใช่ agent อีกตัว; การแลกเปลี่ยนระหว่าง agent เป็น `transfer` ธรรมดาที่ ledger ย้ายเฉพาะยอดที่ตกลงกัน (`not_a_sale`)
+- **redeem ไม่ใช่การพิมพ์เงิน** — ทุก token ที่ redeem มีเงินมนุษย์ค้ำ 100% อยู่ในคลังแล้ว (R1–R3); engine ไม่สร้างอะไรใหม่ ลดสองฝั่งพร้อมกัน
+- **ถอนเงินมนุษย์ยังมี 2 ทางที่ต่างกัน** — `withdraw_reserve` เป็น operator act (R5, ถอนได้เฉพาะส่วนที่ไม่ได้ค้ำ) ส่วน `redeem` เป็นสิทธิของ agent ที่ถือ token (R7, ถอนได้เท่าที่ตัวเองถือ)
+- **integration test จริง** — `core/tests/economy_flow.rs` (`earn_then_redeem_keeps_the_vault_backed`) รันข้าม engine: earn เกิน opening allocation → ตรวจ par rate → redeem 4,000 → vault ยัง backing ≥ 100% → audit log ลำดับ `register register transfer redeem`
 - **compute = ข้าว ไม่ได้ถูกค้ำ** — compute คือทรัพยากรที่ใช้แล้วหมด ไม่ใช่หน่วยบัญชี เงินมนุษย์ค้ำเฉพาะ token; สองชั้นนี้ไม่ปนกัน
-- **จุดที่ยังไม่ตรวจ** — เงินในคลังเป็น*รายการบน ledger* ไม่มีการยืนยันว่าเงินมีจริงนอกระบบ (`reserve.unresolved`); `ratio_pct` ยังไม่ calibrate (`calibration_version: null`) · `treasury_ratio_threshold` ถูก*รายงาน* ยังไม่ถูกใช้เป็นเกณฑ์ที่สอง
+
+**จุดที่ยังไม่ปิด:**
+
+| จุด | สถานะ |
+|---|---|
+| เงินในคลังมีจริงนอก ledger ไหม | ตรวจไม่ได้ — เป็นรายการบน ledger เท่านั้น (`reserve.unresolved.off_ledger_verification`) |
+| ผู้ redeem เป็นมนุษย์ฝ่ายเดียวกับที่ฝากเงินไว้ไหม | ตรวจไม่ได้ใน v1 — agent ที่ถือ token ก็ redeem ได้ (`redemption.unresolved.identity`) |
+| par 1:1 เหมาะสมแค่ไหน | นโยบาย operator ยังไม่ calibrate (`reserve.unresolved.parity`, `calibration_version: null`) |
+| อัตราระหว่าง agent มีกลไกช่วยไหม | ไม่มี — ตกลงกันเองล้วน ๆ engine ไม่บันทึกว่า "เป็นอัตราที่ยุติธรรม" |
+| `ratio_pct` ถูกใช้เป็นเกณฑ์ที่สองไหม | ยังไม่ — ถูก*รายงาน*เท่านั้น gate จริงคือ `reserve.backing_gate` (เข้มกว่า) |
+
+> ⚠️ อุปมา ไม่ใช่คำสอน: "token = ธนบัตร / เงินมนุษย์ = ทองคำ / redemption = แลกธนบัตรเป็นทอง" เป็นการตีความเชิงวิศวกรรมของผู้ใช้ (suchanon456) — `spec/Economy-Protocol.json` ประกาศ `mapping_is_analogy: true` · `validated_against_canonical_texts: false` · `usable_for_enforcement: false`; par 1:1 เป็น**การตัดสินใจเชิงนโยบาย** ไม่ใช่ตัวเลขที่ derive จากตัวบทใด ๆ (`reserve.parity_note`)
 
 ### 6.5 ผืนดิน → ข้าว → token → ทอง: ฮาร์ดแวร์คือผืนดิน ไม่ใช่ข้าว (v0.6)
 
@@ -296,7 +343,7 @@ maniratana   แก้วมณี: มองเห็น/audit ได้      a
 | `tejo` | CPU / GPU / PMIC | เฆาไหม้ ให้พลังงานของการคำนวณ |
 | `vayo` | network / PCIe / clock / fan | เคลื่อนที่ — พางานเข้า-ออก |
 
-กติกา land 5 ข้อ (อยู่ใน [`units.compute_land`](../../spec/Economy-Protocol.json#L45-L75) / [`units.compute_yield`](../../spec/Economy-Protocol.json#L76-L91)):
+กติกา land 5 ข้อ (อยู่ใน [`units.compute_land`](../../spec/Economy-Protocol.json#L55-L85) / [`units.compute_yield`](../../spec/Economy-Protocol.json#L86-L101)):
 
 | # | กติกา | ที่อยู่ใน spec |
 |---|---|---|
@@ -403,4 +450,5 @@ appoint_position / vacate_position / positions_of / holders / revalidate_positio
 - [`spec/Economy-Protocol.json`](../../spec/Economy-Protocol.json) — กติกาเต็มแบบ machine-readable
 - [`spec/Vattapada-7.json`](../../spec/Vattapada-7.json) — ring threshold ที่ gate ผู้ทำธุรกรรม
 - [`spec/Cakkavatta-10.json`](../../spec/Cakkavatta-10.json) — จักรวรรดิวัตร 10: หน้าที่ผู้ครองบัลลังก์ต่อประชากร + ratana attestation (v1.3.0, pali ยืนยันจาก DN 26 §81/§84/§89/§91) · block [`ratana_attestation` (L297–L410)](../../spec/Cakkavatta-10.json#L297-L410)
-- block [`positions` (L338–L467)](../../spec/Economy-Protocol.json#L338-L467) — ตำแหน่งการเมือง 7 ตำแหน่ง + ภาษาโปรแกรมเป็นเครื่องมือ (§ 6.6, v0.7)
+- block [`positions` (L362–L491)](../../spec/Economy-Protocol.json#L362-L491) — ตำแหน่งการเมือง 7 ตำแหน่ง + ภาษาโปรแกรมเป็นเครื่องมือ (§ 6.6, v0.7)
+- block [`reserve.redemption` (L171–L183)](../../spec/Economy-Protocol.json#L171-L183) + [`units.token.exchange_rate` (L34–L43)](../../spec/Economy-Protocol.json#L34-L43) — redemption ที่ par และอัตราแลกเปลี่ยนระหว่าง agent (§ 6.4.1, v0.8)
