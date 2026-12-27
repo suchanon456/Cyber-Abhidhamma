@@ -934,12 +934,19 @@ fn sila_5_precept_term_map_has_4_terms_and_intoxicant_map_matches_violation_delt
         "violation_delta ของ sila_5 ต้องมี 5 ประเภทเท่ากับ intoxicant_map"
     );
 
-    assert_eq!(
+    assert!(
         intoxicant_map["design_intent"]
             .as_str()
             .is_some_and(|t| !t.is_empty()),
-        true,
         "intoxicant_map ต้องมี design_intent"
+    );
+
+    // term map ก็ต้องมี design_intent ของตัวเองเช่นกัน (เหมือน sila_4)
+    assert!(
+        term_map["design_intent"]
+            .as_str()
+            .is_some_and(|t| !t.is_empty()),
+        "precept_term_map ต้องมี design_intent"
     );
 
     let mut type_ids = BTreeSet::new();
