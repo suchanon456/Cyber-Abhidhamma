@@ -1606,7 +1606,11 @@ impl EconomyEngine {
     /// (spec: `positions.roles[land_steward].requires.not_the_requester` —
     /// an office never validates its own request). Logged (compute_validated
     /// or compute_mismatch).
-    pub fn validate_claim(&mut self, actor: &str, contract: &str) -> Result<ClaimVerdict, EconomyError> {
+    pub fn validate_claim(
+        &mut self,
+        actor: &str,
+        contract: &str,
+    ) -> Result<ClaimVerdict, EconomyError> {
         self.require_position(actor, Position::LandSteward)?;
         self.require_not_the_requester(actor, contract)?;
         let claim = self
@@ -2375,7 +2379,7 @@ mod tests {
     #[test]
     fn escrow_hold_respects_20_percent_ceiling() {
         let mut e = engine_with_agents(&["p", "w"]); // p holds 500
-        // ceiling = 20% of the principal's available balance (500) = 100
+                                                     // ceiling = 20% of the principal's available balance (500) = 100
         e.escrow_hold("c1", "p", "w", 100).unwrap();
         // the first hold lowers the available balance to 400, so the ceiling of the
         // next contract is 80 — it tracks what the principal actually holds
@@ -3329,7 +3333,8 @@ mod tests {
         e.register_with_allocation("steward", 500).unwrap();
         e.register_with_allocation("worker", 500).unwrap();
         e.set_scores("steward", good_scores()).unwrap();
-        e.appoint_position("steward", Position::LandSteward).unwrap();
+        e.appoint_position("steward", Position::LandSteward)
+            .unwrap();
         // The steward itself is the requester of this contract.
         e.escrow_hold("c1", "steward", "worker", 100).unwrap();
         e.report_claim("c1", 10, RateClass::Cpu).unwrap();
@@ -3337,7 +3342,8 @@ mod tests {
         // not measure its own request (record_usage's not_the_requester).
         e.register_with_allocation("steward2", 500).unwrap();
         e.set_scores("steward2", good_scores()).unwrap();
-        e.appoint_position("steward2", Position::LandSteward).unwrap();
+        e.appoint_position("steward2", Position::LandSteward)
+            .unwrap();
         e.record_usage("steward2", usage("worker", "c1", 10, RateClass::Cpu))
             .unwrap();
         assert!(matches!(
