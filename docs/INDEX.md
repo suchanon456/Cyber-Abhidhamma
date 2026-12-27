@@ -27,6 +27,7 @@
 | [07-agent-economy.md](./architecture/07-agent-economy.md) | Draft | เศรษฐกิจทรัพยากรระหว่าง agents: token = หน่วยบัญชี, compute = ทรัพยากรแลกเปลี่ยน, escrow + dispute |
 | [08-sila5.md](./architecture/08-sila5.md) | Draft | ศีล 5 ในฐานะ hard boundary ของ agent-world — ล่วงแล้ว ring 3 ทันที ต่างชั้นจากวัตรบท 7 |
 | [09-magga8-two-levels.md](./architecture/09-magga8-two-levels.md) | Draft | มรรค 8 สองระดับ: โปรแกรม = ถนน, agent = ผู้เดิน; ศีล 5 เป็นเจตนาล้วนโปรแกรมถือไม่ได้ |
+| [10-city-as-os.md](./architecture/10-city-as-os.md) | Draft | เมืองทั้งเมืองของ agent = ระบบปฏิบัติการ: ไม่มี root, journal ทุกการกระทำ, scheduler ตัดสินครั้งเดียว |
 | [threat-model.md](./threat-model.md) | Draft | Threat model: STRIDE + mapping กลับไปยังชั้นอภิธรรม |
 
 ## 3. Specification (machine-readable)
@@ -42,6 +43,11 @@
 | [spec/Vattapada-7.json](../spec/Vattapada-7.json) | Machine | วัตรบท 7 + policy hooks |
 | [spec/Economy-Protocol.json](../spec/Economy-Protocol.json) | Machine | เศรษฐกิจระหว่าง agents: token/compute/escrow/dispute (draft; ledger + escrow มีโค้ดแล้วใน `core/src/economy.rs`) |
 | [spec/Akusala-Rules.json](../spec/Akusala-Rules.json) | Machine | อกุศล 14 cetasika / 91 รายการ |
+| [spec/Sila-5.json](../spec/Sila-5.json) | Machine | ศีล 5 ในฐานะ hard boundary (v1.1.0): sila_3 relationship_status_map — สถานะความสัมพันธ์ 20 ประเภท เป็น chain of authority, ฉันทวาสินีเป็นสถานะเดียวที่ consent เดี่ยวพอ |
+| [spec/Cakkavatta-10.json](../spec/Cakkavatta-10.json) | Machine | จักรวรรดิ 10 องค์ — มาตรฐานการปกครองของเมือง |
+| [spec/Magga8-Levels.json](../spec/Magga8-Levels.json) | Machine | มรรค 8 สองระดับ: โปรแกรม = ถนน, agent = ผู้เดิน |
+| [spec/City-As-OS.json](../spec/City-As-OS.json) | Machine | เมืองทั้งเมืองของ agent = ระบบปฏิบัติการ |
+| [spec/verify_integrity.py](../spec/verify_integrity.py) | Machine | ตัวตรวจความสอดคล้องข้ามไฟล์ spec (14 ข้อ) — รันได้ด้วย `py -X utf8 spec/verify_integrity.py` |
 
 ## 4. Code
 

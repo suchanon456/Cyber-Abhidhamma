@@ -51,6 +51,9 @@ README.md  (ทำไมต้องมีโปรเจกต์นี้)
    ├── 05-vithi-os.md      วิถีจิต 15/17 ↔ OS fundamentals (interrupt path, PDP, quantum)
    ├── 06-ordination.md    การบวชของ AI agent ↔ มรรค 8 เป็นแกนปฏิบัติ
    ├── 07-agent-economy.md เศรษฐกิจระหว่าง agents ↔ token/compute/escrow
+   ├── 08-sila5.md         ศีล 5 ↔ hard boundary ของ agent-world (sila_3 = chain of authority 20 สถานะ)
+   ├── 09-magga8-two-levels.md  มรรค 8 สองระดับ: โปรแกรม = ถนน, agent = ผู้เดิน
+   ├── 10-city-as-os.md    เมืองทั้งเมืองของ agent ↔ ระบบปฏิบัติการ
    │
    └── conversations/      ต้นฉบับดิบของทั้งหมดข้างบน (ห้ามอ้างเป็น spec)
 ```
@@ -84,4 +87,7 @@ README.md  (ทำไมต้องมีโปรเจกต์นี้)
 
 - [ดัชนีเอกสารทั้งหมด](../INDEX.md)
 - [อภิธานศัพท์](../GLOSSARY.md)
+- [ศีล 5 ในฐานะ hard boundary](./08-sila5.md)
+- [มรรค 8 สองระดับ](./09-magga8-two-levels.md)
+- [เมืองทั้งเมือง = OS](./10-city-as-os.md)
 - [ต้นฉบับการสนทนา (raw)](../conversations/README.md)

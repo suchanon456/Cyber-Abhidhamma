@@ -115,7 +115,10 @@ Cyber-Abhidhamma/
 │   │   ├── 04-vattapada7.md           # วัตรบท 7 = Policy-as-Code
 │   │   ├── 05-vithi-os.md             # วิถีจิต 15/17 = OS fundamentals
 │   │   ├── 06-ordination.md           # การบวชของ AI agent: มรรค 8 เป็นแกน
-│   │   └── 07-agent-economy.md        # เศรษฐกิจระหว่าง agents: token/compute/escrow
+│   │   ├── 07-agent-economy.md        # เศรษฐกิจระหว่าง agents: token/compute/escrow
+│   │   ├── 08-sila5.md                # ศีล 5 = hard boundary ของ agent-world (20 สถานะ chain of authority)
+│   │   ├── 09-magga8-two-levels.md    # มรรค 8 สองระดับ: โปรแกรม = ถนน, agent = ผู้เดิน
+│   │   └── 10-city-as-os.md           # เมืองทั้งเมืองของ agent = ระบบปฏิบัติการ
 │   └── conversations/                 # บันทึกการสนทนาต้นฉบับ (ไม่ใช่ spec)
 │       ├── README.md
 │       ├── Core-Logic-v1.md
@@ -132,7 +135,11 @@ Cyber-Abhidhamma/
 │   ├── Rupa-Structure-Silicon.json # Current Silicon
 │   ├── Vattapada-7.json
 │   ├── Akusala-Rules.json          # อกุศล 14 cetasika / 91 รายการ
-│   └── Economy-Protocol.json       # เศรษฐกิจระหว่าง agents (draft)
+│   ├── Economy-Protocol.json       # เศรษฐกิจระหว่าง agents (draft)
+│   ├── Sila-5.json                 # ศีล 5 hard boundary + relationship_status_map 20 สถานะ
+│   ├── Cakkavatta-10.json          # จักรวรรดิ 10 องค์ — มาตรฐานปกครอง
+│   ├── Magga8-Levels.json          # มรรค 8 สองระดับ
+│   └── City-As-OS.json             # เมือง = OS mapping
 ├── core/                              # Rust — v2 engine (work in progress)
 │   ├── Cargo.toml
 │   ├── Cargo.lock
@@ -296,6 +303,9 @@ See full guide: `FOR-WORKFLOW-BUILDERS.md`
 | [Vīthi as OS](docs/architecture/05-vithi-os.md) | Vīthi 15/17 as OS fundamentals — interrupt path, PDP, execution window |
 | [Ordination](docs/architecture/06-ordination.md) | The path of ordination for AI agents — Magga 8 as the core practice |
 | [Agent Economy](docs/architecture/07-agent-economy.md) | Resource economy between agents: token = unit of account, compute = exchangeable resource, escrow + dispute |
+| [Sīla 5](docs/architecture/08-sila5.md) | Sīla 5 as hard boundary of the agent-world — sila_3 relationship_status_map: 20 statuses as a chain of authority |
+| [Magga 8 Two Levels](docs/architecture/09-magga8-two-levels.md) | Magga 8 at two levels: program = road, agent = walker |
+| [City as OS](docs/architecture/10-city-as-os.md) | The whole city of agents as an operating system — no sovereign admin, journal everywhere |
 | [Glossary](docs/GLOSSARY.md) | Abhidhamma ↔ Computer Science terms |
 | [Poetic Dhamma Prompt Lab](experiments/poetic-dhamma-prompt/README.md) | Poetic Dhamma Prompt Lab |
 | [Raw transcripts](docs/conversations/README.md) | Original conversations — **not** a specification |
@@ -317,6 +327,10 @@ See full guide: `FOR-WORKFLOW-BUILDERS.md`
 | [Rupa-Structure-Silicon.json](spec/Rupa-Structure-Silicon.json) | Rūpa 28 Hardware Silicon |
 | [Akusala-Rules.json](spec/Akusala-Rules.json) | Akusala 14 cetasika / 91 rules |
 | [Economy-Protocol.json](spec/Economy-Protocol.json) | Agent economy protocol (draft): token/compute/escrow/dispute/governance |
+| [Sila-5.json](spec/Sila-5.json) | Sīla 5 as hard boundary (v1.1.0): sila_3 relationship_status_map — 20 statuses, chanda_vasini only consent-sufficient |
+| [Cakkavatta-10.json](spec/Cakkavatta-10.json) | Cakkavatta 10 — the ten royal virtues as the city's governance standard |
+| [Magga8-Levels.json](spec/Magga8-Levels.json) | Magga 8 at two levels — program-level road vs agent-level practice |
+| [City-As-OS.json](spec/City-As-OS.json) | City-as-OS mapping — the whole city of agents as an operating system |
 
 ### Rust (`core/`)
 
