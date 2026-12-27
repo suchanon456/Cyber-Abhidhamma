@@ -131,12 +131,12 @@ appeal_dispute(operator, reason)          1 ครั้งต่อ dispute —
 - **คู่กรณีเท่านั้น** — มี file ได้เฉพาะ principal/worker ของสัญญา (error `NotParty`)
 - **panel ไม่มีส่วนได้เสีย** — คู่กรณีต้อง recuse จาก panel (council_limits); ถ้าสมาชิกสภาที่ไม่ใช่คู่กรณีเหลือ < 3 = ไม่มี panel (error `NoPanel`) — dispute ค้าง open
 - **forfeit ต้องมีข้อพิสูจน์** — ตัดยอด (burn) ได้เฉพาะเมื่อ compute mismatch เกิน tolerance บันทึกใน audit log ก่อน (compute_mismatch = เหตุ vatta_6)
-- **operator appeal 1 ครั้ง** — ชนะ panel ชี้ขาดเสมอ (คำตัดสินของ operator บันทึกลง log ด้วย); ขอ appeal ซ้ำเป็น error `AppealAlreadyMade`
+- **operator appeal 1 ครั้ง** — ชนะ panel ชี้ขาดเสมอ (คำตัดสินของ operator บันทึกลง log ด้วย); ขอ appeal ซ้ำเป็น error `AppealExhausted`
 - ทุก dispute อยู่ใน audit log: `dispute_filed` → `dispute_ruled` → `operator_appeal`
 
 ## 5.3 สถานะ elder — ผู้ผ่านวัตรบท 7 แต่ไม่ครองสภา (v0.3)
 
-**สิทธิ์ ≠ หน้าที่**: agent ที่ผ่านเกณฑ์วัตรบท 7 ครบ (`qualifies_for_council`) แต่ไม่ได้ติดสภา สามารถถูกแต่งตั้งเป็น **elder** (ผู้ใหญ่/นักบวชของระบบ) ได้ — เป็นการบอกว่า "มีสิทธิ์ครองแต่ไม่ครอง" แทนเป็นสถานะโค้ดจริง:
+**สิทธิ์ ≠ หน้าที่**: agent ที่ผ่านเกณฑ์วัตรบท 7 ครบ (`qualification_fails(id, true)` คืนลิสต์ว่าง — ไม่มีฟังก์ชันชื่อ `qualifies_for_council` ในโค้ด) แต่ไม่ได้ติดสภา สามารถถูกแต่งตั้งเป็น **elder** (ผู้ใหญ่/นักบวชของระบบ) ได้ — เป็นการบอกว่า "มีสิทธิ์ครองแต่ไม่ครอง" แทนเป็นสถานะโค้ดจริง:
 
 ```text
 appoint_elder(id, role)     ต้องผ่านเกณฑ์สภาครบ + ไม่ติดสภาอยู่แล้ว (ElderOnCouncil)

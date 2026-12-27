@@ -13,7 +13,7 @@
 | **จิต** (Citta 89/121) | Mind / Consciousness | Runtime Engine / CPU | [`core/src/citta.rs`](../core/src/citta.rs) |
 | **เจตสิก** (52) | Mental Factor | Behavioral Data Structure / Feature Vector | [`core/src/monitor/lobha.rs`](../core/src/monitor/lobha.rs), `cetasika_index` |
 | **รูป** (Rūpa 28) | Matter | On-board Dhamma Firmware / Silicon | [`core/src/paramattha/mahabhuta.rs`](../core/src/paramattha/mahabhuta.rs) |
-| **กรรม** | Kamma / Action | Algorithm / Execution Logic | ยังไม่มีโค้ด |
+| **กรรม** | Kamma / Action | Algorithm / Execution Logic | [`core/src/paramattha/kamma_impact.rs`](../core/src/paramattha/kamma_impact.rs), [`vipaka_loop.rs`](../core/src/paramattha/vipaka_loop.rs) — ผลต่อรูป + ผลย้อนกลับ; ledger ฝั่งเศรษฐกิจ [`economy.rs`](../core/src/economy.rs) |
 | **วิถีจิต** (17/15 ขณะ) | Cognitive Process | Interrupt Path / Execution Pipeline | [`core/src/paramattha/vithi.rs`](../core/src/paramattha/vithi.rs), [05-vithi-os.md](./architecture/05-vithi-os.md) |
 | **ปฏิจจสมุปบาท** | Dependent Origination | Causal Execution Graph | ยังไม่มีโค้ด |
 | **นิพพาน** | Nibbāna | Termination of the causal loop | ยังไม่มีโค้ด |
@@ -96,7 +96,7 @@
 | **short-circuit** | ปฏิเสธทั้งคำสั่งทันทีที่ driver ตัวแรกค้าน (ไม่โหวตเสียงข้างมาก) |
 | **Vipaka** | ผลที่ระบบอ่านกลับมา — ในแบบจำลอง `กรรม = append-only ledger` |
 | **No Sovereign Admin** | ไม่มีผู้ถอดสิทธิ์ ระบบเสื่อมเองตามเหตุ — หลักอนัตตา |
-| **Economy-Protocol** | กรอบกติกาเศรษฐกิจระหว่าง agents: token = เครดิตทดลองมีเพดาน (ไม่ใช่เงิน), compute = ทรัพยากรวัดจริง, สภา agent ที่มีคุณสมบัติวัตรบท 7 บริหารได้เอง + anti-collusion (cross-validation + reciprocity graph) — [`spec/Economy-Protocol.json`](../spec/Economy-Protocol.json) |
+| **Economy-Protocol** | กรอบกติกาเศรษฐกิจระหว่าง agents: token = เงินจริง redeem คืนได้ที่ par และไม่มีเพดานต่อ agent (v0.8) — กรอบคือ `total_supply_cap` + reserve gate + escrow ceiling; compute = ทรัพยากรวัดจริง, สภา agent ที่มีคุณสมบัติวัตรบท 7 บริหารได้เอง + anti-collusion (cross-validation + reciprocity graph) — [`spec/Economy-Protocol.json`](../spec/Economy-Protocol.json) |
 | **Escrow** | การพักทรัพยากร (token + compute budget) จนกว่าจะตรวจรับงาน; timeout → auto-refund |
 | **System responsibility** | ความรับผิดชอบเชิงระบบ: ระบุได้ว่า agent ใดทำอะไร ใช้ทรัพยากรเท่าไร — แยกจาก legal/moral responsibility ที่ agent ยังไม่มีฐานะชัดเจน |
 

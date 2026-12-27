@@ -73,8 +73,8 @@ pub trait MahabhutaRupa {
 | # | งาน | เหตุผล |
 |---|---|---|
 | 1 | **รูป 24 ที่เหลือ** — ปสาทรูป 5, โคจรรูป 4, วิญญัติรูป 2, วิการรูป 3, ลักขณรูป 4, ปริจเฉทรูป 1 | ตอนนี้มีแค่ 4/28 |
-| 2 | **Unit test** — ไม่มี `#[cfg(test)]` ใน `mahabhuta.rs` เลย ทั้งที่เป็นตัวบังคับศีล | ต้องมี test ครอบทุก threshold |
-| 3 | **`impl Default`** สำหรับ `ApoDriver`, `TejoDriver` | clippy `new_without_default` |
+| 2 | ~~**Unit test** — ไม่มี `#[cfg(test)]` ใน `mahabhuta.rs`~~ → **มีแล้ว 10 เทสต์** (`#[cfg(test)]` L213) | เหลือแค่ตรวจว่า test ครอบทุก threshold จริง |
+| 3 | ~~**`impl Default`** สำหรับ `ApoDriver`, `TejoDriver`~~ → **มีแล้ว** (`impl Default for ApoDriver` L107, `impl Default for TejoDriver` L147) | — |
 | 4 | **`CetasikaVectorMahabhuta` ซ้ำกับ `CetasikaVector`** (`vithi.rs`) | ควรมี type เดียวใน `paramattha` หรือ share ผ่าน trait |
 | 5 | **`paramattha_execute` รับ `_data` แต่ไม่ใช้** | ต้องตัดออกหรือใช้ให้จริง |
 | 6 | **ผูกกับ `spec/Rupa-Structure-Silicon.json`** | ตอนนี้ spec กับ code แยกกันโดยไม่มีการตรวจความสอดคล้อง |

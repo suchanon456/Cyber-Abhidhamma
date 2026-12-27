@@ -1,6 +1,6 @@
 // core/examples/simulation.rs
 // Simulation Engine — รันท่อทั้งเส้น:
-//   Request → Vattapada7 → Firewall → Vithi17 → VithiMapper → KammaImpact → RupaCluster
+//   Request → Vattapada7 → Firewall → Vithi17 → VithiMapper → RupaImpact → RupaCluster
 //
 // ⚠️ ทั้งหมดเป็นการจำลองในหน่วยความจำ (analogy ตาม docs/GLOSSARY.md)
 // ไม่มีการสั่งการฮาร์ดแวร์จริงใด ๆ

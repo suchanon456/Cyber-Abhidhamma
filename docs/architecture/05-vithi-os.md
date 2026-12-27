@@ -9,7 +9,7 @@ scope: reference-only (design intent, not enforced spec)
 
 > **สถานะ: Draft** — เอกสารนี้เสนอ "เลนส์ OS" สำหรับอ่านวิถีจิต ไม่ได้อ้างว่าเป็นคำอธิบายตามพระไตรปิฎก
 > โค้ดที่มีจริงตอนนี้คือ [`Vithi15`](../../core/src/paramattha/vithi.rs), [`Vithi17`](../../core/src/paramattha/vithi17.rs)
-> และตัวต่อผลของชวนะไปสู่รูป [`KammaImpact`](../../core/src/paramattha/kamma_impact.rs)
+> และตัวต่อผลของชวนะไปสู่รูป [`RupaImpact`](../../core/src/paramattha/kamma_impact.rs)
 > `Vithi17` ต่อกับ firewall แล้วผ่าน [`firewall/vithi_gate.rs`](../../core/src/firewall/vithi_gate.rs) (§ 7)
 > เอกสารนี้ต่อจาก [02-security.md § 3](./02-security.md) ซึ่งพูดถึงวิถีจิตในฐานะ Scheduler
 
@@ -228,7 +228,7 @@ loop_.pressure();                        // แรงหนุนที่ส่
 
 ```
 Request → Firewall (PDP/โวฏฐัพพนะ) → Vithi17 → VithiMapper (จิต 121)
-        → KammaImpact → RupaCluster (ธาตุ 4)
+        → RupaImpact → RupaCluster (ธาตุ 4)
         ↺ VipakaLoop (รูปเสื่อม → หนุนวิถีถัดไป) → รายงาน
 ```
 
