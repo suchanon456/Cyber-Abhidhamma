@@ -13,6 +13,7 @@
 | [README.md](../README.md) | Stable | ภาพรวมโปรเจกต์, วิธีรัน, โครงสร้างรีโป |
 | [architecture/00-overview.md](./architecture/00-overview.md) | Stable | แผนที่สถาปัตยกรรม: ชั้นใดของระบบแทนอะไร และอยู่ไฟล์ไหน |
 | [GLOSSARY.md](./GLOSSARY.md) | Draft | อภิธานศัพท์ อภิธรรม ↔ วิทยาการคอมพิวเตอร์ |
+| [Sangayana-Report.md](./Sangayana-Report.md) | Draft | บันทึกการตรวจ (audit record) การขมวดตรรกะและการอุปมาอุปไมยของทั้ง repo — ไม่ใช่ spec |
 
 ## 2. Architecture (ฉบับเรียบเรียง)
 
