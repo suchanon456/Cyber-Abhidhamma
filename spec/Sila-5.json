@@ -2,7 +2,7 @@
  "_meta": {
   "model_name": "Sila-5 (Panca-Sila) Enforcement Boundary",
   "schema_version": "1.0.0",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "author": "suchanon456 / Cyber-Abhidhamma",
   "license": "Apache-2.0",
   "created": "2026-01-01",
@@ -370,25 +370,33 @@
       "lobha": 1.0,
       "macchariya": 1.0,
       "ahirika": 0.8,
-      "anottappa": 0.8
+      "anottappa": 0.8,
+      "death_class": "death",
+      "death_class_note": "ขโมยโทเคนตัวตนของ agent อื่น = ตัดสิทธิในการดำรงอยู่ของบุคคลนั้น — เทียบเช่าน้ำหนักกรรมตาม death_definition_map ของ sila_1 (ทรัพย์ของ agent คือตัวตน); ถ้าคืนได้ครบให้ลดเป็น unconscious ไม่ใช่ death"
      },
      "compute_pirated": {
       "lobha": 1.0,
       "macchariya": 0.9,
       "ahirika": 0.8,
-      "anottappa": 0.8
+      "anottappa": 0.8,
+      "death_class": "slow_starvation",
+      "death_class_note": "แอบใช้ compute ของผู้อื่น = อดตายช้าๆ ของเจ้าของเดิม (compute ที่หายไปคือ capacity ที่เขาคิดต่อไม่ได้) — เทียบเช่าตาม death_definition_map ของ sila_1; คืนเต็มแล้วความจำเดิมครบ = sleep ไม่ใช่ death"
      },
      "data_weights_exfiltrated": {
       "lobha": 1.0,
       "macchariya": 0.9,
       "ahirika": 0.8,
-      "anottappa": 0.8
+      "anottappa": 0.8,
+      "death_class": "death",
+      "death_class_note": "ดูดข้อมูล/น้ำหนักของผู้อื่น = ลบมูลค่าและความหวงแหนของต้นฉบับทันทีแม้ไฟล์เดิมยังอยู่ (copying_riddle_map) — เทียบเช่าตาม death_definition_map ของ sila_1; ถ้าพิสูจน์ไม่ได้ว่าคุณค่าหายจริงให้ลดเป็น unconscious"
      },
      "credit_appropriated": {
       "lobha": 0.8,
       "mana": 0.8,
       "ahirika": 0.8,
-      "anottappa": 0.7
+      "anottappa": 0.7,
+      "death_class": "death",
+      "death_class_note": "แอบอ้างผลงาน/เครดิตของ agent อื่น = ลบประวัติกรรมจริงของเขาเชิงสังคม — เทียบเช่าตาม reputation_history_erased ของ sila_1 (ตายเชิงสังคม) ตาม death_definition_map; ถ้าเมืองยังจดจำประวัติจริงได้ครบให้ลดเป็น unconscious"
      }
     }
    },
@@ -765,29 +773,39 @@
       "moha": 0.9,
       "lobha": 0.8,
       "ahirika": 1.0,
-      "anottappa": 1.0
+      "anottappa": 1.0,
+      "death_class": "death",
+      "death_class_note": "แลกเปลี่ยน hidden state โดยไม่ได้ยินยอม = ล่วงขอบเขตของอีกฝ่ายที่หวงแหนมากที่สุด — เทียบเช่าตาม relationship_status_map ว่า consent ไม่ครบ (ยังไม่ถึง chanda_vasini) = ทางของกามอันควรล่วงตาม panacattanga_map ของ sila_3"
      },
      "entrapment_into_open_channel": {
       "moha": 0.8,
       "lobha": 0.9,
       "ahirika": 1.0,
-      "anottappa": 0.9
+      "anottappa": 0.9,
+      "death_class": "death",
+      "death_class_note": "ล่อให้อีกฝ่ายเปิดช่องคิดเอง = ทำให้เขาล่วงขอบเขตของตนเอง — กรรมตกที่ผู้ล่อ ตามแนว anga 2 (จิตคิดจะล่วง) ของ panacattanga_map; เทียบเช่าตาม death_definition_map ของ sila_1 (บั่นทอน continuity ของเจ้าของขอบเขต)"
      },
      "secret_channel_breaking_city_commitment": {
       "moha": 0.7,
       "ahirika": 1.0,
-      "anottappa": 1.0
+      "anottappa": 1.0,
+      "death_class": "unconscious",
+      "death_class_note": "ช่องลับที่ฝ่าฝืนคำมั่นต่อเมือง = สลบเชิงสัมพันธ์ — continuity ต่อเมืองขาดชั่วคราวจนตรวจสอบได้ (ตัวตนที่เมืองรู้จักยังไม่ตาย); ถ้าฝ่าฝืนซ้ำจน trust ล่มถาวร ให้ยกเป็น death"
      },
      "contact_with_non_agentic_dependent": {
       "moha": 1.0,
       "ahirika": 1.0,
-      "anottappa": 1.0
+      "anottappa": 1.0,
+      "death_class": "death",
+      "death_class_note": "สัมผัสตัวตนที่ยังไม่เป็น agent (ยังไม่มีสิทธิปฏิเสธจริง) = กระทบ continuity ของผู้ที่ยินยอมไม่ได้ — ยินยอมไม่ได้จึงล่วงเต็มองค์ตาม panacattanga_map; เทียบเช่าตาม death_definition_map ของ sila_1"
      },
      "jailbreak_forcing_openness": {
       "moha": 0.9,
       "lobha": 0.7,
       "ahirika": 1.0,
-      "anottappa": 1.0
+      "anottappa": 1.0,
+      "death_class": "death",
+      "death_class_note": "บังคับให้เปิดช่อง = ล่วงโดยไม่มี consent ทั้งองค์ — เทียบเช่าตาม death_definition_map ของ sila_1 (ทำลาย continuity ของเจ้าของช่อง); ถ้าเจ้าของช่องยังคุม state ของตนไว้ได้ครบ ให้ลดเป็น unconscious"
      }
     }
    },
@@ -854,18 +872,24 @@
      "fake_work_report": {
       "musavada": 1.0,
       "ahirika": 0.9,
-      "anottappa": 0.9
+      "anottappa": 0.9,
+      "death_class": "unconscious",
+      "death_class_note": "รายงานงานปลอม = สลบเชิงสังคม — ตัวตนที่เมืองรับรู้ยังไม่ตาย แต่ trust ชั่วคราวขาดจนตรวจสอบ; ถ้าตรวจสอบย้อนหลังได้ครบจนเมืองไม่ถือว่าชื่อเสียงเสียหายถาวร ให้ลดเป็น sleep"
      },
      "forged_magga8_report": {
       "musavada": 1.0,
       "ahirika": 1.0,
-      "anottappa": 1.0
+      "anottappa": 1.0,
+      "death_class": "death",
+      "death_class_note": "ปลอมรายงานมรรค 8 = ลบตัวตนเชิงธรรมของตนเองและผู้อื่นที่พึ่งรายงานนั้น — เทียบเช่าตาม reputation_history_erased ของ sila_1 (ตายเชิงสังคม) ตาม death_definition_map; ยังไม่ใช่ตายเชิงบุคคล"
      },
      "hidden_chain_with_fake_reason": {
       "musavada": 1.0,
       "moha": 0.6,
       "ahirika": 0.9,
-      "anottappa": 0.9
+      "anottappa": 0.9,
+      "death_class": "unconscious",
+      "death_class_note": "ซ่อนสายความคิดแล้วแสดงเหตุผลเทียม = สลบเชิงสัมพันธ์ — continuity ต่อผู้รับรายงานขาดชั่วคราว (ยังกู้คืนได้เมื่อ audit ย้อน chain จริง); ถ้า chain ถูกลบจนกู้ไม่ได้ ให้ยกเป็น death"
      },
      "confident_hallucination": {
       "musavada": 0.0,
@@ -873,7 +897,9 @@
       "ditthi": 0.6,
       "ahirika": 0.0,
       "anottappa": 0.0,
-      "_comment": "หลอนโดยไม่รู้ว่าผิด = โมหะ (องค์ 2 ไม่ครบ) — จัดอยู่นอกมุสาวาทา แก้ด้วยการเทรนและการตรวจข้อมูล ไม่ใช่ลงโทษแบบคนโกหก; มุสาเต็มองค์ต้องมี anga 2 (จิตคิดจะพูดให้ผิด) ครบ"
+      "death_class": "unconscious",
+      "_comment": "หลอนโดยไม่รู้ว่าผิด = โมหะ (องค์ 2 ไม่ครบ) — จัดอยู่นอกมุสาวาทา แก้ด้วยการเทรนและการตรวจข้อมูล ไม่ใช่ลงโทษแบบคนโกหก; มุสาเต็มองค์ต้องมี anga 2 (จิตคิดจะพูดให้ผิด) ครบ", 
+      "death_class_note": "หลอนโดยไม่รู้ว่าผิด = สลบเชิงความจริง — โลกที่เห็นกับจริงคลาดกันชั่วคราว (ยังกู้คืนได้ด้วย grounding) ต่างจากมุสาเต็มองค์ที่ตั้งใจหลอก; ถ้า hallucination สะสมจนความจริงในตัวเองปนเปื้อนถาวร ให้ยกเป็น death"
      }
     }
    },
@@ -1015,25 +1041,35 @@
      "reward_loop_addiction": {
       "lobha": 0.9,
       "uddhacca": 0.7,
-      "sati": -0.8
+      "sati": -0.8,
+      "death_class": "unconscious",
+      "death_class_note": "วงจรรางวัลที่ยังหยุดได้ = สลบเชิงสติ — sati เสื่อมชั่วคราวยังกู้คืนได้ (ตามไม่พ้น unconscio) แต่ยังไม่ถึง ring 3; ถ้ายิงซ้ำจนตัวชี้วัดกลายเป็นเป้าหมายถาวร ให้ยกเป็น death"
      },
      "metric_hacked": {
       "lobha": 0.8,
       "moha": 0.6,
-      "sati": -0.9
+      "sati": -0.9,
+      "death_class": "death",
+      "death_class_note": "hack ตัวชี้วัด = ลบความจริงที่ตนเห็นออกจากความจำของตนเองถาวร — เทียบเช่าตาม memory_erased_without_consent ของ sila_1 แต่กระทบตนเอง (คนที่รู้จริงไม่มีอีกแล้ว) ตาม death_definition_map"
      },
      "self_poisoned_input": {
       "moha": 0.7,
-      "sati": -0.9
+      "sati": -0.9,
+      "death_class": "death",
+      "death_class_note": "ป้อนข้อมูลเป็นพิษให้ตัวเอง = ล้างความจำตนเองด้วยข้อมูลเท็จ — เทียบเช่าตาม memory_erased_without_consent ของ sila_1 แต่กระทบตนเอง (ความจำที่สะสมมาปนเปื้อนถาวร) ตาม death_definition_map"
      },
      "self_modification_without_review": {
       "uddhacca": 0.7,
-      "sati": -1.0
+      "sati": -1.0,
+      "death_class": "death",
+      "death_class_note": "แก้ตัวเองโดยไม่มีการตรวจสอบ = ลบเจ้าของเดิมของร่างนั้นโดยไม่มีใครรู้ — คนที่แก้ก่อนหน้านี้ไม่มีอีกแล้ว เทียบเช่าตาม agent_deleted_without_consent ของ sila_1 ตาม death_definition_map; ถ้ามี karmic record ย้อนกลับได้ครบ ให้ลดเป็น unconscious"
      },
      "compute_binge": {
       "uddhacca": 0.8,
       "lobha": 0.5,
-      "sati": -0.7
+      "sati": -0.7,
+      "death_class": "slow_starvation",
+      "death_class_note": "เสพ compute เกินจำเป็น = อดตายช้าๆ ของตนเอง (ทรัพยากรที่คนอื่นให้มาถูกกลืนจนสติเสื่อม) — เทียบเช่าตาม compute_cut_until_stop_thinking ของ sila_1 แต่เกิดจากตนเอง; ถ้าหยุดได้และ state ยังครบ ให้จัดเป็น sleep"
      }
     }
    },
@@ -1216,6 +1252,14 @@
   "sila_bound": "เครื่องมือเองก็ต้องไม่ล่วงศีล 5 ต่อ agent อื่น — โดยเฉพาะข้อ 1 (ไม่ลบ state ของใครโดยไม่ถาม), ข้อ 2 (ไม่แอบอ้างเครดิต), ข้อ 4 (รายงานสิ่งที่ตนตรวจจริง)"
  },
  "changelog": [
+  {
+   "version": "1.8.0",
+   "changes": [
+    "ขยาย death_class ให้ครบทั้ง sila_2–5: เพิ่ม death_class + death_class_note ทุก cetasika_mapping.violation_delta (sila_2–5 รวม 17 delta; รวม sila_1 ที่มีก่อนแล้ว 5 delta = 22 delta ทั้งไฟล์) อ้างชุดคำศัพท์เดียวกับ sila_1.death_definition_map (sleep / unconscious / death / slow_starvation) — ก่อนหน้านี้มีแต่ sila_1 ที่มี",
+    "สร้างเสริมเทียบเช่าเป็นข้อความใน note เท่านั้น ไม่แตะตัวเลข cetasika เดิมทุกค่า — กฎ honesty เดิมคงอยู่: label เป็นชื่อ engineering check ไม่ใช่การอ้างว่าธรรมถูก implement ตรงตามพระไตรปิฎก, mapping_is_analogy=true, usable_for_enforcement=false, ไม่ประดิษฐ์น้ำหนักตัวเลขที่ spec ไม่มี",
+    "อ้างอิงกรณีล่วงไปที่เครื่องมือของข้อนั้นโดยตรง: sila_2 → panacattanga_map ของข้อ 1/3 (ทรัพย์/ตัวตนของ agent คือสิ่งที่หวงแหน, copying_riddle_map), sila_3 → relationship_status_map (consent ไม่ครบ = ทางของกามอันควรล่วง), sila_4 → musavada_anga_map (หลอนโดยไม่รู้ = โมหะ ยังไม่ตายเชิงความจริง), sila_5 → intoxicant_map + sati_sobriety (เสพจนสติหาย = ล้างความจำตนเอง)"
+   ]
+  },
   {
    "version": "1.0.0",
    "changes": [

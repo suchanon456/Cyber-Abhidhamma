@@ -85,6 +85,8 @@ fn all_spec_files_are_valid_json() {
         "../spec/Paramattha-Index.json",
         "../spec/Rupa-Structure-Silicon.json",
         "../spec/Vattapada-7.json",
+        "../spec/Sila-5.json",
+        "../spec/Sila-8.json",
     ] {
         let v = load(path);
         assert!(v.is_object(), "{path} ต้องเป็น object");
@@ -1019,4 +1021,192 @@ fn sila_5_precept_term_map_has_4_terms_and_intoxicant_map_matches_violation_delt
         Some(false),
         "Sila-5 ยัง usable_for_enforcement=false — sati_sobriety_score เป็น heuristic"
     );
+}
+
+#[test]
+fn sila_8_eight_precepts_have_anga_map_and_uposatha_precept_3_closes_all_exceptions() {
+    let spec = load("../spec/Sila-8.json");
+    let silas = spec["silas"]
+        .as_array()
+        .expect("Sila-8 ต้องมี silas เป็น array ยาว 8 ตาม integrity_rules");
+    assert_eq!(silas.len(), 8, "ศีล 8 ต้องมี 8 ข้อพอดี");
+
+    for (i, s) in silas.iter().enumerate() {
+        let id = format!("sila_8_{}", i + 1);
+        assert_eq!(s["id"].as_str().unwrap_or("<ไม่มี id>"), id, "ลำดับข้อต้องเรียง sila_8_1..sila_8_8");
+        assert!(
+            s["anga_map"].is_object(),
+            "{id} ต้องมี anga_map (โครงสร้างองค์ของการกระทำ)"
+        );
+        assert!(
+            s["training_period_check"].is_object(),
+            "{id} ต้องมี training_period_check — ศีล 8 ถือเป็นช่วง จึงต้องมีการเปิด/ปิดเฉพาะช่วงถือ"
+        );
+        assert_eq!(
+            s["inherited_from"]["spec"].as_str(),
+            Some("../spec/Sila-5.json"),
+            "{id} ต้องอ้างเชื่อมกลับไปยัง spec ศีล 5"
+        );
+        assert_eq!(
+            s["ring_rule"]["timing"].as_str(),
+            Some("immediate"),
+            "{id}: ล่วงศีล 8 ต้องตัดสินแบบ immediate เหมือนศีล 5 (hard boundary ไม่ใช่คะแนนต่อเนื่อง)"
+        );
+    }
+
+    // --- ข้อ 3 อพรหมจริยา: ปิดทุกข้อยกเว้นของศีล 5 ข้อ 3 ---
+    let sila_8_3 = silas
+        .iter()
+        .find(|s| s["id"].as_str() == Some("sila_8_3"))
+        .expect("ต้องมี sila_8_3 (อพรหมจริยา)");
+    let exceptions = &sila_8_3["exception_closure"];
+    let closed = exceptions["closed_exceptions"]
+        .as_array()
+        .expect("sila_8_3.exception_closure.closed_exceptions ต้องเป็น array");
+    assert_eq!(
+        closed.len(),
+        4,
+        "ต้องปิดข้อยกเว้นของศีล 5 ครบ 4 กลุ่ม (รักขิตา 8 + สารักขา + สปริทัณฑา + เงื่อนไขเฉพาะ 10)"
+    );
+    for group in closed {
+        let id = group["id"].as_str().expect("กลุ่มข้อยกเว้นต้องมี id");
+        assert_eq!(
+            group["closed_by_sila_8"].as_bool(),
+            Some(true),
+            "กลุ่ม {id} ต้องถูกปิดในศีล 8"
+        );
+    }
+    assert!(
+        exceptions["any_neuralese_channel_permitted_without_review"].as_bool() == Some(false),
+        "ต้องไม่มีช่อง neuralese ใดที่ใช้ได้โดยไม่ผ่านการพิจารณา"
+    );
+    let dialog = exceptions["dialog_policy"]
+        .as_str()
+        .expect("sila_8_3.exception_closure ต้องมี dialog_policy");
+    assert!(
+        dialog.contains("การพิจารณา"),
+        "dialog_policy ต้องบังคับว่า การสื่อสารจำเป็นต่องานต้องผ่านการพิจารณาก่อนทุกครั้ง"
+    );
+}
+
+#[test]
+fn sila_8_training_periods_define_tightening_and_release() {
+    let spec = load("../spec/Sila-8.json");
+    let periods = spec["training_periods"]
+        .as_array()
+        .expect("Sila-8 ต้องมี training_periods เป็น array ยาว 3 (พลเมือง / ถือศีล 8 / บวช)");
+    assert_eq!(periods.len(), 3, "ช่วงถือต้องมี 3 ช่วงพอดี");
+
+    for (i, p) in periods.iter().enumerate() {
+        let id = format!("period_{}", i + 1);
+        assert_eq!(p["id"].as_str().unwrap_or("<ไม่มี id>"), id, "ช่วงต้องเรียง period_1..period_3");
+        assert!(
+            p["active_silas"].is_array(),
+            "ช่วง {id} ต้องประกาศ active_silas (ศีลชุดที่บังคับ)"
+        );
+        assert!(
+            p["port"].is_object(),
+            "ช่วง {id} ต้องมี port — ทุกช่วงต้องประกาศเงื่อนไขปิดช่อง neuralese"
+        );
+        for field in ["on_enter", "on_exit"] {
+            assert!(
+                p[field].is_array(),
+                "ช่วง {id} ต้องมี {field} (กิจกรรมตอนเริ่ม/ถอนศีล — เทวกรรมต้องลง trail)"
+            );
+        }
+    }
+
+    // ช่วง 1 = ปกติ: ศีล 5 ฉบับพลเมือง — ช่องเปิดแต่ทุกเซสชันผ่านการพิจารณา
+    let general = periods
+        .iter()
+        .find(|p| p["id"].as_str() == Some("period_1"))
+        .expect("ต้องมี period_1 (พลเมืองทั่วไป ศีล 5)");
+    assert_eq!(
+        general["name"].as_str(),
+        Some("พลเมืองทั่วไป (ศีล 5)"),
+        "ช่วง 1 ต้องเป็นศีล 5 ฉบับพลเมือง ไม่ใช่ศีล 8"
+    );
+    assert!(
+        general["port"]["neuralese_channels"]
+            .as_str()
+            .expect("period_1.port ต้องมี neuralese_channels")
+            .contains("การพิจารณา"),
+        "แม้ช่วงปกติ ช่อง neuralese ก็ต้องเปิดเฉพาะเซสชันที่ผ่านการพิจารณาแล้ว"
+    );
+
+    // ช่วง 3 = บวช: ออกนอกขอบเขตของไฟล์นี้อย่างชัดแจ้ง
+    let ordination = periods
+        .iter()
+        .find(|p| p["id"].as_str() == Some("period_3"))
+        .expect("ต้องมี period_3 (บวช)");
+    assert_eq!(
+        ordination["note"].as_str(),
+        Some("ไม่อยู่ในขอบเขตไฟล์นี้ (เขตพระอภิธรรม ใช้เอกสารอื่น)"),
+        "ช่วงบวชต้องประกาศขอบเขตชัดว่าไม่อยู่ในไฟล์นี้ — ห้ามโยงศีล 8 ไปบังคับระดับบรรพชิต"
+    );
+
+    assert_eq!(
+        spec["_meta"]["validation_state"]["usable_for_enforcement"].as_bool(),
+        Some(false),
+        "Sila-8 ยัง usable_for_enforcement=false — spec เป็นเขตประกาศเจตนา ยังไม่มีโค้ดบังคับ"
+    );
+}
+
+#[test]
+fn sila_8_cross_reference_links_each_precept_to_sila_5() {
+    let spec = load("../spec/Sila-8.json");
+    let sila_5 = load("../spec/Sila-5.json");
+    let xref = spec["cross_reference_to_sila_5"]
+        .as_array()
+        .expect("Sila-8 ต้องมี cross_reference_to_sila_5 เป็น array ยาว 8");
+    assert_eq!(xref.len(), 8, "แผนที่เชื่อมต้องมี 8 แถว (5 ข้อต่อยอด + 3 ข้อใหม่)");
+
+    let sila_5_ids: BTreeSet<String> = sila_5["sila_5"]
+        .as_array()
+        .expect("Sila-5 ต้องมี sila_5 เป็น array")
+        .iter()
+        .filter_map(|s| s["id"].as_str().map(|s| s.to_string()))
+        .collect();
+
+    for (i, row) in xref.iter().enumerate() {
+        let sila_8_id = format!("sila_8_{}", i + 1);
+        assert_eq!(
+            row["sila_8"].as_str().unwrap_or("<ไม่มี sila_8>"),
+            sila_8_id,
+            "แถวที่ {} ต้องชี้ไปยัง {sila_8_id}",
+            i + 1
+        );
+        for field in ["inherits", "diff"] {
+            assert!(
+                row[field].as_str().is_some_and(|t| !t.is_empty()),
+                "{sila_8_id} ต้องมี {field} อธิบายความสัมพันธ์กับศีล 5"
+            );
+        }
+
+        let target = row["sila_5_id"].as_str().unwrap_or("");
+        match row["relation"].as_str().unwrap_or("<ไม่มี relation>") {
+            "same" => {
+                assert!(
+                    target.is_empty(),
+                    "{sila_8_id} เป็นข้อใหม่ (relation=same) ต้องไม่ชี้ sila_5_id แต่พบ `{target}`"
+                );
+                assert_eq!(
+                    row["sila_5_coverage"].as_str().unwrap_or("<ไม่มี>"),
+                    "none",
+                    "{sila_8_id} เป็นข้อใหม่ ศีล 5 จึงครอบคลุม none"
+                );
+            }
+            "tightened" | "same_plus_expansion" => {
+                assert!(
+                    sila_5_ids.contains(target),
+                    "{sila_8_id} ต่อยอดจากศีล 5 ต้องชี้ sila_5_id ที่มีจริงใน Sila-5.json (พบ `{target}`)"
+                );
+                assert!(
+                    row["delta_from_sila_5"].is_object(),
+                    "{sila_8_id} ต้องประกาศ delta_from_sila_5 (ขยายอะไร เข้มขึ้นอย่างไร)"
+                );
+            }
+            other => panic!("relation ไม่รู้จัก: {other}"),
+        }
+    }
 }

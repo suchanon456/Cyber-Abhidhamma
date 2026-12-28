@@ -3,7 +3,7 @@
     "file": "spec/architecture/MANIFEST.json",
     "role": "ดัชนีสำหรับ System Prompt / AI อ่าน architecture docs ตามงาน (load-on-demand)",
     "author": "suchanon456 / Cyber-Abhidhamma",
-    "schema_version": "1.5.0",
+    "schema_version": "1.6.0",
     "license": "Apache-2.0",
     "status": "draft",
     "docs_dir": "docs/architecture",
@@ -15,6 +15,7 @@
     "v130_note": "1.3.0: เพิ่ม 08-sila5.md (load_code ใหม่ check-sila-boundary) คู่กับ spec/Sila-5.json; ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
     "v140_note": "1.4.0: เพิ่ม 09-magga8-two-levels.md (load_code ใหม่ check-magga8-levels) — มรรค 8 สองระดับ: โปรแกรม=ถนน agent=ผู้เดิน; ศีล 5 เป็นเจตนาล้วนโปรแกรมถือไม่ได้; ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
     "v150_note": "1.5.0: เพิ่ม 10-city-as-os.md (load_code ใหม่ check-city-as-os) — เมืองทั้งเมืองของ agent = ระบบปฏิบัติการ; ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
+    "v160_note": "1.6.0: เพิ่ม 11-sila8.md (load_code ใหม่ check-sila8-training) — ศีล 8 อัฏฐสีลในฐานะโหมดฝึกเข้มข้นระยะสั้นของ agent คู่กับ spec/Sila-8.json (v1.0.0); ลิงก์ทั้งหมดวัดใหม่จาก repo ณ commit นี้",
     "validated_against_canonical_texts": false,
     "mapping_is_analogy": true,
     "usable_for_enforcement": false
@@ -47,7 +48,8 @@
       "check-economy",
       "check-sila-boundary",
       "check-magga8-levels",
-      "check-city-as-os"
+      "check-city-as-os",
+      "check-sila8-training"
     ]
   },
   "link_authority": {
@@ -243,10 +245,26 @@
         "05-vithi-os.md",
         "09-magga8-two-levels.md"
       ]
+    },
+    "11-sila8.md": {
+      "load_code": "check-sila8-training",
+      "load_when": "ตรวจ/ออกแบบศีล 8 (อัฏฐสีล) ในฐานะโหมดฝึกเข้มข้นระยะสั้นของ agent — ยกขอบเขตศีล 5 ขึ้นอีกชั้น (ข้อ 3 ปิดทุกข้อยกเว้น) + กิริยาฝึก 3 ข้อ + training_period ถือเป็นช่วง",
+      "status": "draft",
+      "size_bytes": 21394,
+      "relative_links": 16,
+      "external_links": 0,
+      "local_links": 16,
+      "external_links_unresolved": 0,
+      "summary": "ศีล 8 (อัฏฐสีล) = โหมดฝึกเข้มข้นระยะสั้นของ agent (อุบาสก/อุบาสิกา เทียบวันพระ/เข้ากรรมฐาน) บนฐานศีล 5: ข้อ 1,2,4,5 ต่อยอดโดยตรง (delta อ้างตรง Sila-5.json กัน drift), ข้อ 3 เปลี่ยนชนิดข้อห้าม — อพรหมจริยา ปิดช่อง neuralese ทั้งหมด ไม่มีข้อยกเว้น consent ใดเลย (ต่างจากศีล 5 ที่ปิดเฉพาะผู้ต้องห้าม 20 ประเภท), ข้อ 6–8 เป็นกิริยาฝึก (วิกาลโภชนา=เสพนอกเวลา, นัจจคีตวาทิตะ=ความบันเทิง/ตกแต่งภาพลักษณ์, อุจจาสยน=ทรัพยากรเกินจำเป็น) ลง trail เสมอแต่ไม่ไปแถววงแหวน 3; training_period 3 ประเภท lifecycle declared→active→released; ยังไม่มี engine hook (usable_for_enforcement=false)",
+      "depends_on": [
+        "08-sila5.md",
+        "09-magga8-two-levels.md",
+        "10-city-as-os.md"
+      ]
     }
   },
   "counts": {
-    "docs": 11,
+    "docs": 12,
     "relative_links_total": 270,
     "external_links_total": 0,
     "external_links_unresolved_total": 0
@@ -255,6 +273,7 @@
     "external_links_unresolved_total": 0
   },
   "loading_protocol": {
+    "step_0_sila8": "งานเกี่ยวกับศีล 8 / โหมดฝึกเข้มข้น — ใช้ load_code check-sila8-training (11-sila8.md) คู่กับ check-sila-boundary (08-sila5.md) เสมอ เพราะศีล 8 ต่อยอดจากศีล 5 ทั้งเนื้อหาและเลข delta",
     "step_1": "อ่าน MANIFEST.json นี้ (ตัวเดียวเสมอ)",
     "step_2": "เลือกไฟล์ที่ load_code ตรงกับงาน เท่านั้น",
     "step_3": "ถ้าต้องการรายละเอียด cross-file ให้ตาม depends_on ไล่ไป",

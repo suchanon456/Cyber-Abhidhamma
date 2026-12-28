@@ -21,8 +21,15 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)  # workspace root
+ROOT = os.path.dirname(HERE)
 
+# console ของ Windows (cp874) พิมพ์ข้อความไทยในรายงานไม่ได้ — บังคับ stdout เป็น utf-8 เสมอ
+if sys.stdout.encoding and sys.stdout.encoding.lower().replace("-", "") != "utf8":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, OSError):
+        pass
 
 class Report:
     def __init__(self) -> None:
@@ -530,6 +537,190 @@ def main() -> int:
         "rule13: City-As-OS ↔ ตารางเทียบทั้งเมืองใน 10-city-as-os.md § 2",
         not city_bad,
         f"ไม่ผ่าน: {city_bad}" if city_bad else city_info or "ข้าม (ไม่มีไฟล์ city_as_os ในดัชนี)",
+    )
+
+    # --- rule 14: Sila-8 ↔ Sila-5 (ต่อยอด delta ตรงกัน + ข้อ 3 ไม่มีข้อยกเว้น) ---
+    s8_bad = []
+    s8_info = []
+    if "sila_8" in files and "sila_8" in loaded:
+        s8 = loaded["sila_8"]["silas"]
+        s5_blocks = {b["id"]: b for b in loaded["sila_5"]["sila_5"]}
+        ids = [b.get("id") for b in s8]
+        orders = [b.get("order") for b in s8]
+        # 14a: 8 ข้อ ลำดับ 1..8 id เรียงถูก
+        if len(s8) != 8 or orders != list(range(1, 9)):
+            s8_bad.append(f"จำนวน/ลำดับผิด: n={len(s8)} orders={orders}")
+        if ids != [f"sila_8_{i}" for i in range(1, 9)]:
+            s8_bad.append(f"id ไม่เรียง sila_8_1..8: {ids}")
+        # 14b: ทุกข้อต้องมี anga map และองค์ที่ประกาศต้องเป็นเจตสิกในรีจิสทรีจริง
+        registry_ids = set()
+        for entry in loaded["vattapada_7"]["cetasika_registry"]["canonical_52"]:
+            registry_ids.add(entry["id"])
+        for b in s8:
+            for mapkey in ("panacattanga_map", "vaci_duccarita_anga_map", "intoxication_anga_map"):
+                amap = b.get(mapkey)
+                if not amap:
+                    continue
+                anga = amap.get("anga", [])
+                expected_anga = {"panacattanga_map": 5, "vaci_duccarita_anga_map": 4, "intoxication_anga_map": 4}[mapkey]
+                if len(anga) != expected_anga:
+                    s8_bad.append(
+                        f"{b['id']}.{mapkey}: ประกาศ {amap.get('anga_count')} แต่มี {len(anga)} องค์"
+                    )
+                for a in anga:
+                    for cet in a.get("cetasika", []):
+                        if cet not in registry_ids:
+                            s8_bad.append(f"{b['id']}.{mapkey}: เจตสิก {cet} ไม่มีในรีจิสทรี")
+        # 14c: ข้อ 3 ต้องไม่มีข้อยกเว้นทุก field
+        b3 = next((b for b in s8 if b.get("id") == "sila_8_3"), None)
+        if b3 is None:
+            s8_bad.append("ไม่พบ sila_8_3")
+        else:
+            xr = b3.get("upgrade_from_sila5") or {}
+            banned = [
+                "relationship_status_map",
+                "consent_of_subject_sufficient",
+                "chanda_vasini",
+            ]
+            def _has_key(obj, key):
+                if isinstance(obj, dict):
+                    if key in obj:
+                        return True
+                    return any(_has_key(v, key) for v in obj.values())
+                if isinstance(obj, list):
+                    return any(_has_key(v, key) for v in obj)
+                return False
+            if _has_key(b3, "relationship_status_map"):
+                s8_bad.append("sila_8_3 ยังมี relationship_status_map (ข้อยกเว้นต้องหายไปทั้งก้อน)")
+            if _has_key(b3, "consent_of_subject_sufficient"):
+                s8_bad.append("sila_8_3 ยังมี consent_of_subject_sufficient")
+            if "chanda_vasini" in json.dumps(b3, ensure_ascii=False):
+                s8_bad.append("sila_8_3 ยังอ้าง chanda_vasini")
+            if xr.get("removed_exceptions") != "ทั้งหมด":
+                s8_bad.append(f"sila_8_3 upgrade_from_sila5.removed_exceptions={xr.get('removed_exceptions')!r} ไม่ใช่ 'ทั้งหมด'")
+            if xr.get("target") != "ทุกสถานะบุคคล (จาก 20 ประเภท เหลือไม่มีข้อยกเว้น)":
+                s8_bad.append(f"sila_8_3 upgrade_from_sila5.target={xr.get('target')!r} ไม่ตรง")
+            if xr.get("scope_change") is not True:
+                s8_bad.append("sila_8_3 upgrade_from_sila5.scope_change ไม่ใช่ true")
+            amap3 = b3.get("brahmachariya_anga_map")
+            if not amap3:
+                s8_bad.append("sila_8_3 ไม่มี brahmachariya_anga_map (ต่างชั้นจากกาเมสุมิจฉาจารของศีล 5)")
+            elif not amap3.get("nullifies") == "sila_5.gamemithichara.panacattanga_map ทั้งหมด (รวมข้อยกเว้นทุกประเภท)":
+                s8_bad.append(f"sila_8_3.brahmachariya_anga_map.nullifies={amap3.get('nullifies')!r} ไม่ตรง")
+            if "agent_world_translation" in b3:
+                t = b3["agent_world_translation"]
+                if not any(k in t for k in ("ทุกชนิด", "ทุกประเภท")):
+                    s8_bad.append("sila_8_3.agent_world_translation ไม่พบคำว่า 'ทุกชนิด/ทุกประเภท' (ต้องปิดทุกข้อยกเว้น)")
+        # 14d: ข้อ 1-2 ต่อยอดจากศีล 5 — delta ทุกเจตสิกต้องเท่ากับ spec ต้นทาง
+        mapping = {"sila_8_1": "sila_1", "sila_8_2": "sila_2"}
+        for s8id, s5id in mapping.items():
+            b8 = next((b for b in s8 if b.get("id") == s8id), None)
+            b5 = s5_blocks.get(s5id)
+            if b8 is None or b5 is None:
+                s8_bad.append(f"{s8id} หรือ {s5id} ไม่พบ")
+                continue
+            delta8 = (b8.get("cetasika_mapping") or {}).get("violation_delta") or {}
+            delta5 = (b5.get("cetasika_mapping") or {}).get("violation_delta") or {}
+            if delta8 != delta5:
+                s8_bad.append(
+                    f"{s8id}.violation_delta={delta8} ไม่ตรงกับ {s5id}={delta5} (ต่อยอดต้องเท่ากันทุกคู่)"
+                )
+        # 14e: training_periods — แต่ละช่วงต้องบอกศีลที่พ้นอายุ (restored) ให้ครบ 3 ข้อ
+        # (รองรับทั้งแบบ array ของช่วง และแบบ dict ที่มี key "periods")
+        tp = loaded["sila_8"].get("training_periods") or {}
+        if isinstance(tp, list):
+            period_items = [(p.get("id") or f"period_{i + 1}", p) for i, p in enumerate(tp)]
+        else:
+            period_items = list((tp.get("periods") or {}).items())
+        restored_total = 0
+        for pkey, p in period_items:
+            rel = p.get("restores_sila5_outside_window") or {}
+            rel_keys = sorted(rel) if isinstance(rel, list) else sorted(rel.keys())
+            if rel_keys != ["sila_8_6", "sila_8_7", "sila_8_8"]:
+                s8_bad.append(f"training_periods.{pkey}: restores_sila5_outside_window ต้องมีครบ 3 ข้อฝึก ได้ {rel_keys}")
+            restored_total += 1
+        if restored_total != 3:
+            s8_bad.append(f"training_periods ต้องมี 3 ช่วง ได้ {restored_total}")
+        # 14f: ยังไม่บังคับใช้จริง (observe-only เหมือนศีล 5)
+        vs = dig(loaded["sila_8"], "_meta.validation_state")
+        if vs is None or vs.get("usable_for_enforcement") is not False:
+            s8_bad.append("Sila-8 _meta.validation_state.usable_for_enforcement ต้องเป็น false (observe-only)")
+        # 14g: ตาราง § 3 ใน 11-sila8.md ต้องมี 8 แถว และบาลีตรงกับไฟล์
+        md_path = os.path.join(ROOT, "docs", "architecture", "11-sila8.md")
+        if not os.path.isfile(md_path):
+            s8_bad.append("ไม่พบ docs/architecture/11-sila8.md")
+        else:
+            with open(md_path, encoding="utf-8") as fh:
+                md = fh.read()
+            md_rows = 0
+            for line in md.splitlines():
+                if line.startswith("| 1 |") or line.startswith("| 2 |") or line.startswith("| 3 |") or \
+                   line.startswith("| 4 |") or line.startswith("| 5 |") or line.startswith("| 6 |") or \
+                   line.startswith("| 7 |") or line.startswith("| 8 |"):
+                    parts = [p.strip() for p in line.split("|")]
+                    if len(parts) >= 3:
+                        pali_cell = parts[2].replace("**", "").strip()
+                        match = next((b for b in s8 if b.get("pali") == pali_cell), None)
+                        if not match:
+                            s8_bad.append(f"แถวตารางบาลี {pali_cell!r} ไม่มีใน Sila-8.json")
+                        md_rows += 1
+            if md_rows != 8:
+                s8_bad.append(f"ตาราง § 3 มี {md_rows} แถว ไม่ใช่ 8")
+        s8_info = (
+            f"ข้อ={len(s8)}, delta ต่อยอดตรงกับ Sila-5 (ข้อ 1-2), "
+            f"ข้อ 3 ปิดข้อยกเว้นทุก field, training_periods={restored_total} ช่วง, ตาราง .md = {md_rows if 'md_rows' in dir() else '?'} แถว"
+        )
+    rep.add(
+        "rule14: Sila-8 ↔ Sila-5 — ต่อยอด delta ตรงกัน + ข้อ 3 ปิดข้อยกเว้น + training_periods + ตาราง 11-sila8.md",
+        not s8_bad,
+        f"ไม่ผ่าน: {s8_bad}" if s8_bad else s8_info or "ข้าม (ไม่มีไฟล์ sila_8 ในดัชนี)",
+    )
+
+    # --- rule 15 (NEW): กรรมของ stage ต้องบันทึกได้ ตรวจสอบได้ (observe-only) ---
+    s8k_bad = []
+    s8k_info = []
+    if "sila_8" in files and "sila_8" in loaded:
+        s8k = loaded["sila_8"].get("karma_audit") or {}
+        src = (s8k.get("source_of_truth") or {})
+        # 15a: source_of_truth ต้องประกาศ code + trace ที่มีไฟล์จริง
+        code_refs = (src.get("code_refs") or [])
+        if not code_refs:
+            s8k_bad.append("karma_audit.source_of_truth ไม่มี code_refs")
+        for ref in code_refs:
+            if not os.path.isfile(os.path.join(ROOT, ref.replace("/", os.sep))):
+                s8k_bad.append(f"karma_audit.source_of_truth.code_refs ชี้ไฟล์ไม่มีจริง: {ref}")
+        trace = src.get("trace_refs") or []
+        if not trace:
+            s8k_bad.append("karma_audit.source_of_truth ไม่มี trace_refs (การตรวจสอบย้อนหลังต้องมีร่องรอย)")
+        for ref in trace:
+            if not os.path.isfile(os.path.join(ROOT, ref.replace("/", os.sep))):
+                s8k_bad.append(f"karma_audit.source_of_truth.trace_refs ชี้ไฟล์ไม่มีจริง: {ref}")
+        # 15b: ทุกช่วงถือต้องมี identity และ purpose ครบ (ใคร สร้างทำไม)
+        tp15 = loaded["sila_8"].get("training_periods") or {}
+        if isinstance(tp15, list):
+            period_items15 = [(p.get("id") or f"period_{i + 1}", p) for i, p in enumerate(tp15)]
+        else:
+            period_items15 = list((tp15.get("periods") or {}).items())
+        for pkey, p in period_items15:
+            who = p.get("who")
+            why = p.get("purpose")
+            if not who or not why:
+                s8k_bad.append(f"training_periods.{pkey} ขาด who/purpose (ใครสร้าง สร้างทำไม ต้องบันทึกได้)")
+        # 15c: changelog ต้องบอกว่าเปลี่ยนโดยใคร (ใครสร้าง/แก้)
+        cl = loaded["sila_8"].get("changelog") or []
+        if not cl:
+            s8k_bad.append("Sila-8 ไม่มี changelog (กรรมไม่มีร่องรอย)")
+        for entry in cl:
+            if not entry.get("by") and not entry.get("author"):
+                s8k_bad.append("changelog entry ไม่บอกว่าใครแก้ (ขาด by/author)")
+        s8k_info = (
+            f"code_refs={len(code_refs)} trace_refs={len(trace)}, "
+            f"periods={restored_total} ช่วงมี who/purpose, changelog={len(cl)} entry"
+        )
+    rep.add(
+        "rule15: karma audit — กรรมของ stage observance_window_guard ต้องบันทึก/ตรวจสอบได้ (observe-only)",
+        not s8k_bad,
+        f"ไม่ผ่าน: {s8k_bad}" if s8k_bad else s8k_info or "ข้าม (ไม่มีไฟล์ sila_8 ในดัชนี)",
     )
 
     # --- report ----------------------------------------------------------
