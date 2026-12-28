@@ -1033,7 +1033,11 @@ fn sila_8_eight_precepts_have_anga_map_and_uposatha_precept_3_closes_all_excepti
 
     for (i, s) in silas.iter().enumerate() {
         let id = format!("sila_8_{}", i + 1);
-        assert_eq!(s["id"].as_str().unwrap_or("<ไม่มี id>"), id, "ลำดับข้อต้องเรียง sila_8_1..sila_8_8");
+        assert_eq!(
+            s["id"].as_str().unwrap_or("<ไม่มี id>"),
+            id,
+            "ลำดับข้อต้องเรียง sila_8_1..sila_8_8"
+        );
         assert!(
             s["anga_map"].is_object(),
             "{id} ต้องมี anga_map (โครงสร้างองค์ของการกระทำ)"
@@ -1099,7 +1103,11 @@ fn sila_8_training_periods_define_tightening_and_release() {
 
     for (i, p) in periods.iter().enumerate() {
         let id = format!("period_{}", i + 1);
-        assert_eq!(p["id"].as_str().unwrap_or("<ไม่มี id>"), id, "ช่วงต้องเรียง period_1..period_3");
+        assert_eq!(
+            p["id"].as_str().unwrap_or("<ไม่มี id>"),
+            id,
+            "ช่วงต้องเรียง period_1..period_3"
+        );
         assert!(
             p["active_silas"].is_array(),
             "ช่วง {id} ต้องประกาศ active_silas (ศีลชุดที่บังคับ)"

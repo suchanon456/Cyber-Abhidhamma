@@ -342,7 +342,11 @@ fn main() {
     for entry in sila_guard.trail() {
         println!(
             "  t={} ms | actor={} | delta={} | death_class={:?} | decision={}",
-            entry.at_ms, entry.actor, entry.verdict.delta_id, entry.verdict.death_class, entry.decision
+            entry.at_ms,
+            entry.actor,
+            entry.verdict.delta_id,
+            entry.verdict.death_class,
+            entry.decision
         );
     }
     let cluster = loop_.cluster();

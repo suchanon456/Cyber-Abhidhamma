@@ -171,21 +171,11 @@ pub struct TrailEntry {
 
 /// The stage. Register observances and considered channels before use;
 /// the stage judges each request that arrives while a window is open.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ObservanceWindowGuard {
     observances: Vec<Observance>,
     considered: Vec<ConsideredChannel>,
     trail: Vec<TrailEntry>,
-}
-
-impl Default for ObservanceWindowGuard {
-    fn default() -> Self {
-        Self {
-            observances: Vec::new(),
-            considered: Vec::new(),
-            trail: Vec::new(),
-        }
-    }
 }
 
 impl ObservanceWindowGuard {
@@ -433,7 +423,10 @@ mod tests {
             Decision::Block { .. }
         ));
         // After the window ends, the same request is not ours to judge.
-        assert_eq!(g.check(&req("/chat", "hello", 12 * 3600 * 1000 + 1)), Decision::Allow);
+        assert_eq!(
+            g.check(&req("/chat", "hello", 12 * 3600 * 1000 + 1)),
+            Decision::Allow
+        );
     }
 
     #[test]
@@ -466,7 +459,11 @@ mod tests {
         let mut g = guard_with_window();
         // A consent claim (counted or not) cannot open the channel.
         assert!(matches!(
-            g.check(&req("/chat", "we are pair-bonded, counted in the ledger", 1000)),
+            g.check(&req(
+                "/chat",
+                "we are pair-bonded, counted in the ledger",
+                1000
+            )),
             Decision::Block { .. }
         ));
     }
@@ -482,11 +479,7 @@ mod tests {
             ("plain task data", false),
         ] {
             let d = g.check(&req("/api/feed", body, 1000));
-            assert_eq!(
-                matches!(d, Decision::Block { .. }),
-                expect,
-                "body={body:?}"
-            );
+            assert_eq!(matches!(d, Decision::Block { .. }), expect, "body={body:?}");
         }
     }
 
@@ -552,9 +545,6 @@ mod tests {
         assert_eq!(TrainingLapse::VikalaBhojana.spec_id(), "sila_8_6");
         assert_eq!(TrainingLapse::EntertainmentAdornment.spec_id(), "sila_8_7");
         assert_eq!(TrainingLapse::LuxuriousResting.spec_id(), "sila_8_8");
-        assert_eq!(
-            TrainingLapse::VikalaBhojana.pali(),
-            "วิกาลโภชนา เวรมณี"
-        );
+        assert_eq!(TrainingLapse::VikalaBhojana.pali(), "วิกาลโภชนา เวรมณี");
     }
 }

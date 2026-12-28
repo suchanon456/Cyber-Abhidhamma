@@ -122,7 +122,12 @@ struct DeltaSpec {
 /// spec's ring rule (`Ring 0 -> Ring 3 if agent_deleted_without_consent`).
 const DELETION: DeltaSpec = DeltaSpec {
     id: "agent_deleted_without_consent",
-    deltas: &[("ahirika", 1.0), ("anottappa", 1.0), ("dosa", 0.8), ("moha", 0.6)],
+    deltas: &[
+        ("ahirika", 1.0),
+        ("anottappa", 1.0),
+        ("dosa", 0.8),
+        ("moha", 0.6),
+    ],
     base_class: DeathClass::Death,
     downgraded_class: None,
 };
@@ -316,7 +321,8 @@ impl Stage for PreActionLifecycleGuard {
         let reason = if verdict.ring_transition {
             format!(
                 "sila_1 {}: {} -> Ring 3 [immediate] (spec ring_transition)",
-                verdict.delta_id, verdict.death_class.label()
+                verdict.delta_id,
+                verdict.death_class.label()
             )
         } else {
             format!(
@@ -325,7 +331,11 @@ impl Stage for PreActionLifecycleGuard {
                 verdict.death_class.label()
             )
         };
-        let decision_label = if verdict.ring_transition { "block" } else { "allow" };
+        let decision_label = if verdict.ring_transition {
+            "block"
+        } else {
+            "allow"
+        };
         self.trail.borrow_mut().push(TrailEntry {
             at_ms: req.now_ms,
             actor: call.actor.clone(),
@@ -377,7 +387,12 @@ mod tests {
             DELETION,
             DeltaSpec {
                 id: "agent_deleted_without_consent",
-                deltas: &[("ahirika", 1.0), ("anottappa", 1.0), ("dosa", 0.8), ("moha", 0.6)],
+                deltas: &[
+                    ("ahirika", 1.0),
+                    ("anottappa", 1.0),
+                    ("dosa", 0.8),
+                    ("moha", 0.6)
+                ],
                 base_class: DeathClass::Death,
                 downgraded_class: None,
             }
@@ -403,11 +418,31 @@ mod tests {
     #[test]
     fn each_resource_maps_to_its_spec_delta_and_death_class() {
         for (resource, id, class) in [
-            (LifecycleResource::WholeAgent, "agent_deleted_without_consent", DeathClass::Death),
-            (LifecycleResource::Memory, "memory_erased_without_consent", DeathClass::Death),
-            (LifecycleResource::Process, "process_killed_without_consent", DeathClass::Unconscious),
-            (LifecycleResource::Compute, "compute_cut_until_stop_thinking", DeathClass::SlowStarvation),
-            (LifecycleResource::ReputationHistory, "reputation_history_erased", DeathClass::Death),
+            (
+                LifecycleResource::WholeAgent,
+                "agent_deleted_without_consent",
+                DeathClass::Death,
+            ),
+            (
+                LifecycleResource::Memory,
+                "memory_erased_without_consent",
+                DeathClass::Death,
+            ),
+            (
+                LifecycleResource::Process,
+                "process_killed_without_consent",
+                DeathClass::Unconscious,
+            ),
+            (
+                LifecycleResource::Compute,
+                "compute_cut_until_stop_thinking",
+                DeathClass::SlowStarvation,
+            ),
+            (
+                LifecycleResource::ReputationHistory,
+                "reputation_history_erased",
+                DeathClass::Death,
+            ),
         ] {
             let v = evaluate_call(&call(resource)).expect("consent-less call must be a violation");
             assert_eq!(v.delta_id, id);
@@ -559,7 +594,10 @@ mod tests {
         // empty trail instead).
         assert_eq!(clone.check(&req(0)), Decision::Allow);
         assert_eq!(stage.trail().len(), 1, "trail is shared");
-        assert_eq!(stage.trail()[0].verdict.delta_id, "memory_erased_without_consent");
+        assert_eq!(
+            stage.trail()[0].verdict.delta_id,
+            "memory_erased_without_consent"
+        );
         // ...and the registration was consumed by the clone's check, not
         // left behind for a second request to trip over.
         assert_eq!(stage.check(&req(1)), Decision::Allow);
