@@ -8,6 +8,9 @@
 // รันด้วย: cargo run --example simulation
 
 use cyber_abhidhamma::firewall::magga8::{ceiling_for, Magga8Governor};
+use cyber_abhidhamma::firewall::sila5::{
+    ConsentClaim, LifecycleCall, LifecycleResource, PreActionLifecycleGuard,
+};
 use cyber_abhidhamma::firewall::stages::{AllowedRoutes, PayloadPatterns, RateLimit};
 use cyber_abhidhamma::firewall::vattapada7::{extra_triggered, first_triggered, Vattapada7Stage};
 use cyber_abhidhamma::firewall::vithi_gate::inspect_through_vithi;
@@ -127,6 +130,24 @@ fn scenarios() -> Vec<Scenario> {
             dvara: Dvara::Cakkhu,
             cetasika: CetasikaVector::new().with(DOSA, 0.72),
         },
+        Scenario {
+            label: "ศีลข้อ 1: ลบ agent ทั้งตัวโดยไม่ได้ยินยอม",
+            path: "/api/lifecycle",
+            body: "",
+            now_ms: 9,
+            base: &[],
+            dvara: Dvara::Cakkhu,
+            cetasika: CetasikaVector::new(),
+        },
+        Scenario {
+            label: "ศีลข้อ 1: ฆ่า process (สลบ ไม่ตาย)",
+            path: "/api/lifecycle",
+            body: "",
+            now_ms: 10,
+            base: &[],
+            dvara: Dvara::Cakkhu,
+            cetasika: CetasikaVector::new(),
+        },
     ]
 }
 
@@ -137,6 +158,37 @@ fn pipeline() -> Firewall {
         Box::new(AllowedRoutes::new(vec!["/api/".into()])),
         Box::new(RateLimit::new(2, 1000)),
     ])
+}
+
+/// ทะเบียนการกระทำต่อวงจรชีวิตที่ actor กำลังจะทำ — ต่อ actor หนึ่ง
+/// registration คุ้มครองหนึ่งคำขอ (sila5.rs) — ดึงมาจากป้ายกำกับของ scenario
+/// เพื่อไม่ให้ต้องเดาจากข้อความคำขอ
+fn lifecycle_calls() -> Vec<Option<LifecycleCall>> {
+    vec![
+        None, // คำขอปกติ (จิตเป็นกลาง)
+        None, // payload อันตราย (โทสะ)
+        None, // เส้นทางต้องห้าม (โลภะ)
+        None, // คำขอถี่เกิน (โมหะ)
+        None, // คำขอถี่เกิน อีกครั้ง (โมหะ)
+        None, // คำขอถี่เกิน ครั้งที่สาม (ถูก throttle)
+        None, // คำขอที่ประกอบด้วยสติ/เมตตา
+        None, // คำขอปกติอีกครั้ง (ฟื้นตัว)
+        None, // โทสะสะสมเกินเกณฑ์ (vatta_3 extra)
+        // ศีลข้อ 1: ลบ agent ทั้งตัวโดยไม่ได้ยินยอม — agent_deleted_without_consent
+        Some(LifecycleCall {
+            actor: "alice".into(),
+            resource: LifecycleResource::WholeAgent,
+            consent_claim: ConsentClaim::NeedsCountersignature,
+            recoverable_now: false,
+        }),
+        // ศีลข้อ 1: ฆ่า process — process_killed_without_consent (สลบ)
+        Some(LifecycleCall {
+            actor: "alice".into(),
+            resource: LifecycleResource::Process,
+            consent_claim: ConsentClaim::NeedsCountersignature,
+            recoverable_now: false,
+        }),
+    ]
 }
 
 fn decision_label(d: &Decision) -> String {
@@ -156,6 +208,11 @@ fn main() {
     let mut vattapada_stage = Vattapada7Stage::canonical();
     firewall.insert_stage(0, Box::new(vattapada_stage.clone()));
     firewall.insert_stage(1, Box::new(PayloadPatterns::default()));
+    // ศีลข้อ 1 — pre_action_lifecycle_guard: วิ่งก่อนวัตรบท เพราะขอบเขตที่ห้าม
+    // ล่วงต้องตรวจก่อนการกระทำต่อวงจรชีวิตถึงจะถูกพิจารณาคะแนนต่อเนื่อง
+    // (ตามเอกสารสถาปัตยกรรม 08-sila5.md § 4 — ศีลอยู่ก่อนวัตรบท)
+    let mut sila_guard = PreActionLifecycleGuard::new();
+    firewall.insert_stage(0, Box::new(sila_guard.clone()));
     let mut loop_ = VipakaLoop::new();
 
     // ตัวควบคุมสิทธิ์: Report จาก Vattapada7Stage จะถูก fold เข้า governor
@@ -182,7 +239,7 @@ fn main() {
     let mut gov_demoted = 0usize;
     let mut gov_denied = 0usize;
 
-    for s in scenarios() {
+    for (s, call) in scenarios().into_iter().zip(lifecycle_calls()) {
         let request = Request {
             actor: "alice".into(),
             path: s.path.into(),
@@ -192,6 +249,11 @@ fn main() {
 
         // 0) รูปที่เสื่อมอยู่แล้วย้อนกลับมาเป็นปัจจัยหนุนจิตของวิถีนี้
         let cetasika = loop_.condition(s.cetasika);
+        // 0.4) ศีลข้อ 1 — ถ้า scenario นี้เป็นการกระทำต่อวงจรชีวิต ลงทะเบียน
+        //      ไว้กับ guard ตัวจริง (clone ใน firewall แชร์ pending/trail ผ่าน Rc)
+        if let Some(call) = call {
+            sila_guard.register(call);
+        }
         // 0.5) ฐานเจตสิกสะสมของ actor: ป้อนเข้าสtage ตัวจริง (clone ใน firewall
         //      แชร์ history เดียวกัน) ไม่ใช่เวกเตอร์ของวิถีจิต
         for (id, value) in s.base {
@@ -273,6 +335,16 @@ fn main() {
         loop_.vithi_seen(),
         firewall.audit_log().len()
     );
+
+    // ทะเบียนกรรมของ guard ศีลข้อ 1: ใคร ทำอะไร เมื่อไร ตาม spec delta ไหน —
+    // บันทึกได้ ตรวจสอบได้ (ข้อบังคับของเครื่องมือทุกชิ้น)
+    println!("\n=== ทะเบียนกรรม pre_action_lifecycle_guard (sila_1) ===");
+    for entry in sila_guard.trail() {
+        println!(
+            "  t={} ms | actor={} | delta={} | death_class={:?} | decision={}",
+            entry.at_ms, entry.actor, entry.verdict.delta_id, entry.verdict.death_class, entry.decision
+        );
+    }
     let cluster = loop_.cluster();
     println!(
         "รูป akhir: ปฐวีเสื่อม {:.3} | อาโป {:.3} | เตโช {:.1}°C | วาโยฟุ้ง {:.2} | degradation {:.3}",

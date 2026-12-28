@@ -6,6 +6,7 @@
 // not claims that the Noble Eightfold Path is implemented in full.
 
 pub mod magga8;
+pub mod sila5;
 pub mod stages;
 pub mod vattapada7;
 pub mod vithi_gate;
