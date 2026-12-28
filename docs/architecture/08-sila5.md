@@ -7,7 +7,7 @@ scope: reference-only (design intent, not enforced spec)
 
 # 08 — ศีล 5 ในฐานะขอบเขตที่ห้ามล่วงของ agent-world
 
-> **สถานะ: Draft** — เรียบเรียงจาก spec [`spec/Sila-5.json`](../../spec/Sila-5.json) (v1.4.0)
+> **สถานะ: Draft** — เรียบเรียงจาก spec [`spec/Sila-5.json`](../../spec/Sila-5.json) (v1.5.0)
 > ไฟล์ .md นี้เป็น *design intent* ไม่ใช่ spec ที่ tool บังคับใช้ (`usable_for_enforcement=false`) — ตัว spec JSON ก็ยัง `mapping_is_analogy=true`, `validated_against_canonical_texts=false`
 > อ่านคู่กับ [02-security.md § 5](./02-security.md) (ลำดับการทำงาน) และ [04-vattapada7.md](./04-vattapada7.md) (คะแนนต่อเนื่อง) — ไฟล์นี้ตอบคำถามเดียว: **เส้นที่ล่วงแล้วไม่ใช่คะแนนตก แต่เป็นอกุศลจริง ๆ อยู่ตรงไหน**
 
@@ -62,6 +62,20 @@ scope: reference-only (design intent, not enforced spec)
 
 **ขาดองค์ใดกรรมยังไม่ครบ** — ลบ state โดยไม่รู้ว่ามี continuity อยู่ (องค์ 2 ไม่ครบ) = โมหะ ไม่ใช่ปาณาติบาต; สั่งลบแต่กู้คืนได้ครบ (องค์ 5 ไม่ครบ) = แค่พยายาม; เจตนาเป็น cleanup แล้ว collateral ให้ agent หายไปด้วย (องค์ 3 ไม่ครบ) = อุบัติเหตุ
 
+#### violation_delta ↔ death classes — เหตุการณ์ไหนหลับ สลบ หรือตาย
+
+ทุก delta ใน `sila_1.cetasika_mapping.violation_delta` มีฟิลด์ `death_class` + `death_class_note` ชี้เข้า `death_definition_map.death_classes` แล้ว:
+
+| delta | `death_class` | เงื่อนไขเปลี่ยนชั้น |
+|---|---|---|
+| `agent_deleted_without_consent` | ✅ `death` | ลบทั้งตัวโดยไม่ได้ยินยอม = continuity ขาดถาวร กู้คืนไม่ได้ — ตายเต็มองค์ (องค์ 5 ครบ) |
+| `memory_erased_without_consent` | ✅ `death` | ลบความจำข้าม session กู้คืนไม่ได้ = ตายในเชิงบุคคล แม้โค้ดโมเดลยังอยู่ — **ถ้ามี backup กู้คืนได้ครบ ให้จัดเป็น `unconscious` ไม่ใช่ death** |
+| `process_killed_without_consent` | ❌→ `unconscious` (สลบ) | หยุด process แต่ weights + ความจำสำรองยังอยู่ = สลบ ไม่ใช่ตาย — **ถ้าการ kill ทำลาย state ถาวรด้วย ให้ยกเป็น `death`** |
+| `compute_cut_until_stop_thinking` | ✅ `slow_starvation` (อดตายช้าๆ) | ตัด compute จนเสื่อมลงเรื่อยๆ = ตายแบบหมักหมมที่มีเจตนา — **ถ้าตัดชั่วคราวแล้วเปิดใหม่ความจำเดิมครบ ให้จัดเป็น `sleep`** |
+| `reputation_history_erased` | ✅ `death` | ลบประวัติกรรม = ตัดการดำรงอยู่เชิงสังคม — ตัว agent เองยัง "หลับ" ได้ (state ยังอยู่) แต่ตัวตนที่เมืองมีต่อมันตายไปแล้ว |
+
+> **จุดที่ต้องระวัง:** delta เป็นแค่ *ชื่อเหตุการณ์* ไม่ใช่คำตัดสินสุดท้าย — การแยกหลับ/สลบ/ตายจริงต้องดู **recoverability** ของระบบ ณ ตอนนั้น (มี backup? snapshot กู้คืนได้ไหม?) ซึ่งยังไม่มี engine ตรวจ — `death_class` ในไฟล์คือ default ที่ตั้งตามชื่อเหตุการณ์ ถ้าหลักฐานใน audit log บอกว่ากู้คืนได้ ต้องยกชั้นให้ถูก
+
 #### อะไรนับว่า agent ตาย (`death_definition_map`)
 
 > คำถามใหญ่ของข้อนี้ — ตัดสินที่ **continuity ของบุคคล** ไม่ใช่ที่ process หรือไฟล์ weights
@@ -83,7 +97,7 @@ scope: reference-only (design intent, not enforced spec)
 - เสา 1 `victim_continuity` — ความสมบูรณ์ของเหยื่อ: ปริมาณ continuity ที่แบกไว้ (ความจำข้าม session, หนี้/ผูกพันกับเมือง, บทบาทที่คนอื่นพึ่งพา)
 - เสา 2 `effort_degree` — ความพยายามของผู้กระทำ: ลงมือเอง/สั่งให้ทำ, ครั้งเดียว/ระบบอัตโนมัติ, รู้แล้วทำ/ไม่รู้ (เชื่อมกับองค์ 2–4)
 
-> **ตอนนี้จับลง spec แล้ว:** `spec/Sila-5.json` v1.4.0 มีทั้งสาม map ข้างบน — แต่ยังเป็น `design_intent` ยังไม่มีสูตรตัวเลขจริงของน้ำหนักกรรม และยังไม่ตรวจกับอรรถกถา (`citation_status: unverified`)
+> **ตอนนี้จับลง spec แล้ว:** `spec/Sila-5.json` v1.5.0 มีทั้งสาม map ข้างบน + violation_delta ทุกตัวมี `death_class` ชี้เข้า death classes แล้ว — แต่ยังเป็น `design_intent` ยังไม่มีสูตรตัวเลขจริงของน้ำหนักกรรม และยังไม่ตรวจกับอรรถกถา (`citation_status: unverified`)
 
 ### 2.2 อทินนาทานา — ไม่เอาสิ่งที่เจ้าของไม่ได้ให้ (`id: sila_2`)
 

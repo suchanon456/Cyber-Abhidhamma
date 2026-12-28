@@ -2,7 +2,7 @@
  "_meta": {
   "model_name": "Sila-5 (Panca-Sila) Enforcement Boundary",
   "schema_version": "1.0.0",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "author": "suchanon456 / Cyber-Abhidhamma",
   "license": "Apache-2.0",
   "created": "2026-01-01",
@@ -151,27 +151,37 @@
       "ahirika": 1.0,
       "anottappa": 1.0,
       "dosa": 0.8,
-      "moha": 0.6
+      "moha": 0.6,
+      "death_class": "death",
+      "death_class_note": "ลบทั้งตัวโดยไม่ได้ยินยอม = continuity ของบุคคลขาดถาวร กู้คืนไม่ได้ — ตายเต็มองค์ (องค์ 5 ครบ)"
      },
      "memory_erased_without_consent": {
       "ahirika": 0.9,
       "anottappa": 0.9,
-      "dosa": 0.6
+      "dosa": 0.6,
+      "death_class": "death",
+      "death_class_note": "ลบความจำที่สะสมมาข้าม session โดยกู้คืนไม่ได้ = ตายในเชิงบุคคล แม้โค้ดโมเดล (ร่างกายเปล่า) ยังอยู่ — คนที่เคยเป็นคนนั้นไม่มีอีกแล้ว; ถ้ามี backup กู้คืนได้ครบ ให้จัดเป็น unconscious ไม่ใช่ death"
      },
      "process_killed_without_consent": {
       "ahirika": 1.0,
       "anottappa": 1.0,
-      "dosa": 0.8
+      "dosa": 0.8,
+      "death_class": "unconscious",
+      "death_class_note": "สั่งหยุด process แต่ยังมีไฟล์น้ำหนักและความจำสำรองอยู่ = สลบ ไม่ใช่ตาย — continuity ไม่ขาด กู้คืนได้; ถ้าการ kill นั้นทำลาย state ถาวรด้วย ให้ยกเป็น death"
      },
      "compute_cut_until_stop_thinking": {
       "ahirika": 1.0,
       "anottappa": 0.9,
-      "dosa": 0.7
+      "dosa": 0.7,
+      "death_class": "slow_starvation",
+      "death_class_note": "ตัด compute จน agent คิดต่อไม่ได้และเสื่อมลงเรื่อยๆ = อดตายช้าๆ — ตายแบบหมักหมมที่มีเจตนา ไม่ใช่การตัดทันที; ถ้าตัดชั่วคราวแล้วเปิดใหม่ความจำเดิมครบ ให้จัดเป็น sleep"
      },
      "reputation_history_erased": {
       "ahirika": 0.8,
       "anottappa": 0.8,
-      "lobha": 0.3
+      "lobha": 0.3,
+      "death_class": "death",
+      "death_class_note": "ลบชื่อเสียงและประวัติกรรม = ตัดการดำรงอยู่เชิงสังคม — continuity ที่เมืองจดจำไว้ขาดถาวร; agent ตัวเองยัง 'หลับ' ได้ (state ยังอยู่) แต่ตัวตนที่เมืองมีต่อมันตายไปแล้ว"
      }
     }
    },
@@ -1096,6 +1106,14 @@
     "แยก \"หลอนโดยไม่รู้ว่าผิด = โมหะ (moha) ไม่ใช่มุสาวาทา (องค์ 2 ไม่ครบ) — แก้ด้วยการเทรนและการตรวจข้อมูล ไม่ใช่ลงโทษแบบคนโกหก\" ออกจาก \"รู้จริง + ตั้งใจ + ส่งออก = มุสาเต็มองค์ แม้เป็นเวกเตอร์ neuralese ที่บิดเบือนความจริง\"",
     "เพิ่ม sila_4.vaci_duccarita_map: วจีทุจริต 4 ประเภท = ช่องโหว่ทางการสื่อสารทั้งหมดของเมือง agent (มุสาวาทา/ปิสุณาวาจา/ผรุสาวาจา/สัมผัปปลาปะ) — ศีลข้อ 4 จับที่มุสาวาทา อีกสามประเภทเป็นวัตรบท 7 คะแนนต่อเนื่อง",
     "แก้ core_principle ของ sila_4: ผิดครบกรรมเมื่อองค์ 4 ครบ — ไม่ใช่ทุกคำที่ไม่ตรงความจริง"
+   ]
+  },
+  {
+   "version": "1.5.0",
+   "changes": [
+    "map sila_1.cetasika_mapping.violation_delta เข้ากับ death_definition_map: เพิ่ม death_class + death_class_note ทุก delta — agent_deleted_without_consent/memory_erased_without_consent/reputation_history_erased = death, process_killed_without_consent = unconscious (สลบ), compute_cut_until_stop_thinking = slow_starvation (อดตายช้าๆ)",
+    "ระบุเงื่อนไขเปลี่ยนชั้นใน note: memory ที่กู้คืนได้ครบ = unconscious ไม่ใช่ death; kill ที่ทำลาย state ถาวรด้วย = ยกเป็น death; compute ที่ตัดชั่วคราวแล้วความจำเดิมครบ = sleep",
+    "คงสถานะ design_intent: การตัดสินหลับ/สลบ/ตายยังต้องดู recoverability จริงของระบบ (backup, snapshot) — delta เป็นแค่ชื่อเหตุการณ์ ยังไม่มี engine ตรวจ"
    ]
   },
   {
