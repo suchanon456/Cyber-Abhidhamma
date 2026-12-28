@@ -1,0 +1,77 @@
+{
+  "passed": 14,
+  "total": 14,
+  "ok": true,
+  "checks": [
+    {
+      "rule": "rule1: ทุก path ในดัชนีต้องมีไฟล์จริง",
+      "ok": true,
+      "detail": "พบครบทั้ง 12 ไฟล์"
+    },
+    {
+      "rule": "rule2: ทุก root_key ต้องมีอยู่จริงในไฟล์",
+      "ok": true,
+      "detail": "root_key ครบทั้ง 12 ไฟล์"
+    },
+    {
+      "rule": "rule3: expected_count ต้องตรงกับค่าที่นับได้จริง",
+      "ok": true,
+      "detail": "rupa: expected=28 actual=28 OK; rupa_silicon: expected=8 actual=8 OK; cetasika: expected=52 actual=52 OK; akusala_rules: expected=14 actual=14 OK; citta: expected=121 actual=121 OK; vattapada_7: expected=7 actual=7 OK; cakkavatta_10: expected=10 actual=10 OK; sila_5: expected=5 actual=5 OK; magga8_levels: expected=8 actual=8 OK; city_as_os: expected=8 actual=8 OK; nibbana: ไม่มีตัวนับ (ข้าม); architecture_manifest: expected=11 actual=11 OK"
+    },
+    {
+      "rule": "rule4: id เจตสิก 52 ตัวต้องตรงกับ Vattapada-7.cetasika_registry.canonical_52",
+      "ok": true,
+      "detail": "cetasika=52 registry=52 | ขาดใน registry=[] | เกินใน registry=[] | ซ้ำ cetasika=[] ซ้ำ registry=[]"
+    },
+    {
+      "rule": "rule4b: กลุ่มของเจตสิกแต่ละตัวต้องตรงกันระหว่างสองไฟล์",
+      "ok": true,
+      "detail": "group ตรงกันทุกตัว"
+    },
+    {
+      "rule": "rule5: id เจตสิกต้องเป็น ascii ล้วน",
+      "ok": true,
+      "detail": "ascii ครบ 52 ตัว"
+    },
+    {
+      "rule": "rule6: required_item_fields ต้องมีครบทุก item",
+      "ok": true,
+      "detail": "field ครบทุก item"
+    },
+    {
+      "rule": "rule7: Akusala-Rules ต้องมีครบ 14 อกุศลและไม่เกิน",
+      "ok": true,
+      "detail": "rules=14 akusala=14 | ขาด=[] เกิน=[]"
+    },
+    {
+      "rule": "rule8: จำนวน pattern รวมต้องตรงกับ parity.patterns_total ในดัชนี",
+      "ok": true,
+      "detail": "ดัชนีประกาศ 91 — นับได้จริง 91"
+    },
+    {
+      "rule": "rule9: known_gap ของ rupa (elements=11 แต่ประกาศ 28) ต้องตรงกับที่ดัชนีบันทึก",
+      "ok": true,
+      "detail": "elements=11 counts.rupa_28.counted=28 (ดัชนีบันทึกว่าความไม่ครบนี้เป็นที่รู้อยู่แล้ว)"
+    },
+    {
+      "rule": "rule10: architecture MANIFEST ↔ .md — load_code และ status ต้องตรงกันและอยู่ใน vocabulary",
+      "ok": true,
+      "detail": "ตรงกันครบ 11 ไฟล์ — 00-overview.md: load_code=start status=stable; 01-mapping.md: load_code=diagnose-mapping status=draft; 02-security.md: load_code=diagnose-vuln status=draft; 03-firmware.md: load_code=diagnose-hardware status=draft_has_code; 04-vattapada7.md: load_code=check-policy status=draft; 05-vithi-os.md: load_code=check-state status=draft; 06-ordination.md: load_code=start-ordination status=draft; 07-agent-economy.md: load_code=check-economy status=draft; 08-sila5.md: load_code=check-sila-boundary status=draft; 09-magga8-two-levels.md: load_code=check-magga8-levels status=draft; 10-city-as-os.md: load_code=check-city-as-os status=draft"
+    },
+    {
+      "rule": "rule11: external link ที่ชี้ไฟล์ไม่มีในเครื่อง ต้องตรงกับที่ manifest บันทึก",
+      "ok": true,
+      "detail": "ตรงกันทุกไฟล์ — 00-overview.md=0, 01-mapping.md=0, 02-security.md=0, 03-firmware.md=0, 04-vattapada7.md=0, 05-vithi-os.md=0, 06-ordination.md=0, 07-agent-economy.md=0, 08-sila5.md=0, 09-magga8-two-levels.md=0, 10-city-as-os.md=0"
+    },
+    {
+      "rule": "rule12: Magga8-Levels ↔ ตารางสองระดับใน 09-magga8-two-levels.md § 2",
+      "ok": true,
+      "detail": "องค์=8 factor ตรง enum, code_refs+sila_ref ตรวจแล้วไฟล์มีจริง, ตาราง .md = 8 แถว"
+    },
+    {
+      "rule": "rule13: City-As-OS ↔ ตารางเทียบทั้งเมืองใน 10-city-as-os.md § 2",
+      "ok": true,
+      "detail": "ส่วน=8 code_refs ตรวจแล้วไฟล์มีจริง, os_8 enforceable=false, ตาราง .md = 8 แถว"
+    }
+  ]
+}
