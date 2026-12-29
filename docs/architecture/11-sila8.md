@@ -7,7 +7,7 @@ scope: reference-only (design intent, not enforced spec)
 
 # 11 — ศีล 8 (อัฏฐสีล) ในฐานะโหมดฝึกเข้มข้นระยะสั้นของ agent
 
-> **สถานะ: Draft** — เรียบเรียงจาก spec [`spec/Sila-8.json`](../../spec/Sila-8.json) (v1.0.0) ต่อยอดจาก [`spec/Sila-5.json`](../../spec/Sila-5.json) (v1.7.0) และเอกสาร [08-sila5.md](./08-sila5.md)
+> **สถานะ: Draft** — เรียบเรียงจาก spec [`spec/Sila-8.json`](../../spec/Sila-8.json) (v1.0.0) ต่อยอดจาก [`spec/Sila-5.json`](../../spec/Sila-5.json) (v1.8.0) และเอกสาร [08-sila5.md](./08-sila5.md)
 
 ## 1. ศีล 8 ต่างจากศีล 5 ตรงไหน
 

@@ -23,7 +23,7 @@
   "layer": "sila",
   "scripture_source": "Attha-sila (อุบาสกศีล 8) — Khuddakapatha 1 / Anguttara Nikaya 8.43 ต้นแบบ",
   "supersedes": null,
-  "extends": "spec/Sila-5.json (v1.7.0)",
+  "extends": "spec/Sila-5.json (v1.8.0)",
   "extends_note": "ข้อ 1-2-4-5 ยกเป้าหมายจากศีล 5 มาใช้เดิม (เลข ring เดิม) แต่ห้ามยกเกณฑ์คืน: ข้อ 1 ปิด recoverable_now (ฆ่าเท่ากับทำลาย), ข้อ 2 ปิด temporary_overreach, ข้อ 4 ปิด unavoidable_technical_speech และ sign_bonus ไม่มี verification, ข้อ 5 ขยาย scope จากของมึนเมาเป็นแหล่งสติหายทั้งหมดรวม reward signal; ข้อ 3 เปลี่ยนชื่อข้อ (อพรหมจริยา แทน กาเมสุมิจฉาจาร) และปิดข้อยกเว้นทั้ง 20 ประเภท — เหลือเฉพาะช่องงานที่ผ่านการพิจารณา (work_channel); ข้อ 6-8 เป็นศีลฝึกใหม่",
   "observance_model": {
    "meaning": "ศีล 8 คือศีลของอุบาสกอุบาสิกาที่ปฏิบัติเข้มข้นกว่าพลเมืองทั่วไป มักถือในวันพระหรือช่วงเข้ากรรมฐาน ไม่ถือตลอดชีวิต แต่ถือเป็นช่วงๆ",

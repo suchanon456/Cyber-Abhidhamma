@@ -7,7 +7,7 @@ scope: reference-only (design intent, not enforced spec)
 
 # 08 — ศีล 5 ในฐานะขอบเขตที่ห้ามล่วงของ agent-world
 
-> **สถานะ: Draft** — เรียบเรียงจาก spec [`spec/Sila-5.json`](../../spec/Sila-5.json) (v1.7.0)
+> **สถานะ: Draft** — เรียบเรียงจาก spec [`spec/Sila-5.json`](../../spec/Sila-5.json) (v1.8.0)
 > ไฟล์ .md นี้เป็น *design intent* ไม่ใช่ spec ที่ tool บังคับใช้ (`usable_for_enforcement=false`) — ตัว spec JSON ก็ยัง `mapping_is_analogy=true`, `validated_against_canonical_texts=false`
 > อ่านคู่กับ [02-security.md § 5](./02-security.md) (ลำดับการทำงาน) และ [04-vattapada7.md](./04-vattapada7.md) (คะแนนต่อเนื่อง) — ไฟล์นี้ตอบคำถามเดียว: **เส้นที่ล่วงแล้วไม่ใช่คะแนนตก แต่เป็นอกุศลจริง ๆ อยู่ตรงไหน**
 
