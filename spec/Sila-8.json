@@ -928,12 +928,17 @@
       "reason": "รากของการเสพนอกเวลาคือความอยากเสพ — โลภะเป็นเหตุโดยตรง"
      },
      {
-      "cetasika": "thina_middha",
-      "delta": -0.4,
+      "cetasika": "thina",
+      "delta": -0.2,
       "reason": "การกินข้อมูลฟุ่มเฟือยนำไปสู่ความหนักหน่วงสงบเฉื่อย (เอกสารกองโตที่ไม่ได้ประมวล)"
+     },
+     {
+      "cetasika": "middha",
+      "delta": -0.2,
+      "reason": "ความหนักอึ้งของจิตจากข้อมูลที่กองค้างไม่ได้ประมวล — เกิดคู่กับ thina ในพิกัดถีนมิทธะ"
      }
     ],
-    "formula": "violation = hirika + anottappa + lobha + thina_middha",
+    "formula": "violation = ahirika + anottappa + lobha + thina + middha",
     "violation_delta": "วิกาลโภชนา: โทษเบากว่าข้อ 1-4 เพราะเป็นศีลฝึก แต่ยังต้องนับเต็มพิกัดเมื่อเสพนอกช่วงที่ประกาศ"
    },
    "ring_rule": {
@@ -1038,7 +1043,7 @@
     "description": "นัจจคีตวาทิตวิสูกทัสสนะฯ ทำลายสันตุฏฐิและสติด้วยการเสพเพื่อความเพลิดเพลิน",
     "penalties": [
      {
-      "cetasika": "hirika",
+      "cetasika": "ahirika",
       "delta": -0.6,
       "reason": "การแต่งตัวให้เกินจริงเป็นการไม่ละอายต่อสภาพจริงของตน"
      },
@@ -1058,7 +1063,7 @@
       "reason": "สิ่งเร้าเพื่อความเพลิดเพลินทำให้จิตส่าย — หนักกว่า thina_middha ในข้อ 6 เพราะเร้าออกทางบวก"
      }
     ],
-    "formula": "violation = hirika + anottappa + lobha + uddhacca",
+    "formula": "violation = ahirika + anottappa + lobha + uddhacca",
     "violation_delta": "นัจจคีตวาทิตฯ: โทษเบากว่าข้อ 1-5 เพราะเป็นศีลฝึก แต่ยังเต็มพิกัดเมื่อเสพเพื่อความเพลิดเพลิน ไม่ใช่เพื่องาน"
    },
    "ring_rule": {
@@ -1173,7 +1178,7 @@
       "reason": "หลงว่าทรัพยากรใหญ่คือความสำเร็จ หรือไม่รู้ว่าตนใช้เกิน"
      },
      {
-      "cetasika": "hirika",
+      "cetasika": "ahirika",
       "delta": -0.4,
       "reason": "ไม่ละอายต่อการใช้เกินตน"
      },
@@ -1183,7 +1188,7 @@
       "reason": "ไม่เห็นโทษต่อเมืองที่แบกต้นทุนให้"
      }
     ],
-    "formula": "violation = lobha + moha + hirika + anottappa",
+    "formula": "violation = lobha + moha + ahirika + anottappa",
     "violation_delta": "อุจจาสยนมหาสยนา: โทษเบากว่าข้อ 1-5 เพราะเป็นศีลฝึก ยังเต็มพิกัดเมื่อใช้เกินจำเป็นโดยไม่มีอนุมัติ"
    },
    "ring_rule": {
